@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400" style="background-color:#1e1e1e; font-family: 'Consolas', 'Courier New', monospace;">
+  <text x="400" y="40" fill="#ffffff" font-size="24" text-anchor="middle" font-weight="bold">Pipeline Timing (Nul-64)</text>
+  <line x1="50" y1="60" x2="750" y2="60" stroke="#444" stroke-width="2"/>
+
+  <!-- Clock Cycles -->
+  <g transform="translate(100, 80)">
+    <text x="50" y="20" fill="#888" text-anchor="middle">CC 1</text>
+    <text x="150" y="20" fill="#888" text-anchor="middle">CC 2</text>
+    <text x="250" y="20" fill="#888" text-anchor="middle">CC 3</text>
+    <text x="350" y="20" fill="#888" text-anchor="middle">CC 4</text>
+    <text x="450" y="20" fill="#888" text-anchor="middle">CC 5</text>
+    <text x="550" y="20" fill="#888" text-anchor="middle">CC 6</text>
+    
+    <line x1="0" y1="30" x2="600" y2="30" stroke="#333"/>
+  </g>
+
+  <!-- Instructions -->
+  
+  <!-- Inst 1: LD x1, 0(x2) -->
+  <text x="80" y="150" fill="#fff" font-size="14" text-anchor="end">LD x1, 0(x2)</text>
+  <g transform="translate(100, 130)">
+    <rect x="0" y="0" width="100" height="30" fill="#ff6b6b" rx="2"/> <text x="50" y="20" fill="#000" text-anchor="middle" font-weight="bold">IF</text>
+    <rect x="100" y="0" width="100" height="30" fill="#54a0ff" rx="2"/> <text x="150" y="20" fill="#000" text-anchor="middle" font-weight="bold">ID</text>
+    <rect x="200" y="0" width="100" height="30" fill="#1dd1a1" rx="2"/> <text x="250" y="20" fill="#000" text-anchor="middle" font-weight="bold">EX</text>
+    <rect x="300" y="0" width="100" height="30" fill="#feca57" rx="2"/> <text x="350" y="20" fill="#000" text-anchor="middle" font-weight="bold">MEM</text>
+    <rect x="400" y="0" width="100" height="30" fill="#ff9ff3" rx="2"/> <text x="450" y="20" fill="#000" text-anchor="middle" font-weight="bold">WB</text>
+  </g>
+
+  <!-- Inst 2: ADD x3, x1, x5 -->
+  <text x="80" y="190" fill="#fff" font-size="14" text-anchor="end">ADD x3, x1, x5</text>
+  <g transform="translate(200, 170)">
+    <rect x="0" y="0" width="100" height="30" fill="#ff6b6b" rx="2"/> <text x="50" y="20" fill="#000" text-anchor="middle" font-weight="bold">IF</text>
+    <rect x="100" y="0" width="100" height="30" fill="#54a0ff" rx="2"/> <text x="150" y="20" fill="#000" text-anchor="middle" font-weight="bold">ID</text>
+    
+    <!-- Stall/Dependency indication -->
+    <text x="150" y="25" fill="#fff" font-size="20" font-weight="bold">↓</text> <!-- Dependency arrow -->
+    
+    <rect x="200" y="0" width="100" height="30" fill="#1dd1a1" rx="2"/> <text x="250" y="20" fill="#000" text-anchor="middle" font-weight="bold">EX</text>
+    <rect x="300" y="0" width="100" height="30" fill="#feca57" rx="2"/> <text x="350" y="20" fill="#000" text-anchor="middle" font-weight="bold">MEM</text>
+    <rect x="400" y="0" width="100" height="30" fill="#ff9ff3" rx="2"/> <text x="450" y="20" fill="#000" text-anchor="middle" font-weight="bold">WB</text>
+  </g>
+
+  <!-- Inst 3: SD x3, 8(x2) -->
+  <text x="80" y="230" fill="#fff" font-size="14" text-anchor="end">SD x3, 8(x2)</text>
+  <g transform="translate(300, 210)">
+    <rect x="0" y="0" width="100" height="30" fill="#ff6b6b" rx="2"/> <text x="50" y="20" fill="#000" text-anchor="middle" font-weight="bold">IF</text>
+    <rect x="100" y="0" width="100" height="30" fill="#54a0ff" rx="2"/> <text x="150" y="20" fill="#000" text-anchor="middle" font-weight="bold">ID</text>
+    <rect x="200" y="0" width="100" height="30" fill="#1dd1a1" rx="2"/> <text x="250" y="20" fill="#000" text-anchor="middle" font-weight="bold">EX</text>
+    <rect x="300" y="0" width="100" height="30" fill="#feca57" rx="2"/> <text x="350" y="20" fill="#000" text-anchor="middle" font-weight="bold">MEM</text>
+    <rect x="400" y="0" width="100" height="30" fill="#ff9ff3" rx="2"/> <text x="450" y="20" fill="#000" text-anchor="middle" font-weight="bold">WB</text>
+  </g>
+  
+  <!-- Legend -->
+  <g transform="translate(100, 320)">
+    <text x="0" y="20" fill="#888" font-size="12">IF: Fetch</text>
+    <text x="100" y="20" fill="#888" font-size="12">ID: Decode</text>
+    <text x="200" y="20" fill="#888" font-size="12">EX: Execute</text>
+    <text x="300" y="20" fill="#888" font-size="12">MEM: Memory</text>
+    <text x="400" y="20" fill="#888" font-size="12">WB: Write Back</text>
+  </g>
+
+</svg>

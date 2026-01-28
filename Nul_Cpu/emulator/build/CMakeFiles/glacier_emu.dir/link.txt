@@ -1,0 +1,1 @@
+/usr/bin/c++ -Wl,--dependency-file=CMakeFiles/glacier_emu.dir/link.d CMakeFiles/glacier_emu.dir/src/cpu_core.cpp.o CMakeFiles/glacier_emu.dir/src/main.cpp.o -o glacier_emu

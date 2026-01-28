@@ -1,0 +1,10 @@
+/home/aakash/Downloads/Nul Cpu/emulator/build/CMakeFiles/glacier_emu.dir
+/home/aakash/Downloads/Nul Cpu/emulator/build/CMakeFiles/glacier_emu_graphics.dir
+/home/aakash/Downloads/Nul Cpu/emulator/build/CMakeFiles/glacier_emu_cpu_graphics.dir
+/home/aakash/Downloads/Nul Cpu/emulator/build/CMakeFiles/glacier_emu_cpu_pure.dir
+/home/aakash/Downloads/Nul Cpu/emulator/build/CMakeFiles/edit_cache.dir
+/home/aakash/Downloads/Nul Cpu/emulator/build/CMakeFiles/rebuild_cache.dir
+/home/aakash/Downloads/Nul Cpu/emulator/build/CMakeFiles/list_install_components.dir
+/home/aakash/Downloads/Nul Cpu/emulator/build/CMakeFiles/install.dir
+/home/aakash/Downloads/Nul Cpu/emulator/build/CMakeFiles/install/local.dir
+/home/aakash/Downloads/Nul Cpu/emulator/build/CMakeFiles/install/strip.dir

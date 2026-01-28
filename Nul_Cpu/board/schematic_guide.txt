@@ -1,0 +1,32 @@
+
+# Glacier XT Motherboard - Wiring Guide
+
+You have the CPU (U1) placed. Now we need to power it.
+
+## 1. Add Power Components
+Press 'A' and search for these standard parts:
+
+*   **Regulator**: `Regulator_Linear:AP1117-15`
+    *   *Purpose*: Drops 5V to 1.5V for the CPU Core.
+    *   *Connect*: VOUT -> U1 VDD_CORE (Pin P1).
+
+*   **Capacitors**: `Device:C_Small`
+    *   *Purpose*: Stability. Place one near the Regulator input and one near output.
+    *   *Value*: 10uF.
+
+*   **Connector (Power Input)**: `Connector_Generic:Conn_01x02_Pin`
+    *   *Purpose*: 2-Pin Male Header (for battery/jumper wires).
+    *   *Connect*: Pin 1 -> Regulator VIN. Pin 2 -> GND.
+
+## 2. Add Clock
+*   **Crystal**: `Device:Crystal`
+    *   *Connect*: To U1 CLK_IN (Pin C1).
+
+## 3. Grounding
+*   **GND Symbol**: Search for `Power:GND`.
+    *   *Connect*: To U1 VSS (Pin G1) and Connector Pin 2.
+
+## Wiring Checklist
+1.  [ ] Wire `Conn_01x02` Pin 1 -> `AP1117` VI
+2.  [ ] Wire `AP1117` VO -> `Glacier_XT` VDD_CORE
+3.  [ ] Wire All GND pins together.

@@ -1,0 +1,52 @@
+{
+  "components": [
+    {
+      "id": "cmp-0",
+      "typeId": "comp-pmos",
+      "x": 100,
+      "y": 100,
+      "label": "PMOS A"
+    },
+    {
+      "id": "cmp-1",
+      "typeId": "comp-pmos",
+      "x": 200,
+      "y": 100,
+      "label": "PMOS B"
+    },
+    {
+      "id": "cmp-2",
+      "typeId": "comp-nmos",
+      "x": 150,
+      "y": 200,
+      "label": "NMOS A"
+    },
+    {
+      "id": "cmp-3",
+      "typeId": "comp-nmos",
+      "x": 150,
+      "y": 300,
+      "label": "NMOS B"
+    }
+  ],
+  "wires": [
+    {
+      "x1": 100,
+      "y1": 120,
+      "x2": 200,
+      "y2": 120
+    },
+    {
+      "x1": 150,
+      "y1": 120,
+      "x2": 150,
+      "y2": 200
+    },
+    {
+      "x1": 150,
+      "y1": 220,
+      "x2": 150,
+      "y2": 300
+    }
+  ]
+}

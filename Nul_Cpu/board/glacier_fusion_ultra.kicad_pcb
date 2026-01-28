@@ -1,0 +1,58 @@
+(kicad_pcb (version 20211014) (generator pcbnew)
+
+  (general
+    (thickness 1.6)
+  )
+
+  (paper "A2")
+  (layers
+    (0 "F.Cu" signal)
+    (1 "In1.Cu" signal)
+    (2 "In2.Cu" power "VDD_CORE")
+    (3 "In3.Cu" signal)
+    (4 "In4.Cu" signal)
+    (5 "In5.Cu" power "GND")
+    (6 "In6.Cu" signal)
+    (7 "In7.Cu" power "VDD_SOC")
+    (8 "In8.Cu" signal)
+    (9 "In9.Cu" power "GND")
+    (31 "B.Cu" signal)
+    (32 "B.Adhes" user)
+    (33 "F.Adhes" user)
+    (34 "B.Paste" user)
+    (35 "F.Paste" user)
+    (36 "B.SilkS" user)
+    (37 "F.SilkS" user)
+    (38 "B.Mask" user)
+    (39 "F.Mask" user)
+  )
+
+  (setup
+    (stackup
+      (layer "F.SilkS" (type "Top Silk Screen"))
+      (layer "F.Paste" (type "Top Solder Paste"))
+      (layer "F.Mask" (type "Top Solder Mask") (thickness 0.01))
+      (layer "F.Cu" (type "copper") (thickness 0.035))
+      (layer "dielectric 1" (type "core") (thickness 0.1) (material "FR4"))
+      (layer "In1.Cu" (type "copper") (thickness 0.035))
+      (layer "In2.Cu" (type "copper") (thickness 0.035))
+      (layer "dielectric 2" (type "prepreg") (thickness 0.1) (material "FR4"))
+      (layer "In3.Cu" (type "copper") (thickness 0.035))
+      (copper_finish "ENIG")
+      (dielectric_constraints no)
+    )
+  )
+
+  (net 0 "")
+  (net 1 "VDD_CORE")
+  (net 2 "VDD_SOC")
+  (net 3 "VDD_GPU")
+  (net 4 "GND")
+
+  (footprint "GlacierLib:BGA-2048" (layer "F.Cu")
+    (at 150 150)
+    (property "Reference" "U1")
+    (property "Value" "Glacier_Fusion_Ultra")
+  )
+
+)

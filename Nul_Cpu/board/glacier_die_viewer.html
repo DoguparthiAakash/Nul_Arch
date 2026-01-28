@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Glacier Fusion Ultra - Die Layout Viewer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+            background: linear-gradient(135deg, #0a0a0a 0%, #1a1a2e 100%);
+            color: #fff;
+            overflow-x: hidden;
+            min-height: 100vh;
+        }
+
+        .header {
+            text-align: center;
+            padding: 30px 20px;
+            background: linear-gradient(135deg, rgba(78, 205, 196, 0.1), rgba(170, 150, 218, 0.1));
+            border-bottom: 2px solid rgba(78, 205, 196, 0.3);
+            backdrop-filter: blur(10px);
+        }
+
+        h1 {
+            font-size: 42px;
+            font-weight: 800;
+            background: linear-gradient(135deg, #4ECDC4, #AA96DA);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 10px;
+            text-shadow: 0 0 30px rgba(78, 205, 196, 0.3);
+        }
+
+        .subtitle {
+            font-size: 16px;
+            color: #95E1D3;
+            font-weight: 500;
+            letter-spacing: 1px;
+        }
+
+        .specs {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            margin-top: 15px;
+            flex-wrap: wrap;
+        }
+
+        .spec-item {
+            background: rgba(255, 255, 255, 0.05);
+            padding: 8px 20px;
+            border-radius: 20px;
+            border: 1px solid rgba(78, 205, 196, 0.3);
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 30px auto;
+            padding: 0 20px;
+        }
+
+        .die-layout {
+            position: relative;
+            width: 100%;
+            height: 1000px;
+            background: linear-gradient(135deg, #16213e 0%, #0f3460 100%);
+            border: 3px solid #4ECDC4;
+            border-radius: 20px;
+            box-shadow:
+                0 0 60px rgba(78, 205, 196, 0.4),
+                inset 0 0 100px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+
+        .component {
+            position: absolute;
+            border: 2px solid rgba(0, 0, 0, 0.5);
+            border-radius: 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow:
+                0 4px 15px rgba(0, 0, 0, 0.4),
+                inset 0 1px 0 rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(5px);
+        }
+
+        .component:hover {
+            transform: scale(1.1) translateY(-5px);
+            z-index: 100;
+            box-shadow:
+                0 10px 40px rgba(255, 255, 255, 0.3),
+                0 0 30px currentColor,
+                inset 0 1px 0 rgba(255, 255, 255, 0.3);
+            border-color: rgba(255, 255, 255, 0.5);
+        }
+
+        .component-label {
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        .component-sublabel {
+            font-size: 9px;
+            opacity: 0.9;
+            margin-top: 3px;
+            font-weight: 600;
+        }
+
+        /* Enhanced component colors with gradients */
+        .p-core {
+            background: linear-gradient(135deg, #FF6B6B 0%, #FF8E8E 50%, #FFA5A5 100%);
+            color: #fff;
+        }
+
+        .e-core {
+            background: linear-gradient(135deg, #4ECDC4 0%, #6FD9D0 50%, #8FE5DC 100%);
+            color: #000;
+        }
+
+        .gpu {
+            background: linear-gradient(135deg, #95E1D3 0%, #B0EBE0 50%, #CBF5ED 100%);
+            color: #000;
+        }
+
+        .npu {
+            background: linear-gradient(135deg, #F38181 0%, #F5A3A3 50%, #F7C5C5 100%);
+            color: #fff;
+        }
+
+        .tpu {
+            background: linear-gradient(135deg, #AA96DA 0%, #BDA8E5 50%, #D0BAF0 100%);
+            color: #fff;
+        }
+
+        .l3 {
+            background: linear-gradient(135deg, #FFD93D 0%, #FFE066 50%, #FFE78F 100%);
+            color: #000;
+        }
+
+        .hbm {
+            background: linear-gradient(135deg, #6BCF7F 0%, #88D99A 50%, #A5E3B5 100%);
+            color: #000;
+        }
+
+        .fabric {
+            background: linear-gradient(135deg, #C7CEEA 0%, #D5DBF0 50%, #E3E8F6 100%);
+            color: #000;
+        }
+
+        .legend {
+            position: absolute;
+            top: 30px;
+            right: 30px;
+            background: rgba(0, 0, 0, 0.85);
+            padding: 25px;
+            border-radius: 15px;
+            border: 2px solid #4ECDC4;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+        }
+
+        .legend-title {
+            font-weight: 700;
+            font-size: 16px;
+            margin-bottom: 15px;
+            color: #4ECDC4;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin: 10px 0;
+            transition: all 0.2s;
+        }
+
+        .legend-item:hover {
+            transform: translateX(5px);
+        }
+
+        .legend-color {
+            width: 35px;
+            height: 24px;
+            border-radius: 6px;
+            margin-right: 12px;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+        }
+
+        .stats {
+            position: absolute;
+            bottom: 30px;
+            right: 30px;
+            background: rgba(0, 0, 0, 0.85);
+            padding: 25px;
+            border-radius: 15px;
+            border: 2px solid #FFD93D;
+            font-size: 13px;
+            line-height: 1.8;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+        }
+
+        .stats-title {
+            font-weight: 700;
+            font-size: 16px;
+            margin-bottom: 12px;
+            color: #FFD93D;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            margin: 6px 0;
+            padding: 4px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .stat-label {
+            color: #95E1D3;
+            font-weight: 600;
+        }
+
+        .stat-value {
+            color: #fff;
+            font-weight: 700;
+        }
+
+        .count-box {
+            position: absolute;
+            bottom: 30px;
+            left: 30px;
+            background: rgba(0, 0, 0, 0.85);
+            padding: 25px;
+            border-radius: 15px;
+            border: 2px solid #FF6B6B;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+        }
+
+        .count-title {
+            font-weight: 700;
+            font-size: 16px;
+            margin-bottom: 12px;
+            color: #FF6B6B;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .count-item {
+            display: flex;
+            justify-content: space-between;
+            margin: 8px 0;
+            font-size: 13px;
+        }
+
+        .count-label {
+            color: #95E1D3;
+            font-weight: 600;
+        }
+
+        .count-value {
+            color: #fff;
+            font-weight: 700;
+            margin-left: 20px;
+        }
+
+        .tooltip {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.95);
+            color: #fff;
+            padding: 15px 20px;
+            border-radius: 10px;
+            font-size: 13px;
+            pointer-events: none;
+            display: none;
+            z-index: 1000;
+            border: 2px solid #4ECDC4;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(10px);
+            line-height: 1.6;
+            max-width: 300px;
+        }
+
+        .die-title {
+            position: absolute;
+            top: 20px;
+            left: 30px;
+            font-size: 24px;
+            font-weight: 800;
+            background: linear-gradient(135deg, #4ECDC4, #AA96DA);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            text-shadow: 0 0 20px rgba(78, 205, 196, 0.5);
+        }
+
+        /* Pulse animation for active components */
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.7;
+            }
+        }
+
+        .component.active {
+            animation: pulse 2s infinite;
+        }
+
+        /* Grid lines for better visualization */
+        .grid-line {
+            position: absolute;
+            background: rgba(78, 205, 196, 0.1);
+        }
+
+        .grid-line.horizontal {
+            width: 100%;
+            height: 1px;
+        }
+
+        .grid-line.vertical {
+            width: 1px;
+            height: 100%;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="header">
+        <h1>🔬 Glacier Fusion Ultra</h1>
+        <div class="subtitle">Die Layout Visualization | 3nm Process Technology</div>
+        <div class="specs">
+            <div class="spec-item">~400mm² Die Size</div>
+            <div class="spec-item">50B Transistors</div>
+            <div class="spec-item">BGA-2048 Package</div>
+            <div class="spec-item">250W TDP</div>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="die-layout" id="dieLayout">
+            <div class="die-title">Internal Architecture</div>
+
+            <!-- Legend -->
+            <div class="legend">
+                <div class="legend-title">Component Types</div>
+                <div class="legend-item">
+                    <div class="legend-color p-core"></div>
+                    <span>P-Core (4.0 GHz)</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color e-core"></div>
+                    <span>E-Core (2.5 GHz)</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color gpu"></div>
+                    <span>GPU Shader</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color npu"></div>
+                    <span>NPU Inference</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color tpu"></div>
+                    <span>TPU Training</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color l3"></div>
+                    <span>L3 Cache</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color hbm"></div>
+                    <span>HBM3 Memory</span>
+                </div>
+            </div>
+
+            <!-- Stats -->
+            <div class="stats">
+                <div class="stats-title">⚡ Performance</div>
+                <div class="stat-row">
+                    <span class="stat-label">CPU</span>
+                    <span class="stat-value">40K Geekbench</span>
+                </div>
+                <div class="stat-row">
+                    <span class="stat-label">GPU</span>
+                    <span class="stat-value">10 TFLOPS</span>
+                </div>
+                <div class="stat-row">
+                    <span class="stat-label">NPU</span>
+                    <span class="stat-value">64 TOPS</span>
+                </div>
+                <div class="stat-row">
+                    <span class="stat-label">TPU</span>
+                    <span class="stat-value">256 TOPS</span>
+                </div>
+                <div class="stat-row" style="border-top: 2px solid #FFD93D; margin-top: 8px; padding-top: 8px;">
+                    <span class="stat-label">Total AI</span>
+                    <span class="stat-value" style="color: #FFD93D; font-size: 16px;">320 TOPS</span>
+                </div>
+                <div class="stat-row">
+                    <span class="stat-label">Memory BW</span>
+                    <span class="stat-value">1 TB/s</span>
+                </div>
+            </div>
+
+            <!-- Component Count -->
+            <div class="count-box">
+                <div class="count-title">📊 Components</div>
+                <div class="count-item">
+                    <span class="count-label">P-Cores</span>
+                    <span class="count-value">4</span>
+                </div>
+                <div class="count-item">
+                    <span class="count-label">E-Cores</span>
+                    <span class="count-value">6</span>
+                </div>
+                <div class="count-item">
+                    <span class="count-label">GPU Cores</span>
+                    <span class="count-value">40</span>
+                </div>
+                <div class="count-item">
+                    <span class="count-label">NPU Cores</span>
+                    <span class="count-value">16</span>
+                </div>
+                <div class="count-item">
+                    <span class="count-label">TPU Cores</span>
+                    <span class="count-value">8</span>
+                </div>
+                <div class="count-item">
+                    <span class="count-label">HBM3 Stacks</span>
+                    <span class="count-value">4</span>
+                </div>
+                <div class="count-item" style="border-top: 2px solid #FF6B6B; margin-top: 8px; padding-top: 8px;">
+                    <span class="count-label" style="font-weight: 700;">Total Units</span>
+                    <span class="count-value" style="color: #FF6B6B; font-size: 16px;">74</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="tooltip" id="tooltip"></div>
+    </div>
+
+    <script>
+        const layout = document.getElementById('dieLayout');
+        const tooltip = document.getElementById('tooltip');
+
+        // Add subtle grid lines
+        for (let i = 1; i < 10; i++) {
+            const hLine = document.createElement('div');
+            hLine.className = 'grid-line horizontal';
+            hLine.style.top = (i * 10) + '%';
+            layout.appendChild(hLine);
+
+            const vLine = document.createElement('div');
+            vLine.className = 'grid-line vertical';
+            vLine.style.left = (i * 10) + '%';
+            layout.appendChild(vLine);
+        }
+
+        // Component data (same as before but with enhanced tooltips)
+        const components = {
+            pCores: Array.from({ length: 4 }, (_, i) => ({
+                type: 'p-core',
+                label: `P${i}`,
+                sublabel: '4.0 GHz',
+                x: 50 + i * 90,
+                y: 50,
+                width: 70,
+                height: 70,
+                info: `<strong>Performance Core ${i}</strong><br>• Frequency: 4.0 GHz max<br>• IPC: 6.0<br>• Decode: 10-wide<br>• ROB: 768 entries<br>• L1: 128KB I + 128KB D`
+            })),
+
+            eCores: Array.from({ length: 6 }, (_, i) => ({
+                type: 'e-core',
+                label: `E${i}`,
+                sublabel: '2.5 GHz',
+                x: 50 + i * 60,
+                y: 140,
+                width: 50,
+                height: 50,
+                info: `<strong>Efficiency Core ${i}</strong><br>• Frequency: 2.5 GHz max<br>• IPC: 3.0<br>• Decode: 4-wide<br>• ROB: 256 entries<br>• L1: 64KB I + 64KB D`
+            })),
+
+            l3: [{
+                type: 'l3',
+                label: 'L3 Cache',
+                sublabel: '64MB Shared',
+                x: 450,
+                y: 50,
+                width: 700,
+                height: 140,
+                info: '<strong>L3 Cache</strong><br>• Capacity: 64MB<br>• Shared by all cores<br>• Associativity: 16-way<br>• Latency: ~40 cycles'
+            }],
+
+            gpuCores: Array.from({ length: 40 }, (_, i) => {
+                const row = Math.floor(i / 8);
+                const col = i % 8;
+                return {
+                    type: 'gpu',
+                    label: `G${i}`,
+                    sublabel: '256A',
+                    x: 50 + col * 45,
+                    y: 250 + row * 45,
+                    width: 40,
+                    height: 40,
+                    info: `<strong>GPU Shader Core ${i}</strong><br>• ALUs: 256<br>• Tensor Cores: 8<br>• RT Cores: 1<br>• Frequency: 2.0 GHz`
+                };
+            }),
+
+            npuCores: Array.from({ length: 16 }, (_, i) => {
+                const row = Math.floor(i / 4);
+                const col = i % 4;
+                return {
+                    type: 'npu',
+                    label: `N${i}`,
+                    sublabel: '32×32',
+                    x: 450 + col * 50,
+                    y: 250 + row * 50,
+                    width: 45,
+                    height: 45,
+                    info: `<strong>NPU Core ${i}</strong><br>• Matrix: 32×32<br>• Sparsity: 2:4 structured<br>• Precision: INT8/FP16<br>• Frequency: 3.0 GHz`
+                };
+            }),
+
+            tpuCores: Array.from({ length: 8 }, (_, i) => {
+                const row = Math.floor(i / 4);
+                const col = i % 4;
+                return {
+                    type: 'tpu',
+                    label: `T${i}`,
+                    sublabel: '64×64',
+                    x: 700 + col * 60,
+                    y: 270 + row * 70,
+                    width: 55,
+                    height: 65,
+                    info: `<strong>TPU Core ${i}</strong><br>• Matrix: 64×64<br>• Precision: TF32/BF16/FP16<br>• Gradient Engine: Yes<br>• Frequency: 2.5 GHz`
+                };
+            }),
+
+            fabric: [{
+                type: 'fabric',
+                label: 'Ring Bus Fabric',
+                sublabel: '2048-bit | 1 TB/s',
+                x: 50,
+                y: 500,
+                width: 1100,
+                height: 50,
+                info: '<strong>System Fabric</strong><br>• Width: 2048-bit<br>• Bandwidth: 1 TB/s<br>• Topology: Ring<br>• Latency: 8-15 cycles'
+            }],
+
+            hbmStacks: Array.from({ length: 4 }, (_, i) => ({
+                type: 'hbm',
+                label: `HBM3-${i}`,
+                sublabel: '8GB | 256GB/s',
+                x: 50 + i * 280,
+                y: 600,
+                width: 250,
+                height: 120,
+                info: `<strong>HBM3 Stack ${i}</strong><br>• Capacity: 8GB<br>• Bandwidth: 256 GB/s<br>• Interface: 1024-bit<br>• Latency: 80ns`
+            }))
+        };
+
+        // Render all components
+        Object.values(components).flat().forEach(comp => {
+            const div = document.createElement('div');
+            div.className = `component ${comp.type}`;
+            div.style.left = comp.x + 'px';
+            div.style.top = comp.y + 'px';
+            div.style.width = comp.width + 'px';
+            div.style.height = comp.height + 'px';
+
+            div.innerHTML = `
+                <div class="component-label">${comp.label}</div>
+                <div class="component-sublabel">${comp.sublabel}</div>
+            `;
+
+            // Enhanced tooltip
+            div.addEventListener('mouseenter', (e) => {
+                tooltip.innerHTML = comp.info;
+                tooltip.style.display = 'block';
+                div.classList.add('active');
+            });
+
+            div.addEventListener('mousemove', (e) => {
+                tooltip.style.left = (e.pageX + 15) + 'px';
+                tooltip.style.top = (e.pageY + 15) + 'px';
+            });
+
+            div.addEventListener('mouseleave', () => {
+                tooltip.style.display = 'none';
+                div.classList.remove('active');
+            });
+
+            layout.appendChild(div);
+        });
+    </script>
+</body>
+
+</html>

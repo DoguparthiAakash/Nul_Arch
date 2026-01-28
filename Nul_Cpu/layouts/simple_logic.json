@@ -1,0 +1,39 @@
+{
+    "components": [
+        {
+            "id": "cmp-10",
+            "typeId": "comp-and",
+            "x": 100,
+            "y": 100,
+            "label": "AND Gate"
+        },
+        {
+            "id": "cmp-11",
+            "typeId": "comp-not",
+            "x": 100,
+            "y": 200,
+            "label": "NOT Gate"
+        },
+        {
+            "id": "cmp-12",
+            "typeId": "comp-or",
+            "x": 300,
+            "y": 150,
+            "label": "OR Gate"
+        }
+    ],
+    "wires": [
+        {
+            "x1": 140,
+            "y1": 120,
+            "x2": 300,
+            "y2": 160
+        },
+        {
+            "x1": 140,
+            "y1": 220,
+            "x2": 300,
+            "y2": 170
+        }
+    ]
+}

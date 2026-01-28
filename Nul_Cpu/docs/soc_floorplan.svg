@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" style="background-color:#1e1e1e; font-family: 'Segoe UI', Arial, sans-serif;">
+  <text x="300" y="40" fill="#ffffff" font-size="24" text-anchor="middle" font-weight="bold">Nul SoC Floorplan (DPCO/Explicit)</text>
+  <line x1="50" y1="60" x2="550" y2="60" stroke="#444" stroke-width="2"/>
+
+  <!-- Die Boundary -->
+  <rect x="100" y="100" width="400" height="400" fill="#111" stroke="#888" stroke-width="4"/>
+  
+  <!-- I/O Ring -->
+  <rect x="105" y="105" width="390" height="390" fill="none" stroke="#444" stroke-width="10"/>
+  <text x="300" y="90" fill="#666" font-size="12" text-anchor="middle">GPIO / POWER / 64b IO PADS</text>
+
+  <!-- CPU Core Area -->
+  <g transform="translate(130, 130)">
+    <rect x="0" y="0" width="160" height="200" fill="#2d2d2d" stroke="#ff6b6b" stroke-width="2"/>
+    <text x="80" y="20" fill="#ff6b6b" font-weight="bold" text-anchor="middle">Glacier Core</text>
+    
+    <!-- Explicit Muxing / Routing Plane -->
+    <rect x="10" y="30" width="140" height="160" fill="#333" stroke="#feca57" stroke-dasharray="2,2"/>
+    <text x="80" y="110" fill="#feca57" font-size="14" text-anchor="middle" opacity="0.2">DPCO ROUTING</text>
+    
+    <!-- ALU -->
+    <rect x="20" y="40" width="50" height="60" fill="#444" stroke="#555"/>
+    <text x="45" y="75" fill="#fff" font-size="10" text-anchor="middle">ALU</text>
+    
+    <!-- RegFile -->
+    <rect x="90" y="40" width="50" height="60" fill="#444" stroke="#555"/>
+    <text x="115" y="75" fill="#fff" font-size="10" text-anchor="middle">RF</text>
+    
+    <!-- Control FSM -->
+    <rect x="20" y="140" width="120" height="40" fill="#2d3436" stroke="#ff6b6b"/>
+    <text x="80" y="165" fill="#ff6b6b" font-size="10" text-anchor="middle">FSM / Decoder</text>
+  </g>
+
+  <!-- Cache Memory -->
+  <g transform="translate(300, 130)">
+    <rect x="0" y="0" width="80" height="200" fill="#2d2d2d" stroke="#54a0ff" stroke-width="2"/>
+    <text x="40" y="100" fill="#54a0ff" text-anchor="middle" transform="rotate(-90, 40, 100)">L1 Cache (I/D)</text>
+  </g>
+
+  <!-- GPU / Framebuffer Block -->
+  <g transform="translate(130, 340)">
+    <rect x="0" y="0" width="250" height="130" fill="#2d2d2d" stroke="#1dd1a1" stroke-width="2"/>
+    <text x="125" y="30" fill="#1dd1a1" font-weight="bold" text-anchor="middle">GPU Engine</text>
+    <rect x="20" y="50" width="210" height="60" fill="#333" stroke="#1dd1a1" stroke-dasharray="2,2"/>
+    <text x="125" y="85" fill="#888" font-size="12" text-anchor="middle">Framebuffer (VRAM)</text>
+  </g>
+
+  <!-- Memory Controller / PHY -->
+  <g transform="translate(390, 130)">
+    <rect x="0" y="0" width="80" height="340" fill="#2d2d2d" stroke="#feca57" stroke-width="2"/>
+    <text x="40" y="170" fill="#feca57" font-weight="bold" text-anchor="middle" transform="rotate(-90, 40, 170)">DDR PHY (64-bit)</text>
+  </g>
+
+</svg>

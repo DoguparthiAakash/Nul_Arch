@@ -1,0 +1,66 @@
+#! /opt/oss-cad-suite/bin/vvp
+:ivl_version "13.0 (devel)" "(s20221226-407-g192b6aec9)";
+:ivl_delay_selection "TYPICAL";
+:vpi_time_precision + 0;
+:vpi_module "/opt/oss-cad-suite/lib/ivl/system.vpi";
+:vpi_module "/opt/oss-cad-suite/lib/ivl/vhdl_sys.vpi";
+:vpi_module "/opt/oss-cad-suite/lib/ivl/vhdl_textio.vpi";
+:vpi_module "/opt/oss-cad-suite/lib/ivl/v2005_math.vpi";
+:vpi_module "/opt/oss-cad-suite/lib/ivl/va_math.vpi";
+S_0x555575df4d40 .scope module, "test_gates_waveform" "test_gates_waveform" 2 2;
+ .timescale 0 0;
+L_0x555575e464f0 .functor AND 1, v0x555575e46040_0, v0x555575e461a0_0, C4<1>, C4<1>;
+L_0x555575e46580 .functor OR 1, v0x555575e46040_0, v0x555575e461a0_0, C4<0>, C4<0>;
+L_0x555575e46690 .functor XOR 1, v0x555575e46040_0, v0x555575e461a0_0, C4<0>, C4<0>;
+L_0x555575e46700 .functor AND 1, v0x555575e46040_0, v0x555575e461a0_0, C4<1>, C4<1>;
+L_0x555575e467a0 .functor NOT 1, L_0x555575e46700, C4<0>, C4<0>, C4<0>;
+v0x555575df4ed0_0 .net *"_ivl_6", 0 0, L_0x555575e46700;  1 drivers
+v0x555575e46040_0 .var "a", 0 0;
+v0x555575e46100_0 .net "and_out", 0 0, L_0x555575e464f0;  1 drivers
+v0x555575e461a0_0 .var "b", 0 0;
+v0x555575e46260_0 .net "nand_out", 0 0, L_0x555575e467a0;  1 drivers
+v0x555575e46370_0 .net "or_out", 0 0, L_0x555575e46580;  1 drivers
+v0x555575e46430_0 .net "xor_out", 0 0, L_0x555575e46690;  1 drivers
+    .scope S_0x555575df4d40;
+T_0 ;
+    %vpi_call 2 14 "$dumpfile", "gates_demo.vcd" {0 0 0};
+    %vpi_call 2 15 "$dumpvars", 32'sb00000000000000000000000000000000, S_0x555575df4d40 {0 0 0};
+    %vpi_call 2 17 "$display", "\012=== Gate Functionality Test ===\012" {0 0 0};
+    %vpi_call 2 18 "$display", "Time\011A\011B\011AND\011OR\011XOR\011NAND" {0 0 0};
+    %vpi_call 2 19 "$display", "----\011-\011-\011---\011--\011---\011----" {0 0 0};
+    %pushi/vec4 0, 0, 1;
+    %store/vec4 v0x555575e46040_0, 0, 1;
+    %pushi/vec4 0, 0, 1;
+    %store/vec4 v0x555575e461a0_0, 0, 1;
+    %delay 10, 0;
+    %vpi_call 2 23 "$display", "%0t\011%b\011%b\011%b\011%b\011%b\011%b", $time, v0x555575e46040_0, v0x555575e461a0_0, v0x555575e46100_0, v0x555575e46370_0, v0x555575e46430_0, v0x555575e46260_0 {0 0 0};
+    %pushi/vec4 0, 0, 1;
+    %store/vec4 v0x555575e46040_0, 0, 1;
+    %pushi/vec4 1, 0, 1;
+    %store/vec4 v0x555575e461a0_0, 0, 1;
+    %delay 10, 0;
+    %vpi_call 2 26 "$display", "%0t\011%b\011%b\011%b\011%b\011%b\011%b", $time, v0x555575e46040_0, v0x555575e461a0_0, v0x555575e46100_0, v0x555575e46370_0, v0x555575e46430_0, v0x555575e46260_0 {0 0 0};
+    %pushi/vec4 1, 0, 1;
+    %store/vec4 v0x555575e46040_0, 0, 1;
+    %pushi/vec4 0, 0, 1;
+    %store/vec4 v0x555575e461a0_0, 0, 1;
+    %delay 10, 0;
+    %vpi_call 2 29 "$display", "%0t\011%b\011%b\011%b\011%b\011%b\011%b", $time, v0x555575e46040_0, v0x555575e461a0_0, v0x555575e46100_0, v0x555575e46370_0, v0x555575e46430_0, v0x555575e46260_0 {0 0 0};
+    %pushi/vec4 1, 0, 1;
+    %store/vec4 v0x555575e46040_0, 0, 1;
+    %pushi/vec4 1, 0, 1;
+    %store/vec4 v0x555575e461a0_0, 0, 1;
+    %delay 10, 0;
+    %vpi_call 2 32 "$display", "%0t\011%b\011%b\011%b\011%b\011%b\011%b", $time, v0x555575e46040_0, v0x555575e461a0_0, v0x555575e46100_0, v0x555575e46370_0, v0x555575e46430_0, v0x555575e46260_0 {0 0 0};
+    %delay 10, 0;
+    %vpi_call 2 35 "$display", "\012\342\234\205 Simulation complete!" {0 0 0};
+    %vpi_call 2 36 "$display", "\360\237\223\212 Waveform saved to: gates_demo.vcd" {0 0 0};
+    %vpi_call 2 37 "$display", "\360\237\224\215 View with: gtkwave gates_demo.vcd\012" {0 0 0};
+    %vpi_call 2 39 "$finish" {0 0 0};
+    %end;
+    .thread T_0;
+# The file index is used to find the file name in the following table.
+:file_names 3;
+    "N/A";
+    "<interactive>";
+    "test_with_waveform.v";

@@ -1,0 +1,98 @@
+================================================================================
+              CPU ARCHITECTURE & HARDWARE RESOURCES: MASTER DOCUMENT
+================================================================================
+
+PART 1: CONTEXT & LIMITATIONS
+================================================================================
+Why You Cannot Access Commercial Silicon Layouts (Intel/AMD/ARM):
+--------------------------------------------------------------------------------
+1. Trade Secrets:
+   - Silicon Layouts (GDSII) and Transistor-level designs are strictly protected 
+     Intellectual Property. Companies spend billions developing these; releasing 
+     them would allow competitors to clone products.
+   
+2. Microarchitecture vs. Architecture:
+   - "Architecture" (ISA) is public (how to write software for the chip).
+   - "Microarchitecture" is private (how the chip internally executes that code, 
+     e.g., branch prediction, pipeline depths).
+
+3. The "PCB" Misconception:
+   - A CPU is a single integrated circuit (die), not a PCB. It does not have a 
+     "PCB schematic" inside it.
+
+The Solution (Open Source):
+   - To see "source code" for hardware, we must look at RISC-V (Open Source) 
+     or reverse-engineered data from older chips.
+
+
+PART 2: THE "VIRTUAL ZIP" RESOURCE MANIFEST
+================================================================================
+Description: A curated collection of links for accessing CPU microarchitecture,
+             open-source RTL, die shots, and PCB schematics.
+
+[SECTION 1] REVERSE ENGINEERING & UNOFFICIAL MICROARCHITECTURE
+--------------------------------------------------------------------------------
+1. Agner Fog’s Instruction Tables & Optimization Manuals
+   (Detailed cycle counts, latencies, and execution ports for x86)
+   URL: https://www.agner.org/optimize/instruction_tables.pdf
+
+2. WikiChip Die Shot Gallery
+   (High-resolution physical layout images of silicon dies)
+   URL: https://en.wikichip.org/wiki/Category:Die_shot
+
+3. Fritzchens Fritz Die Photography
+   (The highest quality infrared and visible light die shots available)
+   URL: https://www.flickr.com/photos/130561288@N04/
+
+4. x86 Opcode and Instruction Reference
+   (Includes undocumented opcodes and MSRs)
+   URL: http://ref.x86asm.net/
+
+
+[SECTION 2] OPEN SOURCE HARDWARE (RTL / SOURCE CODE)
+--------------------------------------------------------------------------------
+1. RISC-V BOOM (Berkeley Out-of-Order Machine)
+   (Source code for a modern, high-performance CPU core in Chisel)
+   URL: https://github.com/riscv-boom/riscv-boom
+
+2. OpenRISC 1000 (mor1kx)
+   (Verilog source code for a stable, embedded processor)
+   URL: https://github.com/openrisc/mor1kx
+
+3. OpenTitan
+   (Open-source silicon root of trust design)
+   URL: https://github.com/lowRISC/opentitan
+
+
+[SECTION 3] TRANSISTOR LEVEL SIMULATION & LAYOUT
+--------------------------------------------------------------------------------
+1. Visual 6502
+   (Browser-based transistor-level simulator of the MOS 6502)
+   URL: http://www.visual6502.org/JSSim/index.html
+
+2. Monster 6502
+   (A discrete transistor replica project)
+   URL: https://monster6502.com/
+
+
+[SECTION 4] PCB SCHEMATICS (DEVELOPMENT BOARDS)
+--------------------------------------------------------------------------------
+1. BeagleBone Black Schematics
+   (Full PDF schematics showing CPU integration with RAM/Power)
+   URL: https://github.com/beagleboard/beaglebone-black/blob/master/BBB_SCH.pdf
+
+2. Pine64 Wiki (Pinebook Pro / PinePhone)
+   (Schematics for ARM-based laptops and mobile devices)
+   URL: https://wiki.pine64.org/index.php/Pinebook_Pro_Hardware_Schematic
+
+
+[SECTION 5] OFFICIAL ARCHITECTURE DOCUMENTATION
+--------------------------------------------------------------------------------
+1. Intel 64 and IA-32 Architectures Software Developer Manuals
+   URL: https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html
+
+2. ARM Architecture Reference Manual
+   URL: https://developer.arm.com/documentation/ddi0487/latest/
+
+3. RISC-V Specifications (ISA & Privileged Arch)
+   URL: https://riscv.org/technical/specifications/

@@ -1,0 +1,8 @@
+(sym_lib_table
+  (lib (name "GlacierLib")
+    (type "KiCad")
+    (uri "${KIPRJMOD}/board/glacier_xt.kicad_sym")
+    (options "")
+    (descr "Glacier XT CPU Symbols")
+  )
+)

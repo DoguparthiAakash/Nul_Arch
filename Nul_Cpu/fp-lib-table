@@ -1,0 +1,8 @@
+(fp_lib_table
+  (lib (name "GlacierLib")
+    (type "KiCad")
+    (uri "${KIPRJMOD}/board/GlacierLib.pretty")
+    (options "")
+    (descr "Glacier XT CPU Footprints")
+  )
+)

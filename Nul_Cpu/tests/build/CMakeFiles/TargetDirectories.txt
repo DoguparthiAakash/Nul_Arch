@@ -1,0 +1,3 @@
+/home/aakash/Downloads/Nul Cpu/tests/build/CMakeFiles/factorial_test.dir
+/home/aakash/Downloads/Nul Cpu/tests/build/CMakeFiles/edit_cache.dir
+/home/aakash/Downloads/Nul Cpu/tests/build/CMakeFiles/rebuild_cache.dir
