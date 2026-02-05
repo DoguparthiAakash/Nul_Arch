@@ -40,46 +40,29 @@ module glacier_alu (
     wire mul_enable = (op_i == OP_MUL) && mode_i; // Only enable MUL in P-Mode
 
     // -------------------------------------------------------------------------
-    // Execution Logic
+    // Execution Logic (Combinational for Simple Pipeline)
     // -------------------------------------------------------------------------
-    always @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
-            res_o  <= 64'd0;
-            done_o <= 1'b0;
-            mul_result <= 64'd0;
-        end else begin
-            // Default output
-            done_o <= 1'b1; // Simple ops are single-cycle
+    always @(*) begin
+        // Default outputs
+        done_o = 1'b1; 
+        res_o = 64'd0;
 
-            case (op_i)
-                OP_ADD: res_o <= op_a_i + op_b_i;
-                OP_SUB: res_o <= op_a_i - op_b_i;
-                OP_AND: res_o <= op_a_i & op_b_i;
-                OP_OR : res_o <= op_a_i | op_b_i;
-                
-                OP_MUL: begin
-                    if (mode_i) begin
-                        // P-Mode: Fast Hardware Multiply
-                        // Latency: 2 cycles (simulated)
-                         res_o <= op_a_i * op_b_i;
-                    end else begin
-                        // E-Mode: Multiplier is POWER GATED.
-                        // For this simple RTL, we output 0 or an error flag.
-                        // In real silicon, this path would logically not exist 
-                        // or be handled by microcode.
-                        res_o <= 64'hDEAD_BEEF; 
-                    end
-                end
-                
-                default: res_o <= 64'd0;
-            endcase
+        case (op_i)
+            OP_ADD: res_o = op_a_i + op_b_i;
+            OP_SUB: res_o = op_a_i - op_b_i;
+            OP_AND: res_o = op_a_i & op_b_i;
+            OP_OR : res_o = op_a_i | op_b_i;
             
-            // Power Gating Monitoring (Simulation purpose)
-            if (!mode_i && op_i == OP_MUL) begin
-                 // Logic to signal "Instruction Illegal in Current Power Mode"
-                 // This would trigger a mode switch request to the controller.
+            OP_MUL: begin
+                if (mode_i) begin
+                    res_o = op_a_i * op_b_i;
+                end else begin
+                    res_o = 64'hDEAD_BEEF; 
+                end
             end
-        end
+            
+            default: res_o = 64'd0;
+        endcase
     end
 
 endmodule

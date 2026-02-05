@@ -71,24 +71,15 @@ module sparse_tensor_core_64x64 #(
     // Sparse input injection
     // Only inject non-zero values based on 2:4 pattern
     integer k;
-    always @(*) begin
-        for (k = 0; k < ARRAY_SIZE; k = k + 1) begin
-            if (sparse_enable) begin
-                // 2:4 sparsity: only 2 out of 4 values are non-zero
-                // Inject based on sparse index
-                a_wire[0][k] = a_valid ? a_stream[k] : 0;
-                b_wire[k][0] = b_valid ? b_stream[k] : 0;
-                a_valid_wire[0][k] = a_valid;
-                b_valid_wire[k][0] = b_valid;
-            end else begin
-                // Dense mode
-                a_wire[0][k] = a_valid ? a_stream[k] : 0;
-                b_wire[k][0] = b_valid ? b_stream[k] : 0;
-                a_valid_wire[0][k] = a_valid;
-                b_valid_wire[k][0] = b_valid;
-            end
+    // Sparse input injection
+    generate
+        for (i = 0; i < ARRAY_SIZE; i = i + 1) begin : sparse_injection
+            assign a_wire[0][i] = a_valid ? a_stream[i] : 0;
+            assign b_wire[i][0] = b_valid ? b_stream[i] : 0;
+            assign a_valid_wire[0][i] = a_valid;
+            assign b_valid_wire[i][0] = b_valid;
         end
-    end
+    endgenerate
     
     // Control FSM
     localparam IDLE = 2'b00;

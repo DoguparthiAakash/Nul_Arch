@@ -1,0 +1,59 @@
+<svg width="800" height="500" viewBox="0 0 800 500" xmlns="http://www.w3.org/2000/svg">
+  <!-- Background -->
+  <rect width="800" height="500" fill="#fff5f5" rx="15" ry="15" stroke="#ff8787" stroke-width="2"/>
+  
+  <!-- Title -->
+  <text x="400" y="40" text-anchor="middle" font-family="Arial, sans-serif" font-size="22" font-weight="bold" fill="#c92a2a">NPU Cluster &amp; Sparse Tensor Architecture</text>
+
+  <!-- Left Side: NPU Cluster -->
+  <g transform="translate(50, 80)">
+    <rect width="320" height="380" rx="10" fill="#fff" stroke="#dc3545" stroke-width="2"/>
+    <text x="160" y="30" text-anchor="middle" font-family="Arial" font-size="18" font-weight="bold" fill="#dc3545">NPU Cluster (4 Cores)</text>
+    
+    <!-- 4 Sub-blocks -->
+    <rect x="20" y="50" width="130" height="130" rx="5" fill="#f8d7da" stroke="#f5c2c7" />
+    <text x="85" y="115" text-anchor="middle" font-size="12">16x16 Systolic</text>
+    
+    <rect x="170" y="50" width="130" height="130" rx="5" fill="#f8d7da" stroke="#f5c2c7" />
+    <text x="235" y="115" text-anchor="middle" font-size="12">16x16 Systolic</text>
+    
+    <rect x="20" y="200" width="130" height="130" rx="5" fill="#f8d7da" stroke="#f5c2c7" />
+    <text x="85" y="265" text-anchor="middle" font-size="12">16x16 Systolic</text>
+    
+    <rect x="170" y="200" width="130" height="130" rx="5" fill="#f8d7da" stroke="#f5c2c7" />
+    <text x="235" y="265" text-anchor="middle" font-size="12">16x16 Systolic</text>
+
+    <rect x="20" y="340" width="280" height="30" rx="5" fill="#e03131" stroke="#c92a2a"/>
+    <text x="160" y="360" text-anchor="middle" fill="#fff" font-size="12" font-weight="bold">Activation Unit (ReLU/Sig/Tanh)</text>
+  </g>
+
+  <!-- Right Side: Sparse Tensor Core -->
+  <g transform="translate(430, 80)">
+    <rect width="320" height="380" rx="10" fill="#fff" stroke="#6f42c1" stroke-width="2"/>
+    <text x="160" y="30" text-anchor="middle" font-family="Arial" font-size="18" font-weight="bold" fill="#6f42c1">Sparse Tensor Core</text>
+    
+    <rect x="30" y="60" width="260" height="200" rx="5" fill="#eebefa" stroke="#d63384"/>
+    <text x="160" y="150" text-anchor="middle" font-size="20" font-weight="bold" fill="#d63384">64 x 64</text>
+    <text x="160" y="180" text-anchor="middle" font-size="14" fill="#d63384">Sparse Matrix Engine</text>
+    
+    <!-- Sparsity Pattern -->
+    <g transform="translate(30, 280)">
+      <rect width="260" height="80" rx="5" fill="#f3f0ff" stroke="#845ef7"/>
+      <text x="130" y="25" text-anchor="middle" font-size="14" font-weight="bold" fill="#5f3dc4">2:4 Structured Sparsity</text>
+      <rect x="20" y="40" width="20" height="20" fill="#5f3dc4"/>
+      <rect x="50" y="40" width="20" height="20" fill="#dee2e6"/>
+      <rect x="80" y="40" width="20" height="20" fill="#5f3dc4"/>
+      <rect x="110" y="40" width="20" height="20" fill="#dee2e6"/>
+      <text x="140" y="55" font-size="10" fill="#666">Zero-valued weights pruned</text>
+    </g>
+  </g>
+
+  <!-- Center Arrow -->
+  <path d="M 370,250 L 430,250" stroke="#adb5bd" stroke-width="2" stroke-dasharray="5,5" marker-end="url(#arrow-faded)"/>
+
+  <defs>
+    <marker id="arrow-faded" markerWidth="10" markerHeight="7" refX="0" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#adb5bd" />
+    </marker>
+  </defs>
+</svg>

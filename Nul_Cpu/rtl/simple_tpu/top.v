@@ -21,7 +21,9 @@ module top (
   reg [31:0] slv_reg[8];  // 8 slave registers
   reg [31:0] reg_data;
 
-  wire start = slv_reg[0][0], valid;
+  wire start;
+  assign start = slv_reg[0][0];
+  wire valid;
   wire [`ADDR_WIDTH-1:0] m          = slv_reg[2][`ADDR_WIDTH-1:0];
   wire [`ADDR_WIDTH-1:0] k          = slv_reg[3][`ADDR_WIDTH-1:0];
   wire [`ADDR_WIDTH-1:0] n          = slv_reg[4][`ADDR_WIDTH-1:0];

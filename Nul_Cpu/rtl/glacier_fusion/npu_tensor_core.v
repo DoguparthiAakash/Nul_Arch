@@ -56,12 +56,12 @@ module tensor_core_16x16 #(
     endgenerate
     
     // Input injection (top and left edges)
-    always @(*) begin
-        for (integer k = 0; k < ARRAY_SIZE; k = k + 1) begin
-            a_wire[0][k] = a_valid ? a_stream[k] : 0;
-            b_wire[k][0] = b_valid ? b_stream[k] : 0;
+    generate
+        for (i = 0; i < ARRAY_SIZE; i = i + 1) begin : injection
+            assign a_wire[0][i] = a_valid ? a_stream[i] : 0;
+            assign b_wire[i][0] = b_valid ? b_stream[i] : 0;
         end
-    end
+    endgenerate
     
     // Control FSM
     localparam IDLE = 2'b00;
@@ -220,7 +220,10 @@ module npu_cluster (
                 .rst_n(rst_n),
                 .start(tc_start[i]),
                 .done(tc_done[i]),
-                // ... other connections
+                .a_valid(1'b0),
+                .b_valid(1'b0),
+                .c_valid()
+                // a_stream, b_stream, c_out are left unconnected for now
             );
         end
     endgenerate
