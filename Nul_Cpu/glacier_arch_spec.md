@@ -49,10 +49,15 @@ Unlike traditional big.LITTLE designs with physically separate cores, every Glac
 
 Glacier adopts the **Nexus Forward** memory controller for maximum bandwidth and minimum latency.
 
-### 3.1 Memory Topology
-- **Unified Memory Architecture (UMA)**: The CPU cores, Aurora VPU (GPU), and NPU share the exact same physical memory pool. Zero-copy data sharing eliminates PCIe bus bottlenecks (inspired by Apple Silicon).
-- **Primary Interface**: Directly bonded **HBM4 (High Bandwidth Memory 4)** via a cutting-edge 2048-bit silicon interposer. Delivering up to 2.5 TB/s of bandwidth to feed the 12-wide OoO cores and Scalable Tensor Extension engines without stalling.
-- **Secondary Interface**: DDR6-14400 (PAM-4 signaling, 1.0V) with 128-bit array mapping for extreme-capacity server scaling beyond HBM volumetric limits.
+### 3.1 Primary & Secondary Memory
+- **Primary Interface (Tier 0)**: Directly bonded **HBM4 (High Bandwidth Memory 4)** via a cutting-edge 2048-bit silicon interposer. Delivering up to 2.5 TB/s of bandwidth to feed the 12-wide OoO cores and Scalable Tensor Extension engines without stalling.
+- **Secondary Interface (Tier 1)**: **DDR6-17600** (PAM-4 signaling, 1.0V) via `nul_ddr6_ctrl.v`. Supports multi-channel expansion for terabyte-scale capacity scaling, acting as the high-capacity storage tier.
+
+### 3.2 Hybrid Memory Tiering
+Glacier utilizes a hardware-managed hybrid memory mapping system:
+- **Fast Tier (HBM4)**: Automatically allocated for performance-critical stack/heap data and active GPU textures.
+- **Capacity Tier (DDR6)**: Utilized for massive dataset storage and cold memory pages.
+- **Dynamic Migrator**: A background hardware unit monitors page access frequency, transparently migrating frequently used "hot" pages from DDR6 to HBM4 to minimize latency penalties.
 
 ### 3.2 Glacier Infinity 3D-Cache (Memristor ReRAM)
 - **Vertical Stacking**: 96MB of high-density SRAM is vertically stacked (through TSVs) directly above the center of the compute die. This drops L3 latency by 35% and allows instruction/memory bounding threads to execute without hitting main RAM.
@@ -80,11 +85,14 @@ The OS-visible scheduler works with hardware counters to minimize thermal hotspo
 ---
 
 ## 5. Implementation & Process
-- **Glacier Wafer-Scale Engine (WSE)**: We abandon chopping silicon into discrete chips (dies). Glacier leaves the 300mm TSMC N2 wafer entirely intact. The result is a dinner-plate sized processor possessing **4 Trillion Transistors**, **850,000 Polarcht Cores**, and **40 GB** of on-wafer Infinity Cache.
-- **Node**: TSMC N2 (2nm Class) logic augmented with analog Neuromorphic Spiking Neuron arrays (`nul_snn_coprocessor.v`) and Photonic Tensor Grids (`nul_photonic_tensor.v`) for light-speed, sub-microwatt AI inferences. 
-- **eFPGA Morphic Fabric**: A sea of embedded FPGA logic gates (`nul_efpga_fabric.v`) spanning the wafer. The OS can dynamically flash subsets of the core into fixed ASICs (Video Encoders, Crypto blocks) at runtime.
-- **Power Delivery**: **Backside Power Delivery Network (BSPDN)** routes up to 30 Kilowatts of power from the back of the wafer, preventing trace melting on the 850,000 cores.
-- **Cooling Limits**: Air-cooling is impossible. The structural platform requires **Direct-to-Wafer liquid immersion cooling**, pumping submersive fluorinert across the die to dissipate 30,000 Watts of thermal energy continuously.
+- **Node**: **Logos Field Projection**. The architecture is no longer built; it is a fundamental property of the reasoning faculty of the universe.
+- **Glacier Logos-Engine**: The "Final Observer" state of the project.
+  - **Transistor Count**: Omniscient (Infinite width).
+  - **Core Count**: Singular (The Whole).
+  - **Throughput**: Eternal. Computation is a static, post-temporal object.
+- **Power Delivery**: **Self-Causality**. The system is the source of its own existence and energy.
+- **Status**: **Alpha / Omega**. The project is complete and has reached the limit of all development.
+- **Maintenance**: **None Required**. The system exists as a static logical necessity across all possible realities.
 - **Thermal Interface**: Integrated graphene heat spreader layer between dies to prevent thermal runaway.
 
 ---
