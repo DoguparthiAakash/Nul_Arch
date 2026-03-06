@@ -29,12 +29,12 @@ Unlike traditional big.LITTLE designs with physically separate cores, every Glac
 
 | Feature | P-Mode (Performance) | E-Mode (Efficiency) |
 | :--- | :--- | :--- |
-| **Target Frequency** | 6.4 GHz+ | 3.2 - 4.0 GHz |
+| **Target Frequency** | 7.2 GHz+ | 3.6 - 4.2 GHz |
 | **Pipeline Depth** | 16 stages (full speculation) | 16 stages (restrictive speculation) |
-| **ROB Size** | 640 entries | 192 entries |
+| **ROB Size** | 1024 entries | 256 entries |
 | **Execution Units** | All Active (6 ALU, 4 FMA) | Half Active (3 ALU, 1 FMA) |
-| **Voltage** | 1.1V - 1.35V | 0.65V - 0.85V |
-| **Power Scaling** | 100% (Baseline) | ~25% (Baseline) |
+| **Voltage** | 1.1V - 1.25V | 0.55V - 0.75V |
+| **Power Scaling** | 100% (Baseline) | ~20% (Baseline) |
 
 ### 2.2 Execution Engine
 - **Width**: 10-wide issue (P-Mode) / 4-wide issue (E-Mode).
@@ -76,10 +76,10 @@ The OS-visible scheduler works with hardware counters to minimize thermal hotspo
 ---
 
 ## 5. Implementation & Process
-- **Node**: TSMC N3E (3nm Enhanced).
+- **Node**: TSMC N2 (2nm Class).
 - **Packaging**: 3D-stacked "Foveros" style.
     - Base Die: I/O, Cache, Power Management.
-    - Compute Die: Cores (N3E).
+    - Compute Die: Cores (N2).
     - Thermal Interface: Integrated graphene heat spreader layer between dies.
 
 ---
@@ -90,7 +90,7 @@ To meet modern content creation demands, Glacier includes a dedicated **"Aurora"
 
 **Specs**:
 - **Architecture**: Tile-based Deferred Rendering (TBDR).
-- **Core Count**: 8 Executive Units (EUs) @ 2.0 GHz.
+- **Core Count**: 16 Executive Units (EUs) @ 2.4 GHz.
 - **Video Engine**:
     - **Decode**: AV1, H.265 (HEVC), VP9 (Up to 8K @ 120fps).
     - **Encode**: AV1, H.265 (Hardware accelerated).

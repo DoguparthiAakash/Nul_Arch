@@ -2,8 +2,10 @@
  * Module: glacier_gisc_decoder
  * Description: GISC (Glacier Instruction Set Computing) Decoder
  *              Supports variable-length CISC instructions (16/32/48/64-bit)
- *              Decodes complex instructions into micro-ops
- */
+ *              Decodes complex instructions into micro-ops.
+ *              v2: Added Post-Quantum Crypto (PQC) instruction range 0xC0-0xCF
+ *                  NTT, INTT, POLY.MUL, KYBER.ENC, KYBER.DEC, NTRU.ENC, NTRU.DEC
+ *                  These feed the dedicated nul_pqc_unit for lattice arithmetic.
 module glacier_gisc_decoder (
     input  wire        clk,
     input  wire        rst_n,
@@ -35,7 +37,11 @@ module glacier_gisc_decoder (
     
     // Micro-op generation
     output reg [2:0]   num_uops_o,   // Number of micro-ops generated
-    output reg         complex_op_o   // Needs micro-op sequencer
+    output reg         complex_op_o,  // Needs micro-op sequencer
+
+    // Post-Quantum Crypto dispatch
+    output reg         is_pqc_op_o,  // 1 = dispatch to nul_pqc_unit
+    output reg [3:0]   pqc_op_o      // PQC sub-opcode (NTT=0, INTT=1, POLY_MUL=2, etc.)
 );
 
     // GISC Opcode Categories
@@ -45,7 +51,30 @@ module glacier_gisc_decoder (
     localparam [7:0] OP_MATH_BASE   = 8'h60;  // 0x60-0x7F: Math
     localparam [7:0] OP_SYSTEM_BASE = 8'h80;  // 0x80-0x9F: System
     localparam [7:0] OP_GRAPH_BASE  = 8'hA0;  // 0xA0-0xBF: Graphics
-    localparam [7:0] OP_RV_BASE     = 8'hC0;  // 0xC0-0xFF: RISC-V compat
+    localparam [7:0] OP_PQC_BASE    = 8'hC0;  // 0xC0-0xCF: Post-Quantum Crypto (NEW)
+    localparam [7:0] OP_RV_BASE     = 8'hD0;  // 0xD0-0xFF: RISC-V compat
+
+    // Post-Quantum Crypto Opcodes (0xC0–0xCF)
+    localparam [7:0] OP_NTT         = 8'hC0;  // Number Theoretic Transform
+    localparam [7:0] OP_INTT        = 8'hC1;  // Inverse NTT
+    localparam [7:0] OP_POLY_MUL    = 8'hC2;  // Polynomial multiply-accumulate (ring)
+    localparam [7:0] OP_KYBER_ENC   = 8'hC3;  // Kyber KEM encapsulate
+    localparam [7:0] OP_KYBER_DEC   = 8'hC4;  // Kyber KEM decapsulate
+    localparam [7:0] OP_NTRU_ENC    = 8'hC5;  // NTRU encapsulate
+    localparam [7:0] OP_NTRU_DEC    = 8'hC6;  // NTRU decapsulate
+    localparam [7:0] OP_DILITHIUM   = 8'hC7;  // Dilithium signing
+    localparam [7:0] OP_FALCON      = 8'hC8;  // Falcon signature verify
+
+    // PQC sub-op codes (used by nul_pqc_unit)
+    localparam [3:0] PQC_NTT        = 4'd0;
+    localparam [3:0] PQC_INTT       = 4'd1;
+    localparam [3:0] PQC_POLY_MUL   = 4'd2;
+    localparam [3:0] PQC_KYBER_ENC  = 4'd3;
+    localparam [3:0] PQC_KYBER_DEC  = 4'd4;
+    localparam [3:0] PQC_NTRU_ENC   = 4'd5;
+    localparam [3:0] PQC_NTRU_DEC   = 4'd6;
+    localparam [3:0] PQC_DILITHIUM  = 4'd7;
+    localparam [3:0] PQC_FALCON     = 4'd8;
     
     // AI/ML Opcodes
     localparam [7:0] OP_VMACC     = 8'h00;
@@ -104,6 +133,7 @@ module glacier_gisc_decoder (
     localparam [2:0] EU_CRYPTO = 3'd4;
     localparam [2:0] EU_MEM    = 3'd5;
     localparam [2:0] EU_SYS    = 3'd6;
+    localparam [2:0] EU_PQC    = 3'd7;   // Post-Quantum Crypto unit
     
     // Detect instruction length from opcode prefix
     wire [1:0] prefix = instr_i[1:0];
@@ -145,6 +175,8 @@ module glacier_gisc_decoder (
         exec_unit_o   = EU_ALU;
         num_uops_o    = 3'd1;
         complex_op_o  = 0;
+        is_pqc_op_o   = 0;
+        pqc_op_o      = 4'd0;
         
         // Decode based on opcode category
         casez (opcode)
@@ -226,8 +258,31 @@ module glacier_gisc_decoder (
                 rs2_o = instr_i[13:9];
             end
             
-            // RISC-V Compatible (passthrough to base decoder)
+            // Post-Quantum Crypto Instructions (0xC0-0xCF) — NEW
             8'hC?: begin
+                is_pqc_op_o   = 1;
+                uses_crypto_o = 1;
+                exec_unit_o   = EU_PQC;
+                complex_op_o  = 1;
+                rd_o  = instr_i[23:19];
+                rs1_o = instr_i[18:14];  // input polynomial / key pointer
+                rs2_o = instr_i[13:9];   // second operand
+                case (opcode)
+                    OP_NTT:       begin pqc_op_o = PQC_NTT;       num_uops_o = 3'd4; end
+                    OP_INTT:      begin pqc_op_o = PQC_INTT;      num_uops_o = 3'd4; end
+                    OP_POLY_MUL:  begin pqc_op_o = PQC_POLY_MUL;  num_uops_o = 3'd3; end
+                    OP_KYBER_ENC: begin pqc_op_o = PQC_KYBER_ENC; num_uops_o = 3'd7; end
+                    OP_KYBER_DEC: begin pqc_op_o = PQC_KYBER_DEC; num_uops_o = 3'd7; end
+                    OP_NTRU_ENC:  begin pqc_op_o = PQC_NTRU_ENC;  num_uops_o = 3'd6; end
+                    OP_NTRU_DEC:  begin pqc_op_o = PQC_NTRU_DEC;  num_uops_o = 3'd6; end
+                    OP_DILITHIUM: begin pqc_op_o = PQC_DILITHIUM; num_uops_o = 3'd7; end
+                    OP_FALCON:    begin pqc_op_o = PQC_FALCON;    num_uops_o = 3'd5; end
+                    default:      begin pqc_op_o = 4'd0;          num_uops_o = 3'd1; end
+                endcase
+            end
+
+            // RISC-V Compatible (passthrough to base decoder) — moved to 0xD0+
+            8'hD?: begin
                 exec_unit_o = EU_ALU;
                 complex_op_o = 0;
                 num_uops_o = 3'd1;
