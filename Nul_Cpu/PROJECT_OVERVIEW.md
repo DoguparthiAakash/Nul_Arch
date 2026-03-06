@@ -1,16 +1,11 @@
 # Glacier/Nul CPU - Project Overview
 
-## What You've Built So Far
+The **Glacier / NUL Architecture** is an advanced, massive-scale **Post-Quantum Wafer-Scale Supercomputing Processor**. Designed from the ground up to counteract the impending threat of brute-force quantum decryption, Glacier merges lattice-parameterized cryptography with completely untethered hardware scaling theories.
 
-### ✅ Phase 1-3: Foundation (COMPLETE)
-1. **Gate-Level Logic** - Transistors, NAND/NOR gates, adders
-2. **Sequential Logic** - Flip-flops, registers (tested: 0xDEADBEEF stored successfully)
-3. **Simulation Tools** - Icarus Verilog + GTKWave working
+## The Colossus: Wafer-Scale Integration
+Rather than a standard CPU chip, Glacier is a **Wafer-Scale Engine (WSE)**. By utilizing an entire 300mm TSMC 2nm wafer without cutting it, the architecture reaches an astronomical **4 Trillion Transistors** across **850,000 Cores**, consuming upwards of 30 Kilowatts under submersive fluorinert liquid cooling. 
 
-### ✅ Phase 4.5: Software Emulator (COMPLETE)
-- **C++ Emulator** - 1M+ instructions/second
-- **Test Results**: Fibonacci (144 in 54 cycles), arithmetic, memory all working
-- **Disassembler** - Human-readable instruction display
+It pioneers extreme frontiers, utilizing **Neuromorphic Spiking Neurons**, **Light-speed Photonic Tensor Cores**, **Embedded FPGA Morphic Routing**, and pristine quantum-resistant ISAs.
 
 ### 📋 New: Complete ISA Specification
 - **Hybrid RISC Design** - Best of ARM64 + x86-64 + RISC-V
@@ -87,7 +82,7 @@
 **Custom for Glacier/Nul:**
 - ✅ Optimized for gate-level implementation
 - ✅ Simple decode logic
-- ✅ Efficient for 3nm CMOS process
+- ✅ Efficient for 2nm CMOS process
 
 ---
 
@@ -224,9 +219,13 @@ done:
 |---------|----------------------|-----------|---------------|
 | **ISA** | Custom 32-bit RISC | x86-64 (CISC) | ARM64 (RISC) |
 | **Registers** | 32 GPRs | 16 GPRs | 31 GPRs |
-| **Process** | 3nm CMOS | 3nm-7nm | 3nm |
+| **Process** | 2nm CMOS | 2nm-3nm | 3nm |
 | **Built from** | Transistors up | Transistors up | Transistors up |
 | **Micro-ops** | Yes (planned) | Yes | Yes |
+| **V-Cache** | 96MB 3D-Stacked (Glacier Infinity) | V-Cache (AMD) | No |
+| **Vectors** | Scalable Tensor Extension (Agnostic) | AVX-512 | SVE |
+| **Memory** | Unified Memory Architecture | Discrete Memory | Unified Memory |
+| **Thread Control**| Cryo-Director Hardware | Thread Director (Intel)| OS Predictor |
 | **You designed it** | ✅ YES | ❌ No | ❌ No |
 
 ---

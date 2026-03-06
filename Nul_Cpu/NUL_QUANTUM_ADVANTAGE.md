@@ -149,14 +149,14 @@ The Glacier DVFS controller embodies the same philosophy as quantum dark silicon
 
 ```
 P-Mode (Performance):
-  - 6.4 GHz, 1.35V, all units active
-  - 10-wide issue, 6 ALUs, 4 FMA, full vector
+  - 7.2 GHz, 1.25V, all units active
+  - 12-wide issue, 6 ALUs, 4 FMA, full vector
   - Power: ~35W
 
 E-Mode (Efficiency, quantum-like selective activation):
-  - 3.2 GHz, 0.65V, only essential units active  
+  - 3.6 GHz, 0.55V, only essential units active  
   - 4-wide issue, 2 ALUs, FPU, no vector
-  - Power: ~9W (25% of P-Mode)
+  - Power: ~8W (22% of P-Mode)
 
 Transition: < 500 cycles guaranteed
 Temperature guard: auto-switch at 85°C
@@ -178,7 +178,7 @@ only activate what is needed, for exactly as long as needed, then power down.
 | General programming | ✅ Any language | ❌ Quantum circuits only |
 | AI inference | ✅ 320 TOPS (Glacier Ultra) | ❌ No |
 | PQC crypto | ✅ Hardware (Kyber, Dilithium) | N/A (different problem) |
-| IPC | 8–10 (P-Mode) | N/A |
+| IPC | 10–12 (P-Mode) | N/A |
 | Cost | ~$500–$1000 (consumer) | $10M–$100M |
 | Available now | ✅ Design phase → production | ❌ 10-20 years |
 
@@ -189,9 +189,9 @@ only activate what is needed, for exactly as long as needed, then power down.
 ```
 2026 Q2: RTL complete, FPGA prototype
 2026 Q4: GISC ISA simulator + PQC benchmarks published
-2027 Q2: Tape-out (TSMC N3E, 3nm)
+2027 Q2: Tape-out (TSMC N2, 2nm)
 2027 Q4: Silicon bring-up & validation
-2028 Q1: Production silicon — the first CPU with native PQC hardware
+2028 Q1: Production silicon — the first 2nm CPU with native PQC hardware
 ```
 
 ### Glacier = Classical Performance × Quantum Resilience

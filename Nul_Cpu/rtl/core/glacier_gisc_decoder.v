@@ -135,6 +135,15 @@ module glacier_gisc_decoder (
     localparam [2:0] EU_SYS    = 3'd6;
     localparam [2:0] EU_PQC    = 3'd7;   // Post-Quantum Crypto unit
     
+    // STE (Scalable Tensor Extensions) Opcodes
+    localparam [7:0] OP_VSETVL    = 8'hE0;
+    localparam [7:0] OP_VLD       = 8'hE1;
+    localparam [7:0] OP_VST       = 8'hE2;
+    localparam [7:0] OP_VADD      = 8'hE3;
+    localparam [7:0] OP_VMUL      = 8'hE4;
+    localparam [7:0] OP_VMAC      = 8'hE5;
+    localparam [7:0] OP_VPRED     = 8'hE6;
+    
     // Detect instruction length from opcode prefix
     wire [1:0] prefix = instr_i[1:0];
     wire is_16bit  = (prefix == 2'b00);
@@ -279,6 +288,23 @@ module glacier_gisc_decoder (
                     OP_FALCON:    begin pqc_op_o = PQC_FALCON;    num_uops_o = 3'd5; end
                     default:      begin pqc_op_o = 4'd0;          num_uops_o = 3'd1; end
                 endcase
+            end
+
+            // Scalable Tensor Extensions (0xE0-0xEF) — NEW
+            8'hE?: begin
+                uses_vector_o = 1;
+                exec_unit_o   = EU_VEC;
+                complex_op_o  = (opcode == OP_VSETVL); // Needs to update CSR state
+                num_uops_o    = (opcode == OP_VSETVL) ? 3'd3 : 3'd1;
+                
+                rd_o  = instr_i[23:19];
+                rs1_o = instr_i[18:14];
+                rs2_o = instr_i[13:9];
+                
+                if (opcode == OP_VLD || opcode == OP_VST) begin
+                    uses_memory_o = 1;
+                    exec_unit_o   = EU_MEM;
+                end
             end
 
             // RISC-V Compatible (passthrough to base decoder) — moved to 0xD0+

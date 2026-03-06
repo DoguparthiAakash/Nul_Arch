@@ -125,6 +125,15 @@
 | `0x8D` | `SYSCALL` | System call |
 | `0x8E` | `SYSRET` | Return from syscall |
 | `0x8F` | `HLT` | Halt until interrupt |
+| `0x90` | `VMRUN` | Launch Virtual Machine |
+| `0x91` | `VMLOAD` | Load VM State |
+| `0x92` | `VMSAVE` | Save VM State |
+| `0x93` | `SLAT_ON` | Enable 2nd Level Address Translation |
+| `0x94` | `CC.ENCRYPT` | Set Hardware Page Encryption Key (Glacier-CC) |
+| `0x95` | `CC.DECRYPT` | Clear Page Encryption Key |
+| `0x96` | `XBEGIN` | Start HTM Transaction |
+| `0x97` | `XEND` | Commit HTM Transaction |
+| `0x98` | `XABORT` | Explicitly Abort HTM Transaction |
 
 ### 6. Graphics/DSP Instructions (0xA0-0xBF)
 
@@ -142,6 +151,19 @@
 | `0xA9` | `IIR` | IIR filter |
 | `0xAA` | `DOWNSAMPLE` | 2x downsampling |
 | `0xAB` | `UPSAMPLE` | 2x upsampling |
+
+### 7. Scalable Tensor Extensions (STE) (0xE0-0xEF)
+*Hardware-agnostic vector lengths. Execution width determined by processor `VL` register.*
+
+| Opcode | Mnemonic | Description |
+|--------|----------|-------------|
+| `0xE0` | `VSETVL` | Set Vector Length |
+| `0xE1` | `VLD` | Vector Load (VL elements) |
+| `0xE2` | `VST` | Vector Store (VL elements) |
+| `0xE3` | `VADD` | Vector Add |
+| `0xE4` | `VMUL` | Vector Multiply |
+| `0xE5` | `VMAC` | Vector Multiply-Accumulate |
+| `0xE6` | `VPRED` | Set Predicate Mask (M0-M7) |
 
 ---
 
@@ -197,7 +219,8 @@
 | r31 | PC | Program Counter |
 | v0-v31 | VEC | 512-bit Vector Regs |
 | f0-f31 | FPR | FP64 Registers |
-| m0-m7 | MAT | Matrix Tile Regs |
+| m0-m7 | MAT | Predicate / Matrix Mask Regs |
+| VL | CSR | Vector Length (STE current width) |
 
 ---
 
@@ -208,7 +231,7 @@
 | Instruction Count | ~1500 | ~1000 | ~300 | 200+ |
 | Max Encoding | 15 bytes | 4 bytes | 4 bytes | 8 bytes |
 | Memory Operands | Yes | Limited | No | Yes |
-| Vector Width | 512-bit | 128-bit | Scalable | 512-bit |
+| Vector Width | 512-bit | Scalable | Scalable | **Scalable (128-2048)** |
 | AI Instructions | AMX | SME | None | 16+ |
 | Crypto Accel | AES-NI | Crypto | Zkn | 14+ |
 | String Ops | REP* | None | None | 16+ |

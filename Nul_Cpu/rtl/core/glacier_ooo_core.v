@@ -2,21 +2,22 @@
  * Module: glacier_ooo_core
  * Description: Out-of-Order Superscalar RISC-V Core — FULLY WIRED
  *              8-wide fetch, Decode, Rename, Dispatch, OoO Issue, Execute, Commit
- *              - ROB: 512-entry, IQ: 96-entry, PRF: 256 physical registers
+ *              - ROB: 1024-entry, IQ: 160-entry, PRF: 512 physical registers
  *              - 4 ALU ports, 1 LSU, Branch resolution, full flush/recovery
  *              - ALU→ROB completion wired; ROB→PRF writeback wired
  *              - DVFS mode input (P-Mode / E-Mode)
  *
  * Engineer : Glacier/Nul CPU Team
- * Updated  : 2026-03-06
+ * Updated  : 2026-03-06 (2nm Density Revision)
  */
 module glacier_ooo_core #(
     parameter CORE_ID         = 0,
-    parameter ROB_SIZE        = 512,
-    parameter ROB_ADDR_WIDTH  = 9,
-    parameter IQ_SIZE         = 96,
-    parameter NUM_PHYS_REGS   = 256,
-    parameter PHYS_REG_AWIDTH = 8,
+    parameter ROB_SIZE        = 1024,
+    parameter ROB_ADDR_WIDTH  = 10,
+    parameter IQ_SIZE         = 160,
+    parameter NUM_PHYS_REGS   = 512,
+    parameter PHYS_REG_AWIDTH = 9,
+    parameter HW_THREADS      = 2,      // SMT / Hyper-Threading config
     parameter FETCH_WIDTH     = 8,      // 8-wide superscalar
     parameter NUM_ALUS        = 4       // parallel execution units
 )(
@@ -51,26 +52,37 @@ module glacier_ooo_core #(
     localparam ACTIVE_ALUS    = NUM_ALUS;  // all 4 always active (DVFS gates power, not decode)
 
     // =========================================================================
-    // PC & Fetch Control
+    // SMT Contexts (PC & Fetch Control for 2 Hardware Threads)
     // =========================================================================
-    reg  [31:0] pc_r;
-    wire [31:0] pc_fetch = pc_r;
-    wire        flush_w;
-    wire [31:0] flush_target_w;
+    reg  [31:0] pc_r [0:HW_THREADS-1];
+    wire [31:0] pc_fetch_t0 = pc_r[0];
+    wire [31:0] pc_fetch_t1 = pc_r[1];
+    wire        flush_w     [0:HW_THREADS-1];
+    wire [31:0] flush_target_w [0:HW_THREADS-1];
 
     // frontend stall wires (driven later)
     wire rob_full_w, iq_full_w, rename_stall_w;
     wire frontend_stall_w = rob_full_w | iq_full_w | rename_stall_w;
 
-    assign imem_addr_o = pc_r;
+    // Round-robin thread selection multiplexer
+    reg current_thread_q;
+    assign imem_addr_o = pc_r[current_thread_q];
 
     always @(posedge clk or negedge rst_n) begin
-        if (!rst_n)
-            pc_r <= 32'h0000_0000;
-        else if (flush_w)
-            pc_r <= flush_target_w;
-        else if (!frontend_stall_w)
-            pc_r <= pc_r + 32;  // fetch 8×4-byte instructions
+        if (!rst_n) begin
+            pc_r[0]          <= 32'h0000_1000;
+            pc_r[1]          <= 32'h0000_8000; // HW Thread 1 starts at higher offset
+            current_thread_q <= 1'b0;
+        end else begin
+            if (flush_w[current_thread_q]) begin
+                pc_r[current_thread_q] <= flush_target_w[current_thread_q];
+            end else if (!frontend_stall_w) begin
+                pc_r[current_thread_q] <= pc_r[current_thread_q] + 32; 
+            end
+            
+            // Toggle to fetch from next thread context
+            current_thread_q <= ~current_thread_q;
+        end
     end
 
     // =========================================================================
