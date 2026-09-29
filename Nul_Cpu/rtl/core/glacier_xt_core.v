@@ -8,6 +8,8 @@ module glacier_xt_core (
     
     // Instruction Memory Interface
     output wire [31:0] imem_addr,
+    output wire        imem_req,
+    input  wire        imem_ready,
     input  wire [31:0] imem_data,
     
     // Data Memory Interface...
@@ -15,7 +17,8 @@ module glacier_xt_core (
     output wire [31:0] dmem_wdata,
     input  wire [31:0] dmem_rdata,
     output wire        dmem_we,
-    output wire        dmem_req
+    output wire        dmem_req,
+    input  wire        dmem_ready
 );
 
     // --- Branch Prediction Signals ---
@@ -42,6 +45,7 @@ module glacier_xt_core (
     reg [4:0]  ex_mem_rd;
     reg [2:0]  ex_mem_funct3;
     reg        ex_mem_reg_write, ex_mem_mem_write, ex_mem_mem_read, ex_mem_mem_to_reg;
+    reg        ex_mem_mem_done;
     reg        ex_mem_branch, ex_mem_zero;
     reg [31:0] ex_mem_branch_target;
     reg        ex_mem_predicted_taken;
@@ -62,6 +66,7 @@ module glacier_xt_core (
     wire [31:0] branch_target;
 
     assign imem_addr = pc;
+    assign imem_req = rst_n;
     // pc_next priority (Defensive for simulation)
     assign pc_next = (mispredict_flush === 1'b1) ? correct_pc :
                      ((predict_taken === 1'b1)   ? predict_target :
@@ -86,14 +91,10 @@ module glacier_xt_core (
         .actual_target_i(ex_mem_branch_target)
     );
 
-    // --- Stall Logic ---
-    reg [2:0] stall_cnt;
-    always @(posedge clk or negedge rst_n) begin
-        if (!rst_n) stall_cnt <= 0;
-        else if (dmem_req && stall_cnt < 3'd5) stall_cnt <= stall_cnt + 1;
-        else if (stall_cnt == 3'd5) stall_cnt <= 0;
-    end
-    wire is_stalling = (stall_cnt != 0);
+    // Freeze the in-order pipeline until both the current memory response and
+    // the next instruction fetch are accepted. The MEM request remains stable
+    // because EX/MEM is held throughout this stall.
+    wire is_stalling = !imem_ready || (dmem_req && !dmem_ready);
 
     // IF/ID Pipeline Register Logic
     always @(posedge clk or negedge rst_n) begin
@@ -236,14 +237,19 @@ module glacier_xt_core (
         if (!rst_n || mispredict_flush) begin
             ex_mem_pc               <= 0;
             ex_mem_reg_write        <= 0; ex_mem_mem_write <= 0; ex_mem_branch <= 0;
+            ex_mem_mem_done         <= 0;
             ex_mem_predicted_taken  <= 0;
             ex_mem_predicted_target <= 0;
             ex_mem_alu_res <= 0; ex_mem_dmem_data <= 0; ex_mem_rd <= 0;
             ex_mem_mem_read <= 0; ex_mem_mem_to_reg <= 0; ex_mem_zero <= 0;
             ex_mem_branch_target <= 0;
             ex_mem_funct3 <= 0;
-        end else if (!is_stalling) begin
+        end else if (is_stalling) begin
+            if (dmem_req && dmem_ready)
+                ex_mem_mem_done <= 1'b1;
+        end else begin
             ex_mem_pc <= id_ex_pc;
+            ex_mem_mem_done <= 1'b0;
             ex_mem_alu_res <= alu_res;
             ex_mem_dmem_data <= id_ex_rs2;
             ex_mem_rd <= id_ex_rd;
@@ -264,7 +270,7 @@ module glacier_xt_core (
     assign dmem_addr  = ex_mem_alu_res;
     assign dmem_wdata = ex_mem_dmem_data;
     assign dmem_we    = ex_mem_mem_write;
-    assign dmem_req   = ex_mem_mem_write || ex_mem_mem_read;
+    assign dmem_req   = (ex_mem_mem_write || ex_mem_mem_read) && !ex_mem_mem_done;
     
     // Branch Decision (Robust against X)
     wire [2:0] br_f3 = (ex_mem_funct3 === 3'bXXX) ? 3'b000 : ex_mem_funct3;
@@ -293,6 +299,16 @@ module glacier_xt_core (
             mem_wb_mem_data <= 0;
             mem_wb_rd <= 0;
             mem_wb_mem_to_reg <= 0;
+        end else if (dmem_req && dmem_ready) begin
+            mem_wb_alu_res <= ex_mem_alu_res;
+            mem_wb_mem_data <= dmem_rdata;
+            mem_wb_rd <= ex_mem_rd;
+            mem_wb_reg_write <= ex_mem_reg_write;
+            mem_wb_mem_to_reg <= ex_mem_mem_to_reg;
+        end else if (is_stalling || ex_mem_mem_done) begin
+            // The previous WB entry is consumed on this edge; do not replay it
+            // while the pipeline is held behind a memory request.
+            mem_wb_reg_write <= 1'b0;
         end else begin
             mem_wb_alu_res <= ex_mem_alu_res;
             mem_wb_mem_data <= dmem_rdata;

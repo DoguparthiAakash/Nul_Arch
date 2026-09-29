@@ -113,5 +113,11 @@ Before functional work, Phase 2 should choose one CPU top and one matching ISA c
 - Captured the pre-cleanup lint output in `docs/lint_baseline.txt`. Verilator 5.032 reported 22 warnings, including width expansion, an unused stall net/ALU state, incomplete cases, empty pin connection, debug reset-domain usage, and timescale mismatch.
 - Removed those warnings in the selected dependency closure by making a 32-bit core ALU, completing decoder defaults, removing unused debug plumbing, using correctly sized RAM indices, and dropping the testbench-only timescale conflict. Current `make lint` exits 0 with no warnings.
 - `make build` succeeds with `--cc --exe --build --trace -Wall`. `make test` passes the initial arithmetic/tohost smoke image: 11 simulated cycles, `tohost=0x0000001e`.
-- The public ready/valid ports exist, but `glacier_xt_core` still uses its fixed-cycle memory stall and does not yet honor external `ready`; delayed-response behavior remains the first functional correction. The RV32I decoder is still partial at this snapshot.
+- At the initial baseline snapshot, the public ready/valid ports existed but the core still used a fixed-cycle stall. The directed handshake correction and updated results are recorded below. The RV32I decoder remains partial.
 - The harness accepts either successful `tohost` completion or EBREAK once the core halt path is implemented. No EBREAK regression has run yet.
+
+### Ready/valid handshake — completed
+
+- `glacier_xt_core.v` now exposes instruction request/ready and consumes data ready. The fixed five-cycle counter is removed; the pipeline stalls on an unaccepted fetch or data request.
+- The MEM stage holds request fields stable while waiting. It records a completed data transfer if fetch is still stalled, preventing a repeated store/load side effect.
+- The test SoC can delay fetch and data responses independently. `make test` passes the smoke program and a directed backpressure program with 2-cycle instruction and 3-cycle data delays; that delayed program completed in 40 cycles and wrote `0x55` to `tohost`.

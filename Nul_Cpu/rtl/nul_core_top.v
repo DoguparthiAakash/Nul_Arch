@@ -21,6 +21,7 @@ module nul_core_top (
     output wire        halted_o
 );
     wire [31:0] core_imem_addr;
+    wire        core_imem_req;
     wire [31:0] core_dmem_addr;
     wire [31:0] core_dmem_wdata;
     wire        core_dmem_we;
@@ -30,15 +31,18 @@ module nul_core_top (
         .clk       (clk),
         .rst_n     (rst_n),
         .imem_addr (core_imem_addr),
+        .imem_req  (core_imem_req),
+        .imem_ready(imem_ready_i),
         .imem_data (imem_rdata_i),
         .dmem_addr (core_dmem_addr),
         .dmem_wdata(core_dmem_wdata),
         .dmem_rdata(dmem_rdata_i),
         .dmem_we   (core_dmem_we),
-        .dmem_req  (core_dmem_req)
+        .dmem_req  (core_dmem_req),
+        .dmem_ready(dmem_ready_i)
     );
 
-    assign imem_valid_o = rst_n;
+    assign imem_valid_o = core_imem_req;
     assign imem_addr_o  = core_imem_addr;
     assign dmem_valid_o = core_dmem_req;
     assign dmem_we_o    = core_dmem_we;
@@ -47,7 +51,4 @@ module nul_core_top (
     assign dmem_wdata_o = core_dmem_wdata;
     assign halted_o     = 1'b0;
 
-    // Ready inputs are part of the public protocol. The legacy core does not
-    // stall on them yet; that behavior is covered by the memory-handshake fix.
-    wire unused_ready = imem_ready_i ^ dmem_ready_i;
 endmodule

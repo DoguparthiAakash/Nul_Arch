@@ -9,6 +9,8 @@ module nul_soc #(
     input  wire        loader_we_i,
     input  wire [31:0] loader_addr_i,
     input  wire [31:0] loader_data_i,
+    input  wire [7:0]  imem_wait_cycles_i,
+    input  wire [7:0]  dmem_wait_cycles_i,
 
     output wire [31:0] tohost_o,
     output wire        halted_o
@@ -35,8 +37,15 @@ module nul_soc #(
     wire [INDEX_BITS-1:0] imem_index = imem_addr[INDEX_BITS+1:2];
     wire [INDEX_BITS-1:0] dmem_index = dmem_addr[INDEX_BITS+1:2];
 
-    assign imem_ready = imem_valid;
-    assign dmem_ready = dmem_valid;
+    reg        imem_waiting;
+    reg [7:0]  imem_wait_left;
+    reg        dmem_waiting;
+    reg [7:0]  dmem_wait_left;
+
+    assign imem_ready = imem_wait_cycles_i == 0 ? 1'b1 :
+                        imem_waiting && (imem_wait_left == 0);
+    assign dmem_ready = dmem_wait_cycles_i == 0 ? 1'b1 :
+                        dmem_waiting && (dmem_wait_left == 0);
     assign imem_rdata = imem_in_range ? ram[imem_index] : 32'h0000_0013;
     assign dmem_rdata = dmem_in_range ? ram[dmem_index] : 32'h0000_0000;
     assign tohost_o = tohost;
@@ -72,6 +81,33 @@ module nul_soc #(
                 for (word_index = 0; word_index < 4; word_index = word_index + 1)
                     if (dmem_be[word_index])
                         ram[dmem_index][word_index*8 +: 8] <= dmem_wdata[word_index*8 +: 8];
+            end
+        end
+    end
+
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            imem_waiting <= 1'b0;
+            imem_wait_left <= 8'b0;
+            dmem_waiting <= 1'b0;
+            dmem_wait_left <= 8'b0;
+        end else begin
+            if (!imem_valid || imem_ready) begin
+                imem_waiting <= 1'b0;
+            end else if (!imem_waiting) begin
+                imem_waiting <= 1'b1;
+                imem_wait_left <= imem_wait_cycles_i;
+            end else if (imem_wait_left != 0) begin
+                imem_wait_left <= imem_wait_left - 1'b1;
+            end
+
+            if (!dmem_valid || dmem_ready) begin
+                dmem_waiting <= 1'b0;
+            end else if (!dmem_waiting) begin
+                dmem_waiting <= 1'b1;
+                dmem_wait_left <= dmem_wait_cycles_i;
+            end else if (dmem_wait_left != 0) begin
+                dmem_wait_left <= dmem_wait_left - 1'b1;
             end
         end
     end

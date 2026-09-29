@@ -17,6 +17,8 @@ struct Options {
     uint32_t expected_tohost = 1;
     uint64_t max_cycles = 10000;
     bool check_tohost = false;
+    uint8_t imem_wait_cycles = 0;
+    uint8_t dmem_wait_cycles = 0;
 };
 
 Options parse_options(int argc, char** argv) {
@@ -30,8 +32,12 @@ Options parse_options(int argc, char** argv) {
             options.check_tohost = true;
         } else if (arg == "--max-cycles" && i + 1 < argc) {
             options.max_cycles = std::stoull(argv[++i], nullptr, 0);
+        } else if (arg == "--imem-wait" && i + 1 < argc) {
+            options.imem_wait_cycles = static_cast<uint8_t>(std::stoul(argv[++i], nullptr, 0));
+        } else if (arg == "--dmem-wait" && i + 1 < argc) {
+            options.dmem_wait_cycles = static_cast<uint8_t>(std::stoul(argv[++i], nullptr, 0));
         } else {
-            throw std::runtime_error("usage: Vnul_soc [--program FILE] [--expect VALUE] [--max-cycles N]");
+            throw std::runtime_error("usage: Vnul_soc [--program FILE] [--expect VALUE] [--max-cycles N] [--imem-wait N] [--dmem-wait N]");
         }
     }
     return options;
@@ -86,6 +92,8 @@ int main(int argc, char** argv) {
         top->loader_we_i = 0;
         top->loader_addr_i = 0;
         top->loader_data_i = 0;
+        top->imem_wait_cycles_i = options.imem_wait_cycles;
+        top->dmem_wait_cycles_i = options.dmem_wait_cycles;
         top->eval();
 
         for (uint32_t i = 0; i < program.size(); ++i) {
@@ -113,6 +121,8 @@ int main(int argc, char** argv) {
         }
 
         std::cout << "program=" << options.program << " cycles=" << cycles
+                  << " imem_wait=" << static_cast<unsigned>(options.imem_wait_cycles)
+                  << " dmem_wait=" << static_cast<unsigned>(options.dmem_wait_cycles)
                   << " halted=" << static_cast<unsigned>(top->halted_o)
                   << " tohost=0x" << std::hex << std::setw(8) << std::setfill('0')
                   << top->tohost_o << std::dec << '\n';
