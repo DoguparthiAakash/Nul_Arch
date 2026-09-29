@@ -18,6 +18,10 @@ module glacier_decode (
     
     // Immediate Generation
     output reg [31:0]  imm_o,
+
+    // Operand use metadata for hazard detection.
+    output reg         uses_rs1_o,
+    output reg         uses_rs2_o,
     
     // Register Addresses
     output wire [4:0]  rs1_addr_o,
@@ -58,10 +62,14 @@ module glacier_decode (
         alu_op_o     = ALU_ADD;
         imm_o        = 32'd0;
         funct3_o     = funct3;
+        uses_rs1_o   = 0;
+        uses_rs2_o   = 0;
 
         case (opcode)
             OP_R_TYPE: begin
                 reg_write_o = 1;
+                uses_rs1_o = 1;
+                uses_rs2_o = 1;
                 case (funct3)
                     3'b000: begin
                         if (funct7 == 7'b0100000)
@@ -78,6 +86,7 @@ module glacier_decode (
             OP_I_TYPE: begin
                 reg_write_o = 1;
                 alu_src_o   = 1;
+                uses_rs1_o  = 1;
                 imm_o       = {{20{instr_i[31]}}, instr_i[31:20]}; // Sign Extend
                 case (funct3)
                    3'b000: alu_op_o = ALU_ADD; // ADDI
@@ -92,6 +101,7 @@ module glacier_decode (
                 mem_read_o   = 1;
                 mem_to_reg_o = 1;
                 alu_src_o    = 1;
+                uses_rs1_o   = 1;
                 alu_op_o     = ALU_ADD; // Addr calc
                 imm_o        = {{20{instr_i[31]}}, instr_i[31:20]};
             end
@@ -99,12 +109,16 @@ module glacier_decode (
             OP_STORE: begin // SW
                 mem_write_o = 1;
                 alu_src_o   = 1;
+                uses_rs1_o  = 1;
+                uses_rs2_o  = 1;
                 alu_op_o    = ALU_ADD; // Addr calc
                 imm_o       = {{20{instr_i[31]}}, instr_i[31:25], instr_i[11:7]};
             end
 
             OP_BRANCH: begin // BEQ
                 branch_o = 1;
+                uses_rs1_o = 1;
+                uses_rs2_o = 1;
                 alu_op_o = ALU_SUB; // Compare
                 imm_o    = {{20{instr_i[31]}}, instr_i[7], instr_i[30:25], instr_i[11:8], 1'b0};
             end

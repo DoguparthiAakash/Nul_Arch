@@ -13,7 +13,8 @@ module nul_soc #(
     input  wire [7:0]  dmem_wait_cycles_i,
 
     output wire [31:0] tohost_o,
-    output wire        halted_o
+    output wire        halted_o,
+    output wire [31:0] load_use_stall_count_o
 );
     reg [31:0] ram [0:MEM_WORDS-1];
     reg [31:0] tohost;
@@ -64,7 +65,8 @@ module nul_soc #(
         .dmem_wdata_o (dmem_wdata),
         .dmem_ready_i (dmem_ready),
         .dmem_rdata_i (dmem_rdata),
-        .halted_o     (halted_o)
+        .halted_o     (halted_o),
+        .load_use_stall_count_o(load_use_stall_count_o)
     );
 
     integer word_index;

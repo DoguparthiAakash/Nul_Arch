@@ -18,7 +18,9 @@ module glacier_xt_core (
     input  wire [31:0] dmem_rdata,
     output wire        dmem_we,
     output wire        dmem_req,
-    input  wire        dmem_ready
+    input  wire        dmem_ready,
+
+    output reg [31:0]  load_use_stall_count_o
 );
 
     // --- Branch Prediction Signals ---
@@ -64,9 +66,10 @@ module glacier_xt_core (
     wire [31:0] pc_next;
     wire        pc_branch; // From MEM stage (actual resolution)
     wire [31:0] branch_target;
+    wire        load_use_stall;
 
     assign imem_addr = pc;
-    assign imem_req = rst_n;
+    assign imem_req = rst_n && !load_use_stall && !(dmem_req && !dmem_ready);
     // pc_next priority (Defensive for simulation)
     assign pc_next = (mispredict_flush === 1'b1) ? correct_pc :
                      ((predict_taken === 1'b1)   ? predict_target :
@@ -74,7 +77,7 @@ module glacier_xt_core (
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) pc <= 32'h0;
-        else if (!is_stalling) begin
+        else if (!is_stalling && !load_use_stall) begin
             pc <= pc_next;
         end
     end
@@ -94,7 +97,14 @@ module glacier_xt_core (
     // Freeze the in-order pipeline until both the current memory response and
     // the next instruction fetch are accepted. The MEM request remains stable
     // because EX/MEM is held throughout this stall.
-    wire is_stalling = !imem_ready || (dmem_req && !dmem_ready);
+    wire is_stalling = (imem_req && !imem_ready) || (dmem_req && !dmem_ready);
+
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n)
+            load_use_stall_count_o <= 0;
+        else if (load_use_stall)
+            load_use_stall_count_o <= load_use_stall_count_o + 1'b1;
+    end
 
     // IF/ID Pipeline Register Logic
     always @(posedge clk or negedge rst_n) begin
@@ -103,7 +113,7 @@ module glacier_xt_core (
             if_id_instr            <= 0;
             if_id_predicted_taken  <= 0;
             if_id_predicted_target <= 0;
-        end else if (!is_stalling) begin
+        end else if (!is_stalling && !load_use_stall) begin
             if_id_pc               <= pc;
             if_id_instr            <= imem_data;
             if_id_predicted_taken  <= predict_taken;
@@ -121,6 +131,7 @@ module glacier_xt_core (
     wire [31:0] imm;
     wire [2:0] funct3;
     wire [4:0] rs1_addr, rs2_addr, rd_addr;
+    wire uses_rs1, uses_rs2;
     wire [31:0] rs1_data, rs2_data;
 
     glacier_decode decoder (
@@ -133,11 +144,17 @@ module glacier_xt_core (
         .branch_o(branch),
         .alu_op_o(alu_op),
         .imm_o(imm),
+        .uses_rs1_o(uses_rs1),
+        .uses_rs2_o(uses_rs2),
         .rs1_addr_o(rs1_addr),
         .rs2_addr_o(rs2_addr),
         .rd_addr_o(rd_addr),
         .funct3_o(funct3)
     );
+
+    assign load_use_stall = id_ex_mem_read && id_ex_reg_write && (id_ex_rd != 0) &&
+        ((uses_rs1 && (rs1_addr == id_ex_rd)) ||
+         (uses_rs2 && (rs2_addr == id_ex_rd)));
 
     // Register File...
     reg [31:0] reg_file [0:31];
@@ -173,7 +190,28 @@ module glacier_xt_core (
             id_ex_alu_op <= 0; id_ex_mem_read <= 0; id_ex_alu_src <= 0; id_ex_mem_to_reg <= 0;
             id_ex_funct3 <= 0;
             id_ex_rs1_addr <= 0; id_ex_rs2_addr <= 0;
-        end else if (!is_stalling) begin
+        end else if (is_stalling) begin
+            // Hold ID/EX while an older request is waiting for its response.
+        end else if (load_use_stall) begin
+            // Let the load advance and inject a bubble behind it.
+            id_ex_pc               <= 0;
+            id_ex_rd               <= 0;
+            id_ex_reg_write        <= 0;
+            id_ex_mem_write        <= 0;
+            id_ex_mem_read         <= 0;
+            id_ex_branch           <= 0;
+            id_ex_alu_src          <= 0;
+            id_ex_mem_to_reg       <= 0;
+            id_ex_predicted_taken  <= 0;
+            id_ex_predicted_target <= 0;
+            id_ex_rs1              <= 0;
+            id_ex_rs2              <= 0;
+            id_ex_imm              <= 0;
+            id_ex_alu_op           <= 0;
+            id_ex_funct3           <= 0;
+            id_ex_rs1_addr         <= 0;
+            id_ex_rs2_addr         <= 0;
+        end else begin
             id_ex_pc <= if_id_pc;
             id_ex_rs1 <= rs1_data;
             id_ex_rs2 <= rs2_data;

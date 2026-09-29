@@ -121,3 +121,9 @@ Before functional work, Phase 2 should choose one CPU top and one matching ISA c
 - `glacier_xt_core.v` now exposes instruction request/ready and consumes data ready. The fixed five-cycle counter is removed; the pipeline stalls on an unaccepted fetch or data request.
 - The MEM stage holds request fields stable while waiting. It records a completed data transfer if fetch is still stalled, preventing a repeated store/load side effect.
 - The test SoC can delay fetch and data responses independently. `make test` passes the smoke program and a directed backpressure program with 2-cycle instruction and 3-cycle data delays; that delayed program completed in 40 cycles and wrote `0x55` to `tohost`.
+
+### Load-use hazard — completed
+
+- The decoder now reports whether the current instruction consumes `rs1` and/or `rs2`. When ID/EX contains a load and IF/ID consumes its nonzero destination, the core holds PC/IF/ID and inserts one ID/EX bubble while the load advances.
+- MEM/WB forwarding supplies the loaded value to the dependent EX operation. `load_use_stall_count_o` makes the directed test assert exactly one interlock.
+- `make test` passes the new load/store/add program: one load-use stall, `tohost=0x52` (82), 18 cycles.

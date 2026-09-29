@@ -26,6 +26,7 @@ build:
 test: build
 	./$(BUILD_DIR)/V$(TOP) --program $(NUL_DIR)/tb/smoke.hex --expect 30 --max-cycles 500
 	./$(BUILD_DIR)/V$(TOP) --program $(NUL_DIR)/tb/handshake.hex --expect 85 --imem-wait 2 --dmem-wait 3 --max-cycles 1000
+	./$(BUILD_DIR)/V$(TOP) --program $(NUL_DIR)/tb/load_use.hex --expect 82 --expect-load-use-stalls 1 --max-cycles 1000
 
 clean:
 	rm -rf $(BUILD_DIR)

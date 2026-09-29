@@ -18,7 +18,8 @@ module nul_core_top (
     input  wire        dmem_ready_i,
     input  wire [31:0] dmem_rdata_i,
 
-    output wire        halted_o
+    output wire        halted_o,
+    output wire [31:0] load_use_stall_count_o
 );
     wire [31:0] core_imem_addr;
     wire        core_imem_req;
@@ -39,7 +40,8 @@ module nul_core_top (
         .dmem_rdata(dmem_rdata_i),
         .dmem_we   (core_dmem_we),
         .dmem_req  (core_dmem_req),
-        .dmem_ready(dmem_ready_i)
+        .dmem_ready(dmem_ready_i),
+        .load_use_stall_count_o(load_use_stall_count_o)
     );
 
     assign imem_valid_o = core_imem_req;

@@ -17,6 +17,8 @@ struct Options {
     uint32_t expected_tohost = 1;
     uint64_t max_cycles = 10000;
     bool check_tohost = false;
+    uint32_t expected_load_use_stalls = 0;
+    bool check_load_use_stalls = false;
     uint8_t imem_wait_cycles = 0;
     uint8_t dmem_wait_cycles = 0;
 };
@@ -36,8 +38,11 @@ Options parse_options(int argc, char** argv) {
             options.imem_wait_cycles = static_cast<uint8_t>(std::stoul(argv[++i], nullptr, 0));
         } else if (arg == "--dmem-wait" && i + 1 < argc) {
             options.dmem_wait_cycles = static_cast<uint8_t>(std::stoul(argv[++i], nullptr, 0));
+        } else if (arg == "--expect-load-use-stalls" && i + 1 < argc) {
+            options.expected_load_use_stalls = static_cast<uint32_t>(std::stoul(argv[++i], nullptr, 0));
+            options.check_load_use_stalls = true;
         } else {
-            throw std::runtime_error("usage: Vnul_soc [--program FILE] [--expect VALUE] [--max-cycles N] [--imem-wait N] [--dmem-wait N]");
+            throw std::runtime_error("usage: Vnul_soc [--program FILE] [--expect VALUE] [--max-cycles N] [--imem-wait N] [--dmem-wait N] [--expect-load-use-stalls N]");
         }
     }
     return options;
@@ -124,13 +129,17 @@ int main(int argc, char** argv) {
                   << " imem_wait=" << static_cast<unsigned>(options.imem_wait_cycles)
                   << " dmem_wait=" << static_cast<unsigned>(options.dmem_wait_cycles)
                   << " halted=" << static_cast<unsigned>(top->halted_o)
+                  << " load_use_stalls=" << top->load_use_stall_count_o
                   << " tohost=0x" << std::hex << std::setw(8) << std::setfill('0')
                   << top->tohost_o << std::dec << '\n';
 
         const uint32_t expected_tohost = options.check_tohost ? options.expected_tohost : 1;
-        const bool passed = stopped &&
+        const bool tohost_passed = stopped &&
             ((top->tohost_o != 0 && top->tohost_o == expected_tohost) ||
              (top->tohost_o == 0 && top->halted_o && !options.check_tohost));
+        const bool hazard_count_passed = !options.check_load_use_stalls ||
+            top->load_use_stall_count_o == options.expected_load_use_stalls;
+        const bool passed = tohost_passed && hazard_count_passed;
         if (passed && top->tohost_o != 0) {
             std::cout << "PASS expected tohost=0x" << std::hex << options.expected_tohost << std::dec << '\n';
         } else if (passed) {
@@ -138,7 +147,10 @@ int main(int argc, char** argv) {
         } else {
             std::cerr << "FAIL expected tohost=0x" << std::hex << expected_tohost
                       << " actual=0x" << top->tohost_o << std::dec
-                      << (stopped ? " (stopped with unexpected value)" : " (timeout)") << '\n';
+                      << (stopped ? " (stopped with unexpected value)" : " (timeout)");
+            if (!hazard_count_passed)
+                std::cerr << " expected_load_use_stalls=" << options.expected_load_use_stalls;
+            std::cerr << '\n';
         }
 
         top->final();
