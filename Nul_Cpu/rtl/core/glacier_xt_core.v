@@ -56,7 +56,7 @@ module glacier_xt_core (
     reg [4:0]  id_ex_rd, id_ex_rs1_addr, id_ex_rs2_addr;
     reg [3:0]  id_ex_alu_op;
     reg [2:0]  id_ex_funct3;
-    reg        id_ex_reg_write, id_ex_mem_write, id_ex_mem_read;
+    reg        id_ex_reg_write, id_ex_mem_write, id_ex_mem_read, id_ex_illegal;
     reg        id_ex_alu_src, id_ex_mem_to_reg, id_ex_branch;
     reg        id_ex_alu_src_a_pc, id_ex_alu_src_a_zero, id_ex_link, id_ex_jalr;
     reg        ebreak_seen;
@@ -190,7 +190,7 @@ module glacier_xt_core (
         .funct3_o(funct3)
     );
 
-    assign illegal_instr_o = if_id_valid && decoded_illegal;
+    assign illegal_instr_o = id_ex_valid && id_ex_illegal && !is_stalling && !mispredict_flush;
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) halted_o <= 1'b0;
@@ -232,6 +232,7 @@ module glacier_xt_core (
             id_ex_valid            <= 1'b0;
             id_ex_instr            <= 32'h0000_0013;
             id_ex_reg_write        <= 0; id_ex_mem_write <= 0; id_ex_branch <= 0;
+            id_ex_illegal          <= 1'b0;
             id_ex_alu_src_a_pc     <= 0; id_ex_alu_src_a_zero <= 0;
             id_ex_link             <= 0; id_ex_jalr <= 0;
             ebreak_seen            <= 1'b0;
@@ -264,6 +265,7 @@ module glacier_xt_core (
             id_ex_rd               <= 0;
             id_ex_reg_write        <= 0;
             id_ex_mem_write        <= 0;
+            id_ex_illegal          <= 1'b0;
             id_ex_mem_read         <= 0;
             id_ex_branch           <= 0;
             id_ex_alu_src_a_pc     <= 0;
@@ -288,6 +290,7 @@ module glacier_xt_core (
             id_ex_mem_write        <= 1'b0;
             id_ex_mem_read         <= 1'b0;
             id_ex_branch           <= 1'b0;
+            id_ex_illegal          <= 1'b0;
         end else if (!halted_o) begin
             id_ex_pc <= if_id_pc;
             id_ex_valid <= if_id_valid;
@@ -299,6 +302,7 @@ module glacier_xt_core (
             id_ex_alu_op <= alu_op;
             id_ex_funct3 <= funct3;
             id_ex_reg_write <= reg_write;
+            id_ex_illegal <= decoded_illegal && if_id_valid;
             id_ex_mem_write <= mem_write;
             id_ex_mem_read <= mem_read;
             id_ex_alu_src <= alu_src;
