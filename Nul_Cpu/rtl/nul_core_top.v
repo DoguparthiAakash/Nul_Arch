@@ -18,6 +18,17 @@ module nul_core_top (
 
     output wire        halted_o,
     output wire        illegal_instr_o,
+    output wire        commit_valid_o,
+    output wire [31:0] commit_pc_o,
+    output wire [31:0] commit_instr_o,
+    output wire        commit_reg_write_o,
+    output wire [4:0]  commit_rd_o,
+    output wire [31:0] commit_rd_val_o,
+    output wire        commit_mem_valid_o,
+    output wire        commit_mem_write_o,
+    output wire [3:0]  commit_mem_be_o,
+    output wire [31:0] commit_mem_addr_o,
+    output wire [31:0] commit_mem_data_o,
     output wire [31:0] load_use_stall_count_o
 );
     wire [31:0] core_imem_addr;
@@ -44,6 +55,17 @@ module nul_core_top (
         .dmem_be   (core_dmem_be),
         .halted_o  (halted_o),
         .illegal_instr_o(illegal_instr_o),
+        .commit_valid_o(commit_valid_o),
+        .commit_pc_o(commit_pc_o),
+        .commit_instr_o(commit_instr_o),
+        .commit_reg_write_o(commit_reg_write_o),
+        .commit_rd_o(commit_rd_o),
+        .commit_rd_val_o(commit_rd_val_o),
+        .commit_mem_valid_o(commit_mem_valid_o),
+        .commit_mem_write_o(commit_mem_write_o),
+        .commit_mem_be_o(commit_mem_be_o),
+        .commit_mem_addr_o(commit_mem_addr_o),
+        .commit_mem_data_o(commit_mem_data_o),
         .load_use_stall_count_o(load_use_stall_count_o)
     );
 

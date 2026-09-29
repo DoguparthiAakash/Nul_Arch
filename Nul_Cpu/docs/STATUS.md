@@ -149,3 +149,9 @@ Before functional work, Phase 2 should choose one CPU top and one matching ISA c
 ### x0 hardwiring — completed
 
 - Register-file reads select constant zero for x0, and the WB write port discards rd=0. `x0_hardwired.S` attempts ADDI, LUI, load, JAL, and JALR writes to x0, then verifies zero reads; it passes in 31 cycles with `tohost=0x55`.
+
+### WB commit trace — completed
+
+- The core exposes valid-qualified WB fields for `pc`, `instr`, destination/value, and completed memory address/data/write/byte-enable. The C++ harness writes `commit_trace.csv` by default or a selected `--trace-out` file.
+- The smoke trace contains nine committed instructions and ends with the `sw` to `0x100`, `mem_be=15`, `mem_data=0x1e`. The no-tohost illegal-suppression test confirms that EBREAK itself appears in the WB trace before `halted_o` stops simulation.
+- `make lint` is warning-free. The full `make test` suite passes with trace output enabled.

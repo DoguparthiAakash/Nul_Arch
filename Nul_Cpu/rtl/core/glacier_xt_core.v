@@ -24,6 +24,18 @@ module glacier_xt_core (
     output reg         halted_o,
     output wire        illegal_instr_o,
 
+    output wire        commit_valid_o,
+    output wire [31:0] commit_pc_o,
+    output wire [31:0] commit_instr_o,
+    output wire        commit_reg_write_o,
+    output wire [4:0]  commit_rd_o,
+    output wire [31:0] commit_rd_val_o,
+    output wire        commit_mem_valid_o,
+    output wire        commit_mem_write_o,
+    output wire [3:0]  commit_mem_be_o,
+    output wire [31:0] commit_mem_addr_o,
+    output wire [31:0] commit_mem_data_o,
+
     output reg [31:0]  load_use_stall_count_o
 );
 
@@ -35,26 +47,29 @@ module glacier_xt_core (
 
     // --- Pipeline Registers ---
     reg [31:0] if_id_pc, if_id_instr;
-    reg        if_id_valid;
+    reg        if_id_valid, id_ex_valid;
     reg        if_id_predicted_taken;
     reg [31:0] if_id_predicted_target;
 
     reg [31:0] id_ex_pc, id_ex_rs1, id_ex_rs2, id_ex_imm;
+    reg [31:0] id_ex_instr;
     reg [4:0]  id_ex_rd, id_ex_rs1_addr, id_ex_rs2_addr;
     reg [3:0]  id_ex_alu_op;
     reg [2:0]  id_ex_funct3;
     reg        id_ex_reg_write, id_ex_mem_write, id_ex_mem_read;
     reg        id_ex_alu_src, id_ex_mem_to_reg, id_ex_branch;
     reg        id_ex_alu_src_a_pc, id_ex_alu_src_a_zero, id_ex_link, id_ex_jalr;
-    reg        id_ex_ebreak;
+    reg        ebreak_seen;
     reg        id_ex_predicted_taken;
     reg [31:0] id_ex_predicted_target;
 
     reg [31:0] ex_mem_pc, ex_mem_alu_res, ex_mem_dmem_data;
+    reg [31:0] ex_mem_instr;
     reg [4:0]  ex_mem_rd;
     reg [2:0]  ex_mem_funct3;
     reg        ex_mem_reg_write, ex_mem_mem_write, ex_mem_mem_read, ex_mem_mem_to_reg;
     reg        ex_mem_mem_done;
+    reg        ex_mem_valid;
     reg        ex_mem_branch, ex_mem_zero;
     reg        ex_mem_uncond, ex_mem_link;
     reg [31:0] ex_mem_branch_target;
@@ -63,8 +78,12 @@ module glacier_xt_core (
 
     reg [31:0] mem_wb_alu_res, mem_wb_mem_data;
     reg [31:0] mem_wb_pc_plus4;
+    reg [31:0] mem_wb_pc, mem_wb_instr;
+    reg [31:0] mem_wb_mem_addr, mem_wb_trace_mem_data;
     reg [4:0]  mem_wb_rd;
     reg        mem_wb_reg_write, mem_wb_mem_to_reg, mem_wb_link;
+    reg        mem_wb_valid, mem_wb_mem_valid, mem_wb_mem_write;
+    reg [3:0]  mem_wb_mem_be;
 
     // ========================================================================
     // PIPELINE STAGES
@@ -175,7 +194,8 @@ module glacier_xt_core (
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) halted_o <= 1'b0;
-        else if (id_ex_ebreak && !is_stalling) halted_o <= 1'b1;
+        else if (ex_mem_valid && (ex_mem_instr == 32'h0010_0073) && !is_stalling)
+            halted_o <= 1'b1;
     end
 
     assign load_use_stall = id_ex_mem_read && id_ex_reg_write && (id_ex_rd != 0) &&
@@ -209,10 +229,12 @@ module glacier_xt_core (
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n || mispredict_flush) begin
             id_ex_pc               <= 0; id_ex_rd <= 0;
+            id_ex_valid            <= 1'b0;
+            id_ex_instr            <= 32'h0000_0013;
             id_ex_reg_write        <= 0; id_ex_mem_write <= 0; id_ex_branch <= 0;
             id_ex_alu_src_a_pc     <= 0; id_ex_alu_src_a_zero <= 0;
             id_ex_link             <= 0; id_ex_jalr <= 0;
-            id_ex_ebreak           <= 0;
+            ebreak_seen            <= 1'b0;
             id_ex_predicted_taken  <= 0;
             id_ex_predicted_target <= 0;
             id_ex_rs1 <= 0; id_ex_rs2 <= 0; id_ex_imm <= 0;
@@ -237,6 +259,8 @@ module glacier_xt_core (
         end else if (load_use_stall) begin
             // Let the load advance and inject a bubble behind it.
             id_ex_pc               <= 0;
+            id_ex_valid            <= 1'b0;
+            id_ex_instr            <= 32'h0000_0013;
             id_ex_rd               <= 0;
             id_ex_reg_write        <= 0;
             id_ex_mem_write        <= 0;
@@ -246,7 +270,6 @@ module glacier_xt_core (
             id_ex_alu_src_a_zero   <= 0;
             id_ex_link             <= 0;
             id_ex_jalr             <= 0;
-            id_ex_ebreak           <= 0;
             id_ex_alu_src          <= 0;
             id_ex_mem_to_reg       <= 0;
             id_ex_predicted_taken  <= 0;
@@ -258,8 +281,17 @@ module glacier_xt_core (
             id_ex_funct3           <= 0;
             id_ex_rs1_addr         <= 0;
             id_ex_rs2_addr         <= 0;
+        end else if (ebreak_seen) begin
+            id_ex_valid            <= 1'b0;
+            id_ex_instr            <= 32'h0000_0013;
+            id_ex_reg_write        <= 1'b0;
+            id_ex_mem_write        <= 1'b0;
+            id_ex_mem_read         <= 1'b0;
+            id_ex_branch           <= 1'b0;
         end else if (!halted_o) begin
             id_ex_pc <= if_id_pc;
+            id_ex_valid <= if_id_valid;
+            id_ex_instr <= if_id_instr;
             id_ex_rs1 <= rs1_data;
             id_ex_rs2 <= rs2_data;
             id_ex_imm <= imm;
@@ -276,7 +308,7 @@ module glacier_xt_core (
             id_ex_alu_src_a_zero <= alu_src_a_zero;
             id_ex_link <= link;
             id_ex_jalr <= jalr;
-            id_ex_ebreak <= ebreak && if_id_valid;
+            if (ebreak && if_id_valid) ebreak_seen <= 1'b1;
             id_ex_predicted_taken <= if_id_predicted_taken;
             id_ex_predicted_target <= if_id_predicted_target;
             id_ex_rs1_addr <= rs1_addr;
@@ -328,6 +360,8 @@ module glacier_xt_core (
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n || mispredict_flush) begin
             ex_mem_pc               <= 0;
+            ex_mem_valid            <= 1'b0;
+            ex_mem_instr            <= 32'h0000_0013;
             ex_mem_reg_write        <= 0; ex_mem_mem_write <= 0; ex_mem_branch <= 0;
             ex_mem_uncond           <= 0; ex_mem_link <= 0;
             ex_mem_mem_done         <= 0;
@@ -344,6 +378,8 @@ module glacier_xt_core (
             // Stop younger instructions once EBREAK has drained to EX/MEM.
         end else begin
             ex_mem_pc <= id_ex_pc;
+            ex_mem_valid <= id_ex_valid;
+            ex_mem_instr <= id_ex_instr;
             ex_mem_mem_done <= 1'b0;
             ex_mem_alu_res <= alu_res;
             // Store data uses the same bypass network as the ALU's rs2 input.
@@ -419,6 +455,14 @@ module glacier_xt_core (
     // MEM/WB Pipeline Register Logic
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
+            mem_wb_valid <= 1'b0;
+            mem_wb_pc <= 0;
+            mem_wb_instr <= 32'h0000_0013;
+            mem_wb_mem_valid <= 1'b0;
+            mem_wb_mem_write <= 1'b0;
+            mem_wb_mem_be <= 4'b0;
+            mem_wb_mem_addr <= 0;
+            mem_wb_trace_mem_data <= 0;
             mem_wb_reg_write <= 0;
             mem_wb_alu_res <= 0;
             mem_wb_mem_data <= 0;
@@ -427,6 +471,14 @@ module glacier_xt_core (
             mem_wb_mem_to_reg <= 0;
             mem_wb_link <= 0;
         end else if (dmem_req && dmem_ready) begin
+            mem_wb_valid <= ex_mem_valid;
+            mem_wb_pc <= ex_mem_pc;
+            mem_wb_instr <= ex_mem_instr;
+            mem_wb_mem_valid <= 1'b1;
+            mem_wb_mem_write <= ex_mem_mem_write;
+            mem_wb_mem_be <= dmem_be;
+            mem_wb_mem_addr <= ex_mem_alu_res;
+            mem_wb_trace_mem_data <= ex_mem_mem_write ? dmem_wdata : formatted_load_data;
             mem_wb_alu_res <= ex_mem_alu_res;
             mem_wb_mem_data <= formatted_load_data;
             mem_wb_pc_plus4 <= ex_mem_pc + 4;
@@ -438,7 +490,17 @@ module glacier_xt_core (
             // The previous WB entry is consumed on this edge; do not replay it
             // while the pipeline is held behind a memory request.
             mem_wb_reg_write <= 1'b0;
+            mem_wb_valid <= 1'b0;
+            mem_wb_mem_valid <= 1'b0;
         end else begin
+            mem_wb_valid <= ex_mem_valid;
+            mem_wb_pc <= ex_mem_pc;
+            mem_wb_instr <= ex_mem_instr;
+            mem_wb_mem_valid <= 1'b0;
+            mem_wb_mem_write <= 1'b0;
+            mem_wb_mem_be <= 4'b0;
+            mem_wb_mem_addr <= 0;
+            mem_wb_trace_mem_data <= 0;
             mem_wb_alu_res <= ex_mem_alu_res;
             mem_wb_mem_data <= dmem_rdata;
             mem_wb_pc_plus4 <= ex_mem_pc + 4;
@@ -454,5 +516,17 @@ module glacier_xt_core (
     assign wb_rd_addr   = mem_wb_rd;
     assign wb_write_data = mem_wb_link ? mem_wb_pc_plus4 :
                            mem_wb_mem_to_reg ? mem_wb_mem_data : mem_wb_alu_res;
+
+    assign commit_valid_o = mem_wb_valid;
+    assign commit_pc_o = mem_wb_pc;
+    assign commit_instr_o = mem_wb_instr;
+    assign commit_reg_write_o = mem_wb_reg_write && (mem_wb_rd != 5'd0);
+    assign commit_rd_o = mem_wb_rd;
+    assign commit_rd_val_o = wb_write_data;
+    assign commit_mem_valid_o = mem_wb_valid && mem_wb_mem_valid;
+    assign commit_mem_write_o = mem_wb_mem_write;
+    assign commit_mem_be_o = mem_wb_mem_be;
+    assign commit_mem_addr_o = mem_wb_mem_addr;
+    assign commit_mem_data_o = mem_wb_trace_mem_data;
 
 endmodule

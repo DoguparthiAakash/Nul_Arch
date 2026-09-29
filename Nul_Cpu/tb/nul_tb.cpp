@@ -14,12 +14,14 @@
 namespace {
 struct Options {
     std::string program = "Nul_Cpu/tb/smoke.hex";
+    std::string trace_output = "commit_trace.csv";
     uint32_t expected_tohost = 1;
     uint64_t max_cycles = 10000;
     bool check_tohost = false;
     uint32_t expected_load_use_stalls = 0;
     bool check_load_use_stalls = false;
     uint32_t expected_illegal_count = 0;
+    bool expect_ebreak_commit = false;
     uint8_t imem_wait_cycles = 0;
     uint8_t dmem_wait_cycles = 0;
 };
@@ -30,6 +32,8 @@ Options parse_options(int argc, char** argv) {
         const std::string arg = argv[i];
         if (arg == "--program" && i + 1 < argc) {
             options.program = argv[++i];
+        } else if (arg == "--trace-out" && i + 1 < argc) {
+            options.trace_output = argv[++i];
         } else if (arg == "--expect" && i + 1 < argc) {
             options.expected_tohost = static_cast<uint32_t>(std::stoul(argv[++i], nullptr, 0));
             options.check_tohost = true;
@@ -44,8 +48,10 @@ Options parse_options(int argc, char** argv) {
             options.check_load_use_stalls = true;
         } else if (arg == "--expect-illegal-count" && i + 1 < argc) {
             options.expected_illegal_count = static_cast<uint32_t>(std::stoul(argv[++i], nullptr, 0));
+        } else if (arg == "--expect-ebreak-commit") {
+            options.expect_ebreak_commit = true;
         } else {
-            throw std::runtime_error("usage: Vnul_soc [--program FILE] [--expect VALUE] [--max-cycles N] [--imem-wait N] [--dmem-wait N] [--expect-load-use-stalls N] [--expect-illegal-count N]");
+            throw std::runtime_error("usage: Vnul_soc [--program FILE] [--trace-out FILE] [--expect VALUE] [--max-cycles N] [--imem-wait N] [--dmem-wait N] [--expect-load-use-stalls N] [--expect-illegal-count N] [--expect-ebreak-commit]");
         }
     }
     return options;
@@ -80,6 +86,23 @@ void half_cycle(Vnul_soc* top, VerilatedVcdC* trace, uint64_t& time) {
     top->eval();
     trace->dump(time++);
 }
+
+void write_commit(const Vnul_soc* top, uint64_t cycle, std::ofstream& output,
+                  uint64_t& count, bool& ebreak_commit_seen) {
+    if (!top->commit_valid_o) return;
+    if (top->commit_instr_o == 0x00100073) ebreak_commit_seen = true;
+    output << cycle << ",0x" << std::hex << std::setw(8) << std::setfill('0') << top->commit_pc_o
+           << ",0x" << std::setw(8) << top->commit_instr_o
+           << "," << std::dec << static_cast<unsigned>(top->commit_rd_o)
+           << ",0x" << std::hex << std::setw(8) << top->commit_rd_val_o
+           << "," << std::dec << static_cast<unsigned>(top->commit_reg_write_o)
+           << "," << static_cast<unsigned>(top->commit_mem_valid_o)
+           << "," << static_cast<unsigned>(top->commit_mem_write_o)
+           << "," << static_cast<unsigned>(top->commit_mem_be_o)
+           << ",0x" << std::hex << std::setw(8) << top->commit_mem_addr_o
+           << ",0x" << std::setw(8) << top->commit_mem_data_o << std::dec << '\n';
+    ++count;
+}
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -89,6 +112,9 @@ int main(int argc, char** argv) {
     try {
         const Options options = parse_options(argc, argv);
         const auto program = read_program(options.program);
+        std::ofstream commit_trace(options.trace_output);
+        if (!commit_trace) throw std::runtime_error("cannot open commit trace: " + options.trace_output);
+        commit_trace << "cycle,pc,instr,rd,rd_val,reg_write,mem_valid,mem_write,mem_be,mem_addr,mem_data\n";
         auto* top = new Vnul_soc;
         auto* trace = new VerilatedVcdC;
         top->trace(trace, 99);
@@ -119,9 +145,12 @@ int main(int argc, char** argv) {
 
         bool stopped = false;
         uint64_t cycles = 0;
+        uint64_t commit_count = 0;
         uint32_t illegal_count = 0;
+        bool ebreak_commit_seen = false;
         for (; cycles < options.max_cycles; ++cycles) {
             half_cycle(top, trace, sim_time);
+            write_commit(top, cycles + 1, commit_trace, commit_count, ebreak_commit_seen);
             if (top->illegal_instr_o) ++illegal_count;
             if (top->halted_o || top->tohost_o != 0) {
                 stopped = true;
@@ -136,6 +165,9 @@ int main(int argc, char** argv) {
                   << " halted=" << static_cast<unsigned>(top->halted_o)
                   << " load_use_stalls=" << top->load_use_stall_count_o
                   << " illegal_instr_count=" << illegal_count
+                  << " commits=" << commit_count
+                  << " ebreak_commit=" << static_cast<unsigned>(ebreak_commit_seen)
+                  << " commit_trace=" << options.trace_output
                   << " tohost=0x" << std::hex << std::setw(8) << std::setfill('0')
                   << top->tohost_o << std::dec << '\n';
 
@@ -146,7 +178,8 @@ int main(int argc, char** argv) {
         const bool hazard_count_passed = !options.check_load_use_stalls ||
             top->load_use_stall_count_o == options.expected_load_use_stalls;
         const bool illegal_count_passed = illegal_count == options.expected_illegal_count;
-        const bool passed = tohost_passed && hazard_count_passed && illegal_count_passed;
+        const bool ebreak_passed = !options.expect_ebreak_commit || ebreak_commit_seen;
+        const bool passed = tohost_passed && hazard_count_passed && illegal_count_passed && ebreak_passed;
         if (passed && top->tohost_o != 0) {
             std::cout << "PASS expected tohost=0x" << std::hex << options.expected_tohost << std::dec << '\n';
         } else if (passed) {
@@ -160,10 +193,12 @@ int main(int argc, char** argv) {
             if (!illegal_count_passed)
                 std::cerr << " expected_illegal_instr_count=" << options.expected_illegal_count
                           << " actual_illegal_instr_count=" << illegal_count;
+            if (!ebreak_passed) std::cerr << " expected committed EBREAK";
             std::cerr << '\n';
         }
 
         top->final();
+        commit_trace.close();
         trace->close();
         delete trace;
         delete top;
