@@ -145,3 +145,7 @@ Before functional work, Phase 2 should choose one CPU top and one matching ISA c
 - BHT resets to weakly-not-taken, BTB targets reset to zero, and all BTB tags reset invalid. A miss returns a zero target; updates occur once when the resolved branch can advance.
 - A misprediction waits until any outstanding fetch response is accepted, then flushes younger instructions and redirects the PC. Stalled EX operands refresh from register state/WB bypass so an instruction cannot lose its source value while held.
 - `branch_recovery.S` exercises taken then not-taken outcomes at the same branch PC. With 2-cycle instruction and 1-cycle data waits, it passes in 103 cycles and writes `0x55` to `tohost`.
+
+### x0 hardwiring — completed
+
+- Register-file reads select constant zero for x0, and the WB write port discards rd=0. `x0_hardwired.S` attempts ADDI, LUI, load, JAL, and JALR writes to x0, then verifies zero reads; it passes in 31 cycles with `tohost=0x55`.
