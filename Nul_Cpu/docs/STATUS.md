@@ -127,3 +127,8 @@ Before functional work, Phase 2 should choose one CPU top and one matching ISA c
 - The decoder now reports whether the current instruction consumes `rs1` and/or `rs2`. When ID/EX contains a load and IF/ID consumes its nonzero destination, the core holds PC/IF/ID and inserts one ID/EX bubble while the load advances.
 - MEM/WB forwarding supplies the loaded value to the dependent EX operation. `load_use_stall_count_o` makes the directed test assert exactly one interlock.
 - `make test` passes the new load/store/add program: one load-use stall, `tohost=0x52` (82), 18 cycles.
+
+### Store-data forwarding — completed
+
+- EX/MEM now captures store `rs2` from the forwarded operand path, so an immediately preceding ALU result is visible to the store.
+- The directed `store_forward.hex` program writes the just-produced `0x5a` value to `tohost`; the expected value and nonzero failure exit are checked by `make test`.

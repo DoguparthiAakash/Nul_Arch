@@ -289,7 +289,8 @@ module glacier_xt_core (
             ex_mem_pc <= id_ex_pc;
             ex_mem_mem_done <= 1'b0;
             ex_mem_alu_res <= alu_res;
-            ex_mem_dmem_data <= id_ex_rs2;
+            // Store data uses the same bypass network as the ALU's rs2 input.
+            ex_mem_dmem_data <= alu_fwd_b_in;
             ex_mem_rd <= id_ex_rd;
             ex_mem_funct3 <= id_ex_funct3;
             ex_mem_reg_write <= id_ex_reg_write;
