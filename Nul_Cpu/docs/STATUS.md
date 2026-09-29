@@ -155,3 +155,10 @@ Before functional work, Phase 2 should choose one CPU top and one matching ISA c
 - The core exposes valid-qualified WB fields for `pc`, `instr`, destination/value, and completed memory address/data/write/byte-enable. The C++ harness writes `commit_trace.csv` by default or a selected `--trace-out` file.
 - The smoke trace contains nine committed instructions and ends with the `sw` to `0x100`, `mem_be=15`, `mem_data=0x1e`. The no-tohost illegal-suppression test confirms that EBREAK itself appears in the WB trace before `halted_o` stops simulation.
 - `make lint` is warning-free. The full `make test` suite passes with trace output enabled.
+
+### RV32I ISS and commit comparison — completed
+
+- Added `tb/rv32i_iss.py`, a compact reference interpreter for the supported RV32I subset and a CSV comparator for the RTL WB trace.
+- `make test` compares every directed test against the ISS and stops at the first mismatch, printing both records. All eight directed images match: smoke (9 commits), handshake (7), load-use (15), store-forward (3), illegal suppression (6), RV32I decoder (159), branch recovery (15), and x0 hardwiring (20).
+- The model initializes registers to zero to keep the test environment deterministic, models the test-only `tohost` store, and emits the same bus-aligned store data and byte enables as the RTL trace. Cycle numbers are intentionally excluded from architectural equality.
+- The `compare` Make target can compare any `PROGRAM` image. The current ISS intentionally models only the RV32I baseline and treats unsupported encodings as side-effect-free; the Make target is therefore for images within that contract.

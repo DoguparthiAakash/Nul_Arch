@@ -521,8 +521,8 @@ module glacier_xt_core (
     assign commit_pc_o = mem_wb_pc;
     assign commit_instr_o = mem_wb_instr;
     assign commit_reg_write_o = mem_wb_reg_write && (mem_wb_rd != 5'd0);
-    assign commit_rd_o = mem_wb_rd;
-    assign commit_rd_val_o = wb_write_data;
+    assign commit_rd_o = commit_reg_write_o ? mem_wb_rd : 5'd0;
+    assign commit_rd_val_o = commit_reg_write_o ? wb_write_data : 32'b0;
     assign commit_mem_valid_o = mem_wb_valid && mem_wb_mem_valid;
     assign commit_mem_write_o = mem_wb_mem_write;
     assign commit_mem_be_o = mem_wb_mem_be;
