@@ -10,7 +10,7 @@ MASK32 = 0xFFFF_FFFF
 NOP = 0x0000_0013
 EBREAK = 0x0010_0073
 TOHOST_ADDR = 0x100
-MEM_WORDS = 1024
+MEM_WORDS = 2048
 TRACE_FIELDS = (
     "pc", "instr", "rd", "rd_val", "reg_write", "mem_valid",
     "mem_write", "mem_be", "mem_addr", "mem_data",

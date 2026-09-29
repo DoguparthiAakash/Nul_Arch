@@ -163,3 +163,8 @@ Before functional work, Phase 2 should choose one CPU top and one matching ISA c
 - `make test` compares every directed test against the ISS and stops at the first mismatch, printing both records. All eight directed images match: smoke (9 commits), handshake (7), load-use (15), store-forward (3), illegal suppression (6), RV32I decoder (159), branch recovery (15), and x0 hardwiring (20).
 - The model initializes registers to zero to keep the test environment deterministic, models the test-only `tohost` store, and emits the same bus-aligned store data and byte enables as the RTL trace. Cycle numbers are intentionally excluded from architectural equality.
 - The `compare` Make target can compare any `PROGRAM` image. The current ISS intentionally models only the RV32I baseline and treats unsupported encodings as side-effect-free; the Make target is therefore for images within that contract.
+
+### Test RAM capacity — completed
+
+- Expanded the flat test SoC and ISS memory from 4 KiB to 8 KiB. The upstream `rv32ui-ld_st` image placed its final code and data just above the old boundary and otherwise ran into zero/NOP-filled out-of-range instruction reads.
+- `large_memory.hex` stores and reloads `0x55` at byte address `0x1100`; RTL and ISS both pass. This gives the directed suite coverage above the original limit.

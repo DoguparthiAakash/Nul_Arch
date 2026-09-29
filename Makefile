@@ -42,6 +42,8 @@ test: build
 	$(PYTHON) $(NUL_DIR)/tb/rv32i_iss.py --program $(NUL_DIR)/tb/branch_recovery.hex --rtl-trace commit_trace.csv --iss-trace $(BUILD_DIR)/iss_branch.csv
 	./$(BUILD_DIR)/V$(TOP) --program $(NUL_DIR)/tb/wrongpath_illegal.hex --expect 85 --expect-illegal-count 0 --max-cycles 500
 	$(PYTHON) $(NUL_DIR)/tb/rv32i_iss.py --program $(NUL_DIR)/tb/wrongpath_illegal.hex --rtl-trace commit_trace.csv --iss-trace $(BUILD_DIR)/iss_wrongpath_illegal.csv
+	./$(BUILD_DIR)/V$(TOP) --program $(NUL_DIR)/tb/large_memory.hex --expect 85 --max-cycles 500
+	$(PYTHON) $(NUL_DIR)/tb/rv32i_iss.py --program $(NUL_DIR)/tb/large_memory.hex --rtl-trace commit_trace.csv --iss-trace $(BUILD_DIR)/iss_large_memory.csv
 	./$(BUILD_DIR)/V$(TOP) --program $(NUL_DIR)/tb/x0_hardwired.hex --expect 85 --max-cycles 1000
 	$(PYTHON) $(NUL_DIR)/tb/rv32i_iss.py --program $(NUL_DIR)/tb/x0_hardwired.hex --rtl-trace commit_trace.csv --iss-trace $(BUILD_DIR)/iss_x0.csv
 

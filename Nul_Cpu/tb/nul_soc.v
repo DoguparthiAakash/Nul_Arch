@@ -1,6 +1,6 @@
 // Flat, little-endian RAM wrapper used by Verilator tests.
 module nul_soc #(
-    parameter MEM_WORDS = 1024,
+    parameter MEM_WORDS = 2048,
     parameter TOHOST_ADDR = 32'h0000_0100
 ) (
     input  wire        clk,
