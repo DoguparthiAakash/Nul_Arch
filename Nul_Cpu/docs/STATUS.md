@@ -168,3 +168,9 @@ Before functional work, Phase 2 should choose one CPU top and one matching ISA c
 
 - Expanded the flat test SoC and ISS memory from 4 KiB to 8 KiB. The upstream `rv32ui-ld_st` image placed its final code and data just above the old boundary and otherwise ran into zero/NOP-filled out-of-range instruction reads.
 - `large_memory.hex` stores and reloads `0x55` at byte address `0x1100`; RTL and ISS both pass. This gives the directed suite coverage above the original limit.
+
+### Upstream RV32UI suite — 40/42 passed
+
+- Ran all 42 tests from the upstream `riscv-tests` RV32UI list through the SoC harness using a bare-metal adapter for startup and `tohost` completion. No upstream instruction checks were modified.
+- 40 tests pass. `fence_i` is outside the RV32I contract and asserts illegal; `ma_data` requires misaligned halfword/word access, which this v0 core does not implement. The complete per-test table and exact setup are in `docs/riscv_tests_rv32ui.md`.
+- Fixing wrong-path illegal reporting and expanding test RAM to 8 KiB removed false suite failures: the memory instruction tests and `ld_st` now pass.
