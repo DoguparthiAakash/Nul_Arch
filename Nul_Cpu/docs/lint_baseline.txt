@@ -1,0 +1,102 @@
+verilator --lint-only -Wall --top-module nul_soc Nul_Cpu/rtl/core/glacier_xt_core.v Nul_Cpu/rtl/core/glacier_decode.v Nul_Cpu/rtl/core/glacier_alu.v Nul_Cpu/rtl/core/glacier_branch_pred.v Nul_Cpu/rtl/nul_core_top.v Nul_Cpu/tb/nul_soc.v
+%Warning-PINCONNECTEMPTY: Nul_Cpu/rtl/core/glacier_xt_core.v:254:10: Cell pin connected by name with empty reference: 'done_o'
+  254 |         .done_o()
+      |          ^~~~~~
+                          ... For warning description see https://verilator.org/warn/PINCONNECTEMPTY?v=5.032
+                          ... Use "/* verilator lint_off PINCONNECTEMPTY */" and lint_on around source to disable this message.
+%Warning-TIMESCALEMOD: Nul_Cpu/rtl/core/glacier_xt_core.v:5:8: Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)
+    5 | module glacier_xt_core #(
+      |        ^~~~~~~~~~~~~~~
+                       Nul_Cpu/tb/nul_soc.v:4:8: ... Location of module with timescale
+    4 | module nul_soc #(
+      |        ^~~~~~~
+%Warning-TIMESCALEMOD: Nul_Cpu/rtl/core/glacier_decode.v:5:8: Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)
+    5 | module glacier_decode (
+      |        ^~~~~~~~~~~~~~
+                       Nul_Cpu/tb/nul_soc.v:4:8: ... Location of module with timescale
+    4 | module nul_soc #(
+      |        ^~~~~~~
+%Warning-TIMESCALEMOD: Nul_Cpu/rtl/core/glacier_alu.v:11:8: Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)
+   11 | module glacier_alu (
+      |        ^~~~~~~~~~~
+                       Nul_Cpu/tb/nul_soc.v:4:8: ... Location of module with timescale
+    4 | module nul_soc #(
+      |        ^~~~~~~
+%Warning-TIMESCALEMOD: Nul_Cpu/rtl/core/glacier_branch_pred.v:5:8: Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)
+    5 | module glacier_branch_pred #(
+      |        ^~~~~~~~~~~~~~~~~~~
+                       Nul_Cpu/tb/nul_soc.v:4:8: ... Location of module with timescale
+    4 | module nul_soc #(
+      |        ^~~~~~~
+%Warning-TIMESCALEMOD: Nul_Cpu/rtl/nul_core_top.v:4:8: Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)
+    4 | module nul_core_top (
+      |        ^~~~~~~~~~~~
+                       Nul_Cpu/tb/nul_soc.v:4:8: ... Location of module with timescale
+    4 | module nul_soc #(
+      |        ^~~~~~~
+%Warning-WIDTHEXPAND: Nul_Cpu/tb/nul_soc.v:33:28: Operator ASSIGNW expects 32 bits on the Assign RHS, but Assign RHS's SEL generates 10 bits.
+                                                : ... note: In instance 'nul_soc'
+   33 |     wire [31:0] imem_index = imem_addr[11:2];
+      |                            ^
+%Warning-WIDTHEXPAND: Nul_Cpu/tb/nul_soc.v:34:28: Operator ASSIGNW expects 32 bits on the Assign RHS, but Assign RHS's SEL generates 10 bits.
+                                                : ... note: In instance 'nul_soc'
+   34 |     wire [31:0] dmem_index = dmem_addr[11:2];
+      |                            ^
+%Warning-UNUSEDSIGNAL: Nul_Cpu/tb/nul_soc.v:22:17: Bits of signal are not used: 'imem_addr'[31:12,1:0]
+                                                 : ... note: In instance 'nul_soc'
+   22 |     wire [31:0] imem_addr;
+      |                 ^~~~~~~~~
+%Warning-UNUSEDSIGNAL: Nul_Cpu/rtl/core/glacier_xt_core.v:101:10: Signal is not used: 'mem_stall'
+                                                                : ... note: In instance 'nul_soc.core_top.core'
+  101 |     wire mem_stall = dmem_req && !mem_wb_reg_write;
+      |          ^~~~~~~~~
+%Warning-UNUSEDSIGNAL: Nul_Cpu/rtl/core/glacier_xt_core.v:240:17: Bits of signal are not used: 'alu_res_64'[63:32]
+                                                                : ... note: In instance 'nul_soc.core_top.core'
+  240 |     wire [63:0] alu_res_64;
+      |                 ^~~~~~~~~~
+%Warning-UNUSEDPARAM: Nul_Cpu/rtl/core/glacier_decode.v:42:16: Parameter is not used: 'ALU_MUL'
+                                                             : ... note: In instance 'nul_soc.core_top.core.decoder'
+   42 |     localparam ALU_MUL = 4'b1000;
+      |                ^~~~~~~
+%Warning-UNUSEDSIGNAL: Nul_Cpu/rtl/core/glacier_decode.v:50:16: Bits of signal are not used: 'funct7'[6,4:0]
+                                                              : ... note: In instance 'nul_soc.core_top.core.decoder'
+   50 |     wire [6:0] funct7 = instr_i[31:25];
+      |                ^~~~~~
+%Warning-UNUSEDSIGNAL: Nul_Cpu/rtl/core/glacier_alu.v:12:25: Signal is not used: 'clk'
+                                                           : ... note: In instance 'nul_soc.core_top.core.alu'
+   12 |     input  wire         clk,
+      |                         ^~~
+%Warning-UNUSEDSIGNAL: Nul_Cpu/rtl/core/glacier_alu.v:13:25: Signal is not used: 'rst_n'
+                                                           : ... note: In instance 'nul_soc.core_top.core.alu'
+   13 |     input  wire         rst_n,
+      |                         ^~~~~
+%Warning-UNUSEDSIGNAL: Nul_Cpu/rtl/core/glacier_alu.v:30:16: Signal is not driven, nor used: 'mul_result'
+                                                           : ... note: In instance 'nul_soc.core_top.core.alu'
+   30 |     reg [63:0] mul_result;
+      |                ^~~~~~~~~~
+%Warning-UNUSEDSIGNAL: Nul_Cpu/rtl/core/glacier_alu.v:31:16: Signal is not driven, nor used: 'mul_active'
+                                                           : ... note: In instance 'nul_soc.core_top.core.alu'
+   31 |     reg        mul_active;
+      |                ^~~~~~~~~~
+%Warning-UNUSEDSIGNAL: Nul_Cpu/rtl/core/glacier_alu.v:40:10: Signal is not used: 'mul_enable'
+                                                           : ... note: In instance 'nul_soc.core_top.core.alu'
+   40 |     wire mul_enable = (op_i == OP_MUL) && mode_i;
+      |          ^~~~~~~~~~
+%Warning-CASEINCOMPLETE: Nul_Cpu/rtl/core/glacier_decode.v:67:17: Case values incompletely covered (example pattern 0x1)
+   67 |                 case (funct3)
+      |                 ^~~~
+%Warning-CASEINCOMPLETE: Nul_Cpu/rtl/core/glacier_decode.v:78:17: Case values incompletely covered (example pattern 0x1)
+   78 |                 case (funct3)
+      |                 ^~~~
+%Warning-CASEINCOMPLETE: Nul_Cpu/rtl/core/glacier_decode.v:64:9: Case values incompletely covered (example pattern 0x0)
+   64 |         case (opcode)
+      |         ^~~~
+%Warning-SYNCASYNCNET: Nul_Cpu/tb/nul_soc.v:9:24: Signal flopped as both synchronous and async: 'rst_n'
+                       Nul_Cpu/rtl/core/glacier_xt_core.v:78:14: ... Location of async usage
+   78 |         if (!rst_n) pc <= 32'h0;
+      |              ^~~~~
+                       Nul_Cpu/tb/nul_soc.v:64:14: ... Location of sync usage
+   64 |         if (!rst_n) begin
+      |              ^~~~~
+%Error: Exiting due to 22 warning(s)
+make: *** [Makefile:18: lint] Error 1

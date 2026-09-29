@@ -39,8 +39,6 @@ module glacier_decode (
     localparam ALU_SUB = 4'b0001;
     localparam ALU_AND = 4'b0010;
     localparam ALU_OR  = 4'b0011;
-    localparam ALU_MUL = 4'b1000; // Extension for P-Mode
-
     assign rs1_addr_o = instr_i[19:15];
     assign rs2_addr_o = instr_i[24:20];
     assign rd_addr_o  = instr_i[11:7];
@@ -65,9 +63,15 @@ module glacier_decode (
             OP_R_TYPE: begin
                 reg_write_o = 1;
                 case (funct3)
-                    3'b000: alu_op_o = (funct7[5]) ? ALU_SUB : ALU_ADD;
+                    3'b000: begin
+                        if (funct7 == 7'b0100000)
+                            alu_op_o = ALU_SUB;
+                        else if (funct7 == 7'b0000000)
+                            alu_op_o = ALU_ADD;
+                    end
                     3'b111: alu_op_o = ALU_AND;
                     3'b110: alu_op_o = ALU_OR;
+                    default: begin end
                 endcase
             end
 
@@ -79,6 +83,7 @@ module glacier_decode (
                    3'b000: alu_op_o = ALU_ADD; // ADDI
                    3'b111: alu_op_o = ALU_AND; // ANDI
                    3'b110: alu_op_o = ALU_OR;  // ORI
+                   default: begin end
                 endcase
             end
 
@@ -103,6 +108,8 @@ module glacier_decode (
                 alu_op_o = ALU_SUB; // Compare
                 imm_o    = {{20{instr_i[31]}}, instr_i[7], instr_i[30:25], instr_i[11:8], 1'b0};
             end
+
+            default: begin end
         endcase
     end
 

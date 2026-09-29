@@ -2,9 +2,7 @@
  * Module: glacier_xt_core
  * Description: 5-Stage Pipelined RISC-V Core for Glacier Fusion
  */
-module glacier_xt_core #(
-    parameter CORE_ID = 0
-)(
+module glacier_xt_core (
     input  wire        clk,
     input  wire        rst_n,
     
@@ -69,19 +67,10 @@ module glacier_xt_core #(
                      ((predict_taken === 1'b1)   ? predict_target :
                      (pc + 4));
 
-    always @(posedge clk) begin
-        if (rst_n)
-            $display("[CORE] Cycle %0d | PC: %h | Stall: %b | Flush: %b", $time/10, pc, is_stalling, mispredict_flush);
-    end
-
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) pc <= 32'h0;
         else if (!is_stalling) begin
             pc <= pc_next;
-            if (mispredict_flush) 
-                $display("[CORE] Mispredict! Correcting to PC: %h", correct_pc);
-            else if (predict_taken)
-                $display("[CORE] Speculative Jump to PC: %h", predict_target);
         end
     end
 
@@ -98,8 +87,6 @@ module glacier_xt_core #(
     );
 
     // --- Stall Logic ---
-    wire mem_stall = dmem_req && !mem_wb_reg_write; // Simple: stall if waiting for mem WB
-    // Wait, let's use a better stall.
     reg [2:0] stall_cnt;
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) stall_cnt <= 0;
@@ -171,8 +158,6 @@ module glacier_xt_core #(
     always @(posedge clk) begin
         if (wb_reg_write && (wb_rd_addr != 5'd0)) begin
             reg_file[wb_rd_addr] <= wb_write_data;
-            if (CORE_ID == 0)
-                $display("[CORE] Writing x%0d = %h", wb_rd_addr, wb_write_data);
         end
     end
 
@@ -233,25 +218,14 @@ module glacier_xt_core #(
     wire [31:0] alu_in_a = alu_fwd_a;
     wire [31:0] alu_in_b = id_ex_alu_src ? id_ex_imm : alu_fwd_b_in;
 
-    always @(posedge clk) begin
-        if (rst_n && !is_stalling && id_ex_pc != 0)
-            $display("[CORE] EX | PC: %h | OpA: %h | OpB: %h | Res: %h", id_ex_pc, alu_in_a, alu_in_b, alu_res);
-    end
-    wire [63:0] alu_res_64;
-    wire [31:0] alu_res = alu_res_64[31:0];
+    wire [31:0] alu_res;
     wire        alu_zero = (alu_res == 0);
 
-    // Instantiate existing glacier_alu (wraps to 64-bit)
-    // IMPORTANT: Sign-extend 32-bit operands to 64-bit
-    glacier_alu alu (
-        .clk(clk),
-        .rst_n(rst_n),
-        .mode_i(1'b1), // Always P-Mode for now
-        .op_i(id_ex_alu_op),
-        .op_a_i({{32{alu_in_a[31]}}, alu_in_a}),
-        .op_b_i({{32{alu_in_b[31]}}, alu_in_b}),
-        .res_o(alu_res_64),
-        .done_o()
+    nul_rv32_alu alu (
+        .op_i    (id_ex_alu_op),
+        .a_i     (alu_in_a),
+        .b_i     (alu_in_b),
+        .result_o(alu_res)
     );
 
     // Branch Target Calculation

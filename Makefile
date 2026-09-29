@@ -1,0 +1,31 @@
+VERILATOR ?= verilator
+BUILD_DIR ?= build/nul_core
+NUL_DIR := Nul_Cpu
+
+RTL := \
+	$(NUL_DIR)/rtl/core/glacier_xt_core.v \
+	$(NUL_DIR)/rtl/core/glacier_decode.v \
+	$(NUL_DIR)/rtl/nul_rv32_alu.v \
+	$(NUL_DIR)/rtl/core/glacier_branch_pred.v \
+	$(NUL_DIR)/rtl/nul_core_top.v \
+	$(NUL_DIR)/tb/nul_soc.v
+TB_CPP := $(NUL_DIR)/tb/nul_tb.cpp
+TOP := nul_soc
+
+.PHONY: lint build test clean
+
+lint:
+	$(VERILATOR) --lint-only -Wall --top-module $(TOP) $(RTL)
+
+build:
+	mkdir -p $(BUILD_DIR)
+	$(VERILATOR) --cc --exe --build --trace -Wall \
+		--top-module $(TOP) --Mdir $(BUILD_DIR) \
+		-CFLAGS "-std=c++17 -O2" $(RTL) $(TB_CPP)
+
+test: build
+	./$(BUILD_DIR)/V$(TOP) --program $(NUL_DIR)/tb/smoke.hex --expect 30 --max-cycles 500
+
+clean:
+	rm -rf $(BUILD_DIR)
+	rm -f waves.vcd
