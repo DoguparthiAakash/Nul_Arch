@@ -98,7 +98,7 @@ module glacier_xt_core (
         .fetch_pc_i(pc),
         .predict_taken_o(predict_taken),
         .predict_target_o(predict_target),
-        .update_en_i(ex_mem_branch),
+        .update_en_i(ex_mem_branch && !is_stalling),
         .update_pc_i(ex_mem_pc),
         .actual_taken_i(pc_branch),
         .actual_target_i(ex_mem_branch_target)
@@ -220,7 +220,20 @@ module glacier_xt_core (
             id_ex_funct3 <= 0;
             id_ex_rs1_addr <= 0; id_ex_rs2_addr <= 0;
         end else if (is_stalling) begin
-            // Hold ID/EX while an older request is waiting for its response.
+            // Hold control/PC, but refresh operands after WB commits while the
+            // instruction is waiting in EX. Preserve the WB bypass on that edge.
+            if (id_ex_rs1_addr == 5'd0)
+                id_ex_rs1 <= 32'b0;
+            else if (wb_reg_write && (wb_rd_addr == id_ex_rs1_addr))
+                id_ex_rs1 <= wb_write_data;
+            else
+                id_ex_rs1 <= reg_file[id_ex_rs1_addr];
+            if (id_ex_rs2_addr == 5'd0)
+                id_ex_rs2 <= 32'b0;
+            else if (wb_reg_write && (wb_rd_addr == id_ex_rs2_addr))
+                id_ex_rs2 <= wb_write_data;
+            else
+                id_ex_rs2 <= reg_file[id_ex_rs2_addr];
         end else if (load_use_stall) begin
             // Let the load advance and inject a bubble behind it.
             id_ex_pc               <= 0;
@@ -398,7 +411,7 @@ module glacier_xt_core (
     // Case 1: Predicted Not Taken, but Actually Taken
     // Case 2: Predicted Taken, but Actually Not Taken
     // Case 3: Predicted Taken to WRONG target (rare with BTB but possible)
-    assign mispredict_flush = ex_mem_branch && ( (pc_branch != ex_mem_predicted_taken) || 
+    assign mispredict_flush = !is_stalling && ex_mem_branch && ((pc_branch != ex_mem_predicted_taken) ||
                              (pc_branch && (ex_mem_branch_target != ex_mem_predicted_target)) );
 
     assign correct_pc = pc_branch ? ex_mem_branch_target : (ex_mem_pc + 4);

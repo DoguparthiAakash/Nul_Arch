@@ -30,6 +30,7 @@ test: build
 	./$(BUILD_DIR)/V$(TOP) --program $(NUL_DIR)/tb/store_forward.hex --expect 90 --max-cycles 500
 	./$(BUILD_DIR)/V$(TOP) --program $(NUL_DIR)/tb/illegal_suppression.hex --expect 0 --expect-illegal-count 2 --max-cycles 500
 	./$(BUILD_DIR)/V$(TOP) --program $(NUL_DIR)/tb/rv32i_decoder.hex --expect 85 --max-cycles 3000
+	./$(BUILD_DIR)/V$(TOP) --program $(NUL_DIR)/tb/branch_recovery.hex --expect 85 --imem-wait 2 --dmem-wait 1 --max-cycles 3000
 
 clean:
 	rm -rf $(BUILD_DIR)

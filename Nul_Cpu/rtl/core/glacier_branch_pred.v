@@ -25,14 +25,7 @@ module glacier_branch_pred #(
     reg [ADDR_WIDTH-1:0] btb [0:TABLE_SIZE-1]; // Branch Target Buffer
     reg [ADDR_WIDTH-1:0] tags [0:TABLE_SIZE-1]; // Tag to verify PC match
 
-    // Simulation-friendly initialization
-    initial begin
-        for (integer k=0; k<TABLE_SIZE; k=k+1) begin
-            bht[k] = 2'b01;
-            btb[k] = 0;
-            tags[k] = 32'hFFFF_FFFF;
-        end
-    end
+    integer reset_index;
 
     wire [$clog2(TABLE_SIZE)-1:0] fetch_idx  = fetch_pc_i[$clog2(TABLE_SIZE)+1:2];
     wire [$clog2(TABLE_SIZE)-1:0] update_idx = update_pc_i[$clog2(TABLE_SIZE)+1:2];
@@ -40,11 +33,15 @@ module glacier_branch_pred #(
     // Hit logic - ensure non-X propagation
     wire btb_hit = (tags[fetch_idx] == fetch_pc_i) && (fetch_pc_i !== 32'hXXXXXXXX);
     assign predict_taken_o = (btb_hit === 1'b1) ? bht[fetch_idx][1] : 1'b0;
-    assign predict_target_o = btb[fetch_idx];
+    assign predict_target_o = btb_hit ? btb[fetch_idx] : {ADDR_WIDTH{1'b0}};
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            // Non-array reset if any
+            for (reset_index = 0; reset_index < TABLE_SIZE; reset_index = reset_index + 1) begin
+                bht[reset_index] <= 2'b01;
+                btb[reset_index] <= {ADDR_WIDTH{1'b0}};
+                tags[reset_index] <= {ADDR_WIDTH{1'b1}};
+            end
         end else if (update_en_i) begin
             // Update direction
             case (bht[update_idx])

@@ -139,3 +139,9 @@ Before functional work, Phase 2 should choose one CPU top and one matching ISA c
 - The self-checking `rv32i_decoder.S`/`.hex` program exercises the instruction groups and reports a stage marker through `tohost` on failure. `illegal_suppression.hex` checks malformed shift and store encodings.
 - A test exposed an immediate-selection bug for LUI/AUIPC; both now select the decoded upper immediate. EBREAK becomes sticky only after the older memory transaction drains.
 - Latest `make lint` passed cleanly. `make test` passed smoke (11 cycles), delayed ready/valid (37), load-use (18; one stall), store-forward (5), illegal suppression (7; two illegal flags), and the RV32I program (187 cycles; `tohost=0x55`).
+
+### Branch prediction and recovery — completed
+
+- BHT resets to weakly-not-taken, BTB targets reset to zero, and all BTB tags reset invalid. A miss returns a zero target; updates occur once when the resolved branch can advance.
+- A misprediction waits until any outstanding fetch response is accepted, then flushes younger instructions and redirects the PC. Stalled EX operands refresh from register state/WB bypass so an instruction cannot lose its source value while held.
+- `branch_recovery.S` exercises taken then not-taken outcomes at the same branch PC. With 2-cycle instruction and 1-cycle data waits, it passes in 103 cycles and writes `0x55` to `tohost`.
