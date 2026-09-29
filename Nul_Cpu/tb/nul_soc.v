@@ -14,6 +14,7 @@ module nul_soc #(
 
     output wire [31:0] tohost_o,
     output wire        halted_o,
+    output wire        illegal_instr_o,
     output wire [31:0] load_use_stall_count_o
 );
     reg [31:0] ram [0:MEM_WORDS-1];
@@ -66,6 +67,7 @@ module nul_soc #(
         .dmem_ready_i (dmem_ready),
         .dmem_rdata_i (dmem_rdata),
         .halted_o     (halted_o),
+        .illegal_instr_o(illegal_instr_o),
         .load_use_stall_count_o(load_use_stall_count_o)
     );
 

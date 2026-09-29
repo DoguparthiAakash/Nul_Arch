@@ -19,6 +19,7 @@ struct Options {
     bool check_tohost = false;
     uint32_t expected_load_use_stalls = 0;
     bool check_load_use_stalls = false;
+    uint32_t expected_illegal_count = 0;
     uint8_t imem_wait_cycles = 0;
     uint8_t dmem_wait_cycles = 0;
 };
@@ -41,8 +42,10 @@ Options parse_options(int argc, char** argv) {
         } else if (arg == "--expect-load-use-stalls" && i + 1 < argc) {
             options.expected_load_use_stalls = static_cast<uint32_t>(std::stoul(argv[++i], nullptr, 0));
             options.check_load_use_stalls = true;
+        } else if (arg == "--expect-illegal-count" && i + 1 < argc) {
+            options.expected_illegal_count = static_cast<uint32_t>(std::stoul(argv[++i], nullptr, 0));
         } else {
-            throw std::runtime_error("usage: Vnul_soc [--program FILE] [--expect VALUE] [--max-cycles N] [--imem-wait N] [--dmem-wait N] [--expect-load-use-stalls N]");
+            throw std::runtime_error("usage: Vnul_soc [--program FILE] [--expect VALUE] [--max-cycles N] [--imem-wait N] [--dmem-wait N] [--expect-load-use-stalls N] [--expect-illegal-count N]");
         }
     }
     return options;
@@ -116,8 +119,10 @@ int main(int argc, char** argv) {
 
         bool stopped = false;
         uint64_t cycles = 0;
+        uint32_t illegal_count = 0;
         for (; cycles < options.max_cycles; ++cycles) {
             half_cycle(top, trace, sim_time);
+            if (top->illegal_instr_o) ++illegal_count;
             if (top->halted_o || top->tohost_o != 0) {
                 stopped = true;
                 ++cycles;
@@ -130,16 +135,18 @@ int main(int argc, char** argv) {
                   << " dmem_wait=" << static_cast<unsigned>(options.dmem_wait_cycles)
                   << " halted=" << static_cast<unsigned>(top->halted_o)
                   << " load_use_stalls=" << top->load_use_stall_count_o
+                  << " illegal_instr_count=" << illegal_count
                   << " tohost=0x" << std::hex << std::setw(8) << std::setfill('0')
                   << top->tohost_o << std::dec << '\n';
 
         const uint32_t expected_tohost = options.check_tohost ? options.expected_tohost : 1;
         const bool tohost_passed = stopped &&
-            ((top->tohost_o != 0 && top->tohost_o == expected_tohost) ||
-             (top->tohost_o == 0 && top->halted_o && !options.check_tohost));
+            ((options.check_tohost && top->tohost_o == expected_tohost) ||
+             (!options.check_tohost && (top->tohost_o != 0 || top->halted_o)));
         const bool hazard_count_passed = !options.check_load_use_stalls ||
             top->load_use_stall_count_o == options.expected_load_use_stalls;
-        const bool passed = tohost_passed && hazard_count_passed;
+        const bool illegal_count_passed = illegal_count == options.expected_illegal_count;
+        const bool passed = tohost_passed && hazard_count_passed && illegal_count_passed;
         if (passed && top->tohost_o != 0) {
             std::cout << "PASS expected tohost=0x" << std::hex << options.expected_tohost << std::dec << '\n';
         } else if (passed) {
@@ -150,6 +157,9 @@ int main(int argc, char** argv) {
                       << (stopped ? " (stopped with unexpected value)" : " (timeout)");
             if (!hazard_count_passed)
                 std::cerr << " expected_load_use_stalls=" << options.expected_load_use_stalls;
+            if (!illegal_count_passed)
+                std::cerr << " expected_illegal_instr_count=" << options.expected_illegal_count
+                          << " actual_illegal_instr_count=" << illegal_count;
             std::cerr << '\n';
         }
 

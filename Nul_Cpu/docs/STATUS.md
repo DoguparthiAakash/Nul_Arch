@@ -132,3 +132,10 @@ Before functional work, Phase 2 should choose one CPU top and one matching ISA c
 
 - EX/MEM now captures store `rs2` from the forwarded operand path, so an immediately preceding ALU result is visible to the store.
 - The directed `store_forward.hex` program writes the just-produced `0x5a` value to `tohost`; the expected value and nonzero failure exit are checked by `make test`.
+
+### RV32I decoder and datapath — completed
+
+- Added R/I ALU operations, all six branch conditions, JAL/JALR links and redirects, LUI/AUIPC, LB/LH/LW/LBU/LHU, SB/SH/SW byte lanes, FENCE-as-no-op, EBREAK stop, and an illegal-instruction indication. Illegal encodings have no register or memory side effects; ECALL remains unimplemented.
+- The self-checking `rv32i_decoder.S`/`.hex` program exercises the instruction groups and reports a stage marker through `tohost` on failure. `illegal_suppression.hex` checks malformed shift and store encodings.
+- A test exposed an immediate-selection bug for LUI/AUIPC; both now select the decoded upper immediate. EBREAK becomes sticky only after the older memory transaction drains.
+- Latest `make lint` passed cleanly. `make test` passed smoke (11 cycles), delayed ready/valid (37), load-use (18; one stall), store-forward (5), illegal suppression (7; two illegal flags), and the RV32I program (187 cycles; `tohost=0x55`).

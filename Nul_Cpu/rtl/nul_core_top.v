@@ -1,6 +1,4 @@
 // NUL RV32 core wrapper with an external ready/valid memory interface.
-// The initial wrapper preserves the legacy core's immediate-response behavior;
-// the core consumes the ready inputs once the memory-stall fix is applied.
 module nul_core_top (
     input  wire        clk,
     input  wire        rst_n,
@@ -19,6 +17,7 @@ module nul_core_top (
     input  wire [31:0] dmem_rdata_i,
 
     output wire        halted_o,
+    output wire        illegal_instr_o,
     output wire [31:0] load_use_stall_count_o
 );
     wire [31:0] core_imem_addr;
@@ -27,6 +26,7 @@ module nul_core_top (
     wire [31:0] core_dmem_wdata;
     wire        core_dmem_we;
     wire        core_dmem_req;
+    wire [3:0]  core_dmem_be;
 
     glacier_xt_core core (
         .clk       (clk),
@@ -41,6 +41,9 @@ module nul_core_top (
         .dmem_we   (core_dmem_we),
         .dmem_req  (core_dmem_req),
         .dmem_ready(dmem_ready_i),
+        .dmem_be   (core_dmem_be),
+        .halted_o  (halted_o),
+        .illegal_instr_o(illegal_instr_o),
         .load_use_stall_count_o(load_use_stall_count_o)
     );
 
@@ -48,9 +51,7 @@ module nul_core_top (
     assign imem_addr_o  = core_imem_addr;
     assign dmem_valid_o = core_dmem_req;
     assign dmem_we_o    = core_dmem_we;
-    assign dmem_be_o    = 4'b1111;
+    assign dmem_be_o    = core_dmem_be;
     assign dmem_addr_o  = core_dmem_addr;
     assign dmem_wdata_o = core_dmem_wdata;
-    assign halted_o     = 1'b0;
-
 endmodule
