@@ -1,0 +1,2 @@
+; Unsupported encodings must stop QEMU with a failing guest exit status.
+        .word 0xff000000

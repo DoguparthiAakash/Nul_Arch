@@ -1,0 +1,15 @@
+; NUL32 QEMU translator and system-board smoke test.
+        LDIL  R4, 0x10000000
+        LDI   R1, 20
+        LDI   R2, 22
+        ADD   R1, R2
+        LDI   R3, 42
+        CMP   R1, R3
+        JCC   NE, fail
+        LDI   R0, 1
+        STW   R0, [R4]
+        HALT
+fail:
+        LDI   R0, 0
+        STW   R0, [R4]
+        HALT
