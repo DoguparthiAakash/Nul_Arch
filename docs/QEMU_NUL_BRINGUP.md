@@ -58,3 +58,12 @@ The next OS-enablement milestones are:
 
 Until those milestones are complete, QEMU testing is ISA and bare-metal
 software validation; it is not evidence that Linux boots on NUL.
+
+## Supplied ISO check (2026-09-30)
+
+`C:\Users\dogup\Downloads\test_iso\linux.iso` is an El Torito BIOS/ISOLINUX
+image containing an x86 Linux 2.6.34.14 kernel and an ext2 root image. Attaching
+it to `nul32-sim` did not boot a guest. Loading the ISO as a raw NUL image
+failed at PC `0x00008008` with an illegal NUL instruction, as expected for x86
+boot data. Booting this image requires an x86 CPU model; it cannot validate
+Linux on the NUL CPU.
