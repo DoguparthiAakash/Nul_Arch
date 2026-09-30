@@ -1,0 +1,134 @@
+; NUL CISC V0 directed integration test.
+; On success the program writes one to the simulator tohost word at 0x100.
+        LDI   R7, 8192
+        NOP
+        LDI   R1, 7
+        LDI   R2, 5
+        MOV   R3, R1
+        ADD   R3, R2
+        LDI   R4, 12
+        CMP   R3, R4
+        JCC   NE, fail
+
+        LDI   R1, 85
+        LDI   R2, 15
+        AND   R1, R2
+        CMP   R1, 5
+        JCC   NE, fail
+        OR    R1, 16
+        CMP   R1, 21
+        JCC   NE, fail
+        XOR   R1, 5
+        CMP   R1, 16
+        JCC   NE, fail
+        SHL   R1, 1
+        CMP   R1, 32
+        JCC   NE, fail
+        SHR   R1, 2
+        CMP   R1, 8
+        JCC   NE, fail
+        SAR   R1, 1
+        CMP   R1, 4
+        JCC   NE, fail
+
+        LDI   R1, 7
+        SUB   R3, 2
+        CMP   R3, 10
+        JCC   NE, fail
+        LDI   R5, 384
+        STW   R3, [R5]
+        LDW   R6, [R5]
+        ADD   R6, [R5]
+        LDI   R4, 20
+        CMP   R6, R4
+        JCC   NE, fail
+
+        ADDM  [R5], R1
+        LDW   R6, [R5]
+        LDI   R4, 17
+        CMP   R6, R4
+        JCC   NE, fail
+        LDI   R1, 128
+        STB   R1, [R5+1]
+        LDB   R6, [R5+1]
+        LDIL  R4, 0xffffff80
+        CMP   R6, R4
+        JCC   NE, fail
+        LDBU  R6, [R5+1]
+        LDI   R4, 128
+        CMP   R6, R4
+        JCC   NE, fail
+        LDI   R1, 33022
+        STH   R1, [R5+6]
+        LDH   R6, [R5+6]
+        LDIL  R4, 0xffff80fe
+        CMP   R6, R4
+        JCC   NE, fail
+        LDHU  R6, [R5+6]
+        LDI   R4, 33022
+        CMP   R6, R4
+        JCC   NE, fail
+
+        LDI   R1, 128
+        PUSH  R1
+        LDI   R1, 0
+        POP   R1
+        CMP   R1, 128
+        JCC   NE, fail
+        CALL  subroutine
+        CMP   R3, 11
+        JCC   NE, fail
+
+        LDI   R1, 5
+        LDI   R2, 5
+        CMP   R1, R2
+        JCC   EQ, equal_ok
+        JMP   fail
+equal_ok:
+        JCC   NE, fail
+        LDIL  R1, 0xffffffff
+        LDI   R2, 1
+        CMP   R1, R2
+        JCC   LT, less_ok
+        JMP   fail
+less_ok:
+        JCC   GE, fail
+        JCC   LTU, fail
+        JCC   GEU, unsigned_ge_ok
+        JMP   fail
+unsigned_ge_ok:
+        LDI   R1, 2
+        LDI   R2, 1
+        CMP   R1, R2
+        JCC   GT, greater_ok
+        JMP   fail
+greater_ok:
+        JCC   LE, fail
+        LDI   R1, 1
+        LDI   R2, 2
+        CMP   R1, R2
+        JCC   LTU, unsigned_lt_ok
+        JMP   fail
+unsigned_lt_ok:
+        JCC   GEU, fail
+        JCC   LE, less_equal_ok
+        JMP   fail
+less_equal_ok:
+        JCC   GT, fail
+        JMP   success
+
+subroutine:
+        ADD   R3, 1
+        RET
+
+fail:
+        LDI   R0, 0
+        LDI   R5, 256
+        STW   R0, [R5]
+        HALT
+
+success:
+        LDI   R0, 1
+        LDI   R5, 256
+        STW   R0, [R5]
+        HALT

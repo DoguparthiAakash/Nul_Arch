@@ -1,0 +1,4 @@
+/home/aakash/.local/codex-tools/verilator/usr/bin/verilator --lint-only -Wall --top-module nul_soc Nul_Cpu/rtl/nul_core_top.v Nul_Cpu/tb/nul_soc.v
+- V e r i l a t i o n   R e p o r t: Verilator 5.032 2025-01-01 rev (Debian 5.032-1+b2)
+- Verilator: Built from 0.098 MB sources in 3 modules, into 0.180 MB in 5 C++ files needing 0.000 MB
+- Verilator: Walltime 0.069 s (elab=0.004, cvt=0.021, bld=0.000); cpu 0.042 s on 1 threads; alloced 11.035 MB

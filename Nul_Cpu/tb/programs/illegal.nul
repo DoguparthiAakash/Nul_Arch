@@ -1,0 +1,4 @@
+; Unknown opcodes must stop with no retirement for the bad instruction.
+        LDI   R1, 99
+        .word 0xff000000
+        HALT

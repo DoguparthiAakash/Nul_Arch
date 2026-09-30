@@ -1,18 +1,10 @@
-/*
- * Module: glacier_xt_core
- * Description: 5-Stage Pipelined RISC-V Core for Glacier Fusion
- */
-module glacier_xt_core #(
-    parameter CORE_ID = 0
-)(
+// Historical module name retained as a zero-wait-state port adapter.
+// The active architecture is NUL CISC V0, implemented in nul_core_top.v.
+module glacier_xt_core (
     input  wire        clk,
     input  wire        rst_n,
-    
-    // Instruction Memory Interface
     output wire [31:0] imem_addr,
     input  wire [31:0] imem_data,
-    
-    // Data Memory Interface...
     output wire [31:0] dmem_addr,
     output wire [31:0] dmem_wdata,
     input  wire [31:0] dmem_rdata,
@@ -20,317 +12,33 @@ module glacier_xt_core #(
     output wire        dmem_req
 );
 
-    // --- Branch Prediction Signals ---
-    wire        predict_taken;
-    wire [31:0] predict_target;
-    wire        mispredict_flush;
-    wire [31:0] correct_pc;
-
-    // --- Pipeline Registers ---
-    reg [31:0] if_id_pc, if_id_instr;
-    reg        if_id_predicted_taken;
-    reg [31:0] if_id_predicted_target;
-
-    reg [31:0] id_ex_pc, id_ex_rs1, id_ex_rs2, id_ex_imm;
-    reg [4:0]  id_ex_rd, id_ex_rs1_addr, id_ex_rs2_addr;
-    reg [3:0]  id_ex_alu_op;
-    reg [2:0]  id_ex_funct3;
-    reg        id_ex_reg_write, id_ex_mem_write, id_ex_mem_read;
-    reg        id_ex_alu_src, id_ex_mem_to_reg, id_ex_branch;
-    reg        id_ex_predicted_taken;
-    reg [31:0] id_ex_predicted_target;
-
-    reg [31:0] ex_mem_pc, ex_mem_alu_res, ex_mem_dmem_data;
-    reg [4:0]  ex_mem_rd;
-    reg [2:0]  ex_mem_funct3;
-    reg        ex_mem_reg_write, ex_mem_mem_write, ex_mem_mem_read, ex_mem_mem_to_reg;
-    reg        ex_mem_branch, ex_mem_zero;
-    reg [31:0] ex_mem_branch_target;
-    reg        ex_mem_predicted_taken;
-    reg [31:0] ex_mem_predicted_target;
-
-    reg [31:0] mem_wb_alu_res, mem_wb_mem_data;
-    reg [4:0]  mem_wb_rd;
-    reg        mem_wb_reg_write, mem_wb_mem_to_reg;
-
-    // ========================================================================
-    // PIPELINE STAGES
-    // ========================================================================
-    
-    // --- 1. IF: Instruction Fetch ---
-    reg  [31:0] pc;
-    wire [31:0] pc_next;
-    wire        pc_branch; // From MEM stage (actual resolution)
-    wire [31:0] branch_target;
-
-    assign imem_addr = pc;
-    // pc_next priority (Defensive for simulation)
-    assign pc_next = (mispredict_flush === 1'b1) ? correct_pc :
-                     ((predict_taken === 1'b1)   ? predict_target :
-                     (pc + 4));
-
-    always @(posedge clk) begin
-        if (rst_n)
-            $display("[CORE] Cycle %0d | PC: %h | Stall: %b | Flush: %b", $time/10, pc, is_stalling, mispredict_flush);
-    end
-
-    always @(posedge clk or negedge rst_n) begin
-        if (!rst_n) pc <= 32'h0;
-        else if (!is_stalling) begin
-            pc <= pc_next;
-            if (mispredict_flush) 
-                $display("[CORE] Mispredict! Correcting to PC: %h", correct_pc);
-            else if (predict_taken)
-                $display("[CORE] Speculative Jump to PC: %h", predict_target);
-        end
-    end
-
-    glacier_branch_pred bpred (
+    nul_core_top core (
         .clk(clk),
         .rst_n(rst_n),
-        .fetch_pc_i(pc),
-        .predict_taken_o(predict_taken),
-        .predict_target_o(predict_target),
-        .update_en_i(ex_mem_branch),
-        .update_pc_i(ex_mem_pc),
-        .actual_taken_i(pc_branch),
-        .actual_target_i(ex_mem_branch_target)
+        .imem_valid_o(),
+        .imem_addr_o(imem_addr),
+        .imem_ready_i(1'b1),
+        .imem_rdata_i(imem_data),
+        .dmem_valid_o(dmem_req),
+        .dmem_write_o(dmem_we),
+        .dmem_addr_o(dmem_addr),
+        .dmem_wdata_o(dmem_wdata),
+        .dmem_byte_en_o(),
+        .dmem_ready_i(1'b1),
+        .dmem_rdata_i(dmem_rdata),
+        .halted_o(),
+        .illegal_instr_o(),
+        .retire_valid_o(),
+        .retire_pc_o(),
+        .retire_instr_o(),
+        .retire_rd_we_o(),
+        .retire_rd_o(),
+        .retire_rd_val_o(),
+        .retire_mem_valid_o(),
+        .retire_mem_write_o(),
+        .retire_mem_addr_o(),
+        .retire_mem_data_o(),
+        .retire_mem_mask_o()
     );
-
-    // --- Stall Logic ---
-    wire mem_stall = dmem_req && !mem_wb_reg_write; // Simple: stall if waiting for mem WB
-    // Wait, let's use a better stall.
-    reg [2:0] stall_cnt;
-    always @(posedge clk or negedge rst_n) begin
-        if (!rst_n) stall_cnt <= 0;
-        else if (dmem_req && stall_cnt < 3'd5) stall_cnt <= stall_cnt + 1;
-        else if (stall_cnt == 3'd5) stall_cnt <= 0;
-    end
-    wire is_stalling = (stall_cnt != 0);
-
-    // IF/ID Pipeline Register Logic
-    always @(posedge clk or negedge rst_n) begin
-        if (!rst_n || mispredict_flush) begin
-            if_id_pc               <= 0;
-            if_id_instr            <= 0;
-            if_id_predicted_taken  <= 0;
-            if_id_predicted_target <= 0;
-        end else if (!is_stalling) begin
-            if_id_pc               <= pc;
-            if_id_instr            <= imem_data;
-            if_id_predicted_taken  <= predict_taken;
-            if_id_predicted_target <= predict_target;
-        end
-    end
-
-    // --- 2. ID: Instruction Decode ---
-    wire       reg_write;
-    wire       mem_write, mem_read;
-    wire       alu_src;
-    wire       mem_to_reg;
-    wire       branch;
-    wire [3:0] alu_op;
-    wire [31:0] imm;
-    wire [2:0] funct3;
-    wire [4:0] rs1_addr, rs2_addr, rd_addr;
-    wire [31:0] rs1_data, rs2_data;
-
-    glacier_decode decoder (
-        .instr_i(if_id_instr),
-        .reg_write_o(reg_write),
-        .mem_write_o(mem_write),
-        .mem_read_o(mem_read),
-        .alu_src_o(alu_src),
-        .mem_to_reg_o(mem_to_reg),
-        .branch_o(branch),
-        .alu_op_o(alu_op),
-        .imm_o(imm),
-        .rs1_addr_o(rs1_addr),
-        .rs2_addr_o(rs2_addr),
-        .rd_addr_o(rd_addr),
-        .funct3_o(funct3)
-    );
-
-    // Register File...
-    reg [31:0] reg_file [0:31];
-    initial begin
-        for (integer k=0; k<32; k=k+1) reg_file[k] = 32'h0;
-    end
-    
-    // Writeback signal (from WB stage)
-    wire [4:0]  wb_rd_addr;
-    wire [31:0] wb_write_data;
-    wire        wb_reg_write;
-
-    // Register File with Internal Forwarding (Transparent RF)
-    assign rs1_data = (rs1_addr == 5'd0) ? 32'h0 : 
-                      ((wb_reg_write && (wb_rd_addr == rs1_addr)) ? wb_write_data : reg_file[rs1_addr]);
-    assign rs2_data = (rs2_addr == 5'd0) ? 32'h0 : 
-                      ((wb_reg_write && (wb_rd_addr == rs2_addr)) ? wb_write_data : reg_file[rs2_addr]);
-
-    always @(posedge clk) begin
-        if (wb_reg_write && (wb_rd_addr != 5'd0)) begin
-            reg_file[wb_rd_addr] <= wb_write_data;
-            if (CORE_ID == 0)
-                $display("[CORE] Writing x%0d = %h", wb_rd_addr, wb_write_data);
-        end
-    end
-
-    // ID/EX Pipeline Register Logic
-    always @(posedge clk or negedge rst_n) begin
-        if (!rst_n || mispredict_flush) begin
-            id_ex_pc               <= 0; id_ex_rd <= 0;
-            id_ex_reg_write        <= 0; id_ex_mem_write <= 0; id_ex_branch <= 0;
-            id_ex_predicted_taken  <= 0;
-            id_ex_predicted_target <= 0;
-            id_ex_rs1 <= 0; id_ex_rs2 <= 0; id_ex_imm <= 0;
-            id_ex_alu_op <= 0; id_ex_mem_read <= 0; id_ex_alu_src <= 0; id_ex_mem_to_reg <= 0;
-            id_ex_funct3 <= 0;
-            id_ex_rs1_addr <= 0; id_ex_rs2_addr <= 0;
-        end else if (!is_stalling) begin
-            id_ex_pc <= if_id_pc;
-            id_ex_rs1 <= rs1_data;
-            id_ex_rs2 <= rs2_data;
-            id_ex_imm <= imm;
-            id_ex_rd <= rd_addr;
-            id_ex_alu_op <= alu_op;
-            id_ex_funct3 <= funct3;
-            id_ex_reg_write <= reg_write;
-            id_ex_mem_write <= mem_write;
-            id_ex_mem_read <= mem_read;
-            id_ex_alu_src <= alu_src;
-            id_ex_mem_to_reg <= mem_to_reg;
-            id_ex_branch <= branch;
-            id_ex_predicted_taken <= if_id_predicted_taken;
-            id_ex_predicted_target <= if_id_predicted_target;
-            id_ex_rs1_addr <= rs1_addr;
-            id_ex_rs2_addr <= rs2_addr;
-        end
-    end
-
-    // --- 3. EX: Execute ---
-    wire [1:0] forward_a, forward_b;
-    
-    // Forwarding Logic
-    // Stage EX/MEM hazard
-    assign forward_a = (ex_mem_reg_write && (ex_mem_rd != 0) && (ex_mem_rd == id_ex_rs1_addr)) ? 2'b10 :
-                       // Stage MEM/WB hazard
-                       (mem_wb_reg_write && (mem_wb_rd != 0) && (mem_wb_rd == id_ex_rs1_addr)) ? 2'b01 :
-                       2'b00;
-
-    assign forward_b = (ex_mem_reg_write && (ex_mem_rd != 0) && (ex_mem_rd == id_ex_rs2_addr)) ? 2'b10 :
-                       (mem_wb_reg_write && (mem_wb_rd != 0) && (mem_wb_rd == id_ex_rs2_addr)) ? 2'b01 :
-                       2'b00;
-
-    wire [31:0] alu_fwd_a = (forward_a == 2'b10) ? ex_mem_alu_res :
-                            (forward_a == 2'b01) ? wb_write_data :
-                            id_ex_rs1;
-    
-    wire [31:0] alu_fwd_b_in = (forward_b == 2'b10) ? ex_mem_alu_res :
-                               (forward_b == 2'b01) ? wb_write_data :
-                               id_ex_rs2;
-
-    wire [31:0] alu_in_a = alu_fwd_a;
-    wire [31:0] alu_in_b = id_ex_alu_src ? id_ex_imm : alu_fwd_b_in;
-
-    always @(posedge clk) begin
-        if (rst_n && !is_stalling && id_ex_pc != 0)
-            $display("[CORE] EX | PC: %h | OpA: %h | OpB: %h | Res: %h", id_ex_pc, alu_in_a, alu_in_b, alu_res);
-    end
-    wire [63:0] alu_res_64;
-    wire [31:0] alu_res = alu_res_64[31:0];
-    wire        alu_zero = (alu_res == 0);
-
-    // Instantiate existing glacier_alu (wraps to 64-bit)
-    // IMPORTANT: Sign-extend 32-bit operands to 64-bit
-    glacier_alu alu (
-        .clk(clk),
-        .rst_n(rst_n),
-        .mode_i(1'b1), // Always P-Mode for now
-        .op_i(id_ex_alu_op),
-        .op_a_i({{32{alu_in_a[31]}}, alu_in_a}),
-        .op_b_i({{32{alu_in_b[31]}}, alu_in_b}),
-        .res_o(alu_res_64),
-        .done_o()
-    );
-
-    // Branch Target Calculation
-    assign branch_target = id_ex_pc + id_ex_imm;
-
-    // EX/MEM Pipeline Register Logic
-    always @(posedge clk or negedge rst_n) begin
-        if (!rst_n || mispredict_flush) begin
-            ex_mem_pc               <= 0;
-            ex_mem_reg_write        <= 0; ex_mem_mem_write <= 0; ex_mem_branch <= 0;
-            ex_mem_predicted_taken  <= 0;
-            ex_mem_predicted_target <= 0;
-            ex_mem_alu_res <= 0; ex_mem_dmem_data <= 0; ex_mem_rd <= 0;
-            ex_mem_mem_read <= 0; ex_mem_mem_to_reg <= 0; ex_mem_zero <= 0;
-            ex_mem_branch_target <= 0;
-            ex_mem_funct3 <= 0;
-        end else if (!is_stalling) begin
-            ex_mem_pc <= id_ex_pc;
-            ex_mem_alu_res <= alu_res;
-            ex_mem_dmem_data <= id_ex_rs2;
-            ex_mem_rd <= id_ex_rd;
-            ex_mem_funct3 <= id_ex_funct3;
-            ex_mem_reg_write <= id_ex_reg_write;
-            ex_mem_mem_write <= id_ex_mem_write;
-            ex_mem_mem_read <= id_ex_mem_read;
-            ex_mem_mem_to_reg <= id_ex_mem_to_reg;
-            ex_mem_branch <= id_ex_branch;
-            ex_mem_zero <= alu_zero;
-            ex_mem_branch_target <= branch_target;
-            ex_mem_predicted_taken <= id_ex_predicted_taken;
-            ex_mem_predicted_target <= id_ex_predicted_target;
-        end
-    end
-
-    // --- 4. MEM: Memory Access ---
-    assign dmem_addr  = ex_mem_alu_res;
-    assign dmem_wdata = ex_mem_dmem_data;
-    assign dmem_we    = ex_mem_mem_write;
-    assign dmem_req   = ex_mem_mem_write || ex_mem_mem_read;
-    
-    // Branch Decision (Robust against X)
-    wire [2:0] br_f3 = (ex_mem_funct3 === 3'bXXX) ? 3'b000 : ex_mem_funct3;
-    wire br_zero = (ex_mem_zero === 1'bX) ? 1'b0 : ex_mem_zero;
-    
-    wire pc_branch_qual = (br_f3 == 3'b000) ? br_zero :       // BEQ
-                          (br_f3 == 3'b001) ? !br_zero :      // BNE
-                          1'b0;
-
-    assign pc_branch = (ex_mem_branch === 1'b1) && pc_branch_qual;
-
-    // Misprediction Detection
-    // Case 1: Predicted Not Taken, but Actually Taken
-    // Case 2: Predicted Taken, but Actually Not Taken
-    // Case 3: Predicted Taken to WRONG target (rare with BTB but possible)
-    assign mispredict_flush = ex_mem_branch && ( (pc_branch != ex_mem_predicted_taken) || 
-                             (pc_branch && (ex_mem_branch_target != ex_mem_predicted_target)) );
-
-    assign correct_pc = pc_branch ? ex_mem_branch_target : (ex_mem_pc + 4);
-
-    // MEM/WB Pipeline Register Logic
-    always @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
-            mem_wb_reg_write <= 0;
-            mem_wb_alu_res <= 0;
-            mem_wb_mem_data <= 0;
-            mem_wb_rd <= 0;
-            mem_wb_mem_to_reg <= 0;
-        end else begin
-            mem_wb_alu_res <= ex_mem_alu_res;
-            mem_wb_mem_data <= dmem_rdata;
-            mem_wb_rd <= ex_mem_rd;
-            mem_wb_reg_write <= ex_mem_reg_write;
-            mem_wb_mem_to_reg <= ex_mem_mem_to_reg;
-        end
-    end
-
-    // --- 5. WB: Writeback ---
-    assign wb_reg_write = mem_wb_reg_write;
-    assign wb_rd_addr   = mem_wb_rd;
-    assign wb_write_data = mem_wb_mem_to_reg ? mem_wb_mem_data : mem_wb_alu_res;
 
 endmodule

@@ -1,3 +1,7 @@
+# HISTORICAL / SUPERSEDED: GISC proposal
+
+> This proposal is not the active NUL architecture and is not used by the baseline core. Its statements about combining with or extending RISC-V are obsolete. The active ISA is documented in [`../../docs/NUL_ISA_V0.md`](../../docs/NUL_ISA_V0.md).
+
 # Glacier Instruction Set Architecture (GISC) 
 
 ## Overview
