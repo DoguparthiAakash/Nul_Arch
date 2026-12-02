@@ -1,0 +1,24 @@
+# Generated build outputs
+build/
+*.vcd
+*.fst
+*.o
+*.a
+*.so
+*.dylib
+*.exe
+
+# Python caches and environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# External source checkouts
+Nul_Cpu/qemu-upstream/
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

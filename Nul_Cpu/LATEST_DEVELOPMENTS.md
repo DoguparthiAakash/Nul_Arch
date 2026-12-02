@@ -1,3 +1,9 @@
+> **HISTORICAL MARKETING MATERIAL - NOT TEST EVIDENCE (2026-12-02).**
+> The performance, product, and "production ready" claims below are
+> unsupported. There is no fabricated Glacier/NUL chip or measured 320 TOPS
+> result in this repository. Current evidence is in
+> [../docs/STATUS.md](../docs/STATUS.md).
+
 **🎉 GLACIER COMPUTING - DEVELOPMENTS COMPLETE!**
 
 **✅ Latest Additions:**

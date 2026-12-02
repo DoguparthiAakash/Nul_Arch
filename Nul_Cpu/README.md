@@ -1,3 +1,10 @@
+> **HISTORICAL GLACIER CONCEPT - NOT CURRENT NUL STATUS (2026-12-02).**
+> The product, price, TOPS, process-node, and competitiveness claims in this
+> file are unverified historical material. No Glacier product, 320 TOPS
+> silicon, advanced-node die, or production qualification exists in this
+> repository. Current evidence is in [../docs/STATUS.md](../docs/STATUS.md)
+> and [../docs/NUL_V1_AUDIT.md](../docs/NUL_V1_AUDIT.md).
+
 # Glacier Computing - Complete Product Line
 
 ## 🎯 Overview

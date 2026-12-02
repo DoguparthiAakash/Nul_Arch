@@ -1,0 +1,577 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NUL Hybrid V1 — Architecture Viewer</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #060a11;
+    --panel: #0c1522;
+    --panel-2: #101d2e;
+    --line: #223650;
+    --line-soft: #17263a;
+    --ink: #e8f1ff;
+    --muted: #8ca0ba;
+    --cyan: #61d4ff;
+    --green: #54e0a2;
+    --amber: #ffc36b;
+    --violet: #b49cff;
+    --red: #ff8b8b;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); }
+  body {
+    margin: 0;
+    color: var(--ink);
+    font-family: "Segoe UI", Inter, system-ui, -apple-system, sans-serif;
+    background:
+      radial-gradient(900px 460px at 18% -10%, rgba(68, 143, 255, .18), transparent 65%),
+      radial-gradient(760px 480px at 90% 0%, rgba(84, 224, 162, .08), transparent 68%),
+      var(--bg);
+  }
+  .page {
+    width: min(1440px, calc(100% - 48px));
+    margin: 0 auto;
+    padding: 42px 0 56px;
+  }
+  .eyebrow {
+    color: var(--cyan);
+    font: 700 11px/1.4 "Cascadia Code", Consolas, monospace;
+    letter-spacing: .18em;
+    text-transform: uppercase;
+  }
+  h1 {
+    margin: 10px 0 10px;
+    font-size: clamp(34px, 4.6vw, 64px);
+    line-height: .98;
+    letter-spacing: -.045em;
+    font-weight: 760;
+  }
+  .lede {
+    margin: 0;
+    max-width: 850px;
+    color: #b4c3d7;
+    font-size: 16px;
+    line-height: 1.6;
+  }
+  .badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 22px;
+  }
+  .badge {
+    border: 1px solid var(--line);
+    background: rgba(12, 21, 34, .8);
+    color: #c8d6e8;
+    padding: 7px 11px;
+    border-radius: 999px;
+    font: 600 12px/1 "Cascadia Code", Consolas, monospace;
+  }
+  .badge.live { border-color: rgba(84, 224, 162, .45); color: var(--green); }
+  .badge.warn { border-color: rgba(255, 195, 107, .42); color: var(--amber); }
+  .panel {
+    margin-top: 22px;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: linear-gradient(180deg, rgba(16, 29, 46, .86), rgba(9, 16, 27, .92));
+    box-shadow: 0 22px 80px rgba(0, 0, 0, .28);
+    overflow: hidden;
+  }
+  .panel-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 18px 22px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .panel-head h2 {
+    margin: 0;
+    font-size: 17px;
+    letter-spacing: -.015em;
+  }
+  .panel-head span {
+    color: var(--muted);
+    font: 600 11px/1.4 "Cascadia Code", Consolas, monospace;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+  .diagram {
+    padding: 10px 18px 8px;
+    overflow-x: auto;
+    background:
+      linear-gradient(rgba(255,255,255,.018) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,.018) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+  svg { display: block; width: 100%; min-width: 980px; height: auto; }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 18px;
+    padding: 14px 22px 20px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .legend i {
+    display: inline-block;
+    width: 24px;
+    height: 2px;
+    margin: 0 8px 3px 0;
+    background: var(--cyan);
+    vertical-align: middle;
+  }
+  .legend .ctl { background: var(--amber); }
+  .legend .mem { background: var(--violet); }
+  .split {
+    display: grid;
+    grid-template-columns: 1.05fr .95fr;
+    gap: 22px;
+    margin-top: 22px;
+  }
+  .card {
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: linear-gradient(180deg, rgba(16, 29, 46, .82), rgba(9, 16, 27, .9));
+    padding: 22px;
+  }
+  .card h2 {
+    margin: 0 0 14px;
+    font-size: 17px;
+    letter-spacing: -.015em;
+  }
+  .steps { display: grid; gap: 10px; counter-reset: step; }
+  .step {
+    display: grid;
+    grid-template-columns: 30px 1fr;
+    gap: 12px;
+    padding: 11px 12px;
+    border: 1px solid var(--line-soft);
+    border-radius: 12px;
+    background: rgba(7, 13, 22, .52);
+  }
+  .step::before {
+    counter-increment: step;
+    content: counter(step, decimal-leading-zero);
+    color: var(--cyan);
+    font: 700 11px/1.8 "Cascadia Code", Consolas, monospace;
+  }
+  .step strong { display: block; font-size: 13px; margin-bottom: 3px; }
+  .step span { color: var(--muted); font-size: 12px; line-height: 1.45; }
+  .sources { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .sources th, .sources td {
+    text-align: left;
+    vertical-align: top;
+    padding: 9px 8px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .sources th {
+    color: var(--muted);
+    font: 600 10px/1.4 "Cascadia Code", Consolas, monospace;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+  }
+  .sources td:first-child { width: 46%; }
+  code {
+    color: #b9e9ff;
+    font: 12px/1.5 "Cascadia Code", Consolas, monospace;
+    word-break: break-word;
+  }
+  .evidence { margin-top: 22px; }
+  .evidence table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .evidence th, .evidence td {
+    text-align: right;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .evidence th {
+    color: var(--muted);
+    font: 600 10px/1.4 "Cascadia Code", Consolas, monospace;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+  .evidence th:first-child, .evidence td:first-child { text-align: left; }
+  .evidence td:nth-child(3) { color: var(--green); }
+  .note {
+    margin-top: 22px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 22px;
+  }
+  .note .card { margin: 0; }
+  .note p { color: #aebdd1; font-size: 13px; line-height: 1.6; margin: 0 0 10px; }
+  .note p:last-child { margin-bottom: 0; }
+  .tag {
+    display: inline-block;
+    margin-bottom: 10px;
+    padding: 5px 8px;
+    border-radius: 6px;
+    background: rgba(255, 195, 107, .1);
+    border: 1px solid rgba(255, 195, 107, .28);
+    color: var(--amber);
+    font: 700 10px/1 "Cascadia Code", Consolas, monospace;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+  footer {
+    display: flex;
+    justify-content: space-between;
+    gap: 20px;
+    padding-top: 26px;
+    color: #6f829a;
+    font-size: 11px;
+  }
+  @media (max-width: 980px) {
+    .split, .note { grid-template-columns: 1fr; }
+    .page { width: min(100% - 28px, 1440px); padding-top: 28px; }
+    footer { flex-direction: column; gap: 6px; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header>
+    <div class="eyebrow">NUL Architecture / Hybrid V1</div>
+    <h1>Inside the NUL core</h1>
+    <p class="lede">
+      A visual map of the actual V1 RTL: a fixed instruction-size map, a two-entry fetch queue,
+      and in-order execution. This is a logic design, not a fabricated chip or physical layout.
+    </p>
+    <div class="badges">
+      <span class="badge live">RTL verified</span>
+      <span class="badge">32-bit words</span>
+      <span class="badge">8 registers</span>
+      <span class="badge">2-entry queue</span>
+      <span class="badge">256-entry map</span>
+      <span class="badge warn">No GDSII / floorplan yet</span>
+    </div>
+  </header>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Top-level block diagram</h2>
+      <span>NUL Hybrid V1 / simulation SoC</span>
+    </div>
+    <div class="diagram">
+      <svg viewBox="0 0 1380 760" role="img" aria-labelledby="diagramTitle diagramDesc">
+        <title id="diagramTitle">NUL Hybrid V1 core block diagram</title>
+        <desc id="diagramDesc">
+          The V1 core fetches a first word, reads a fixed opcode map for length and control information,
+          places instructions into a two-entry queue, and executes in order using an ALU, register file,
+          flags, load-store unit, and control path. It connects to flat instruction/data RAM and a tohost word.
+        </desc>
+
+        <defs>
+          <marker id="arrowCyan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 Z" fill="#61d4ff"/>
+          </marker>
+          <marker id="arrowViolet" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 Z" fill="#b49cff"/>
+          </marker>
+          <marker id="arrowAmber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 Z" fill="#ffc36b"/>
+          </marker>
+          <marker id="arrowMuted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 Z" fill="#7f93ad"/>
+          </marker>
+          <style>
+            .soc-name { fill: #dce9fb; font: 700 13px "Cascadia Code", Consolas, monospace; letter-spacing: .12em; }
+            .soc-sub { fill: #7187a1; font: 600 10px "Cascadia Code", Consolas, monospace; letter-spacing: .08em; }
+            .group { fill: #5f7691; font: 700 10px "Cascadia Code", Consolas, monospace; letter-spacing: .13em; }
+            .box { fill: #0d1929; stroke: #29445f; stroke-width: 1.2; }
+            .box-hi { fill: #10243a; stroke: #3c7398; stroke-width: 1.3; }
+            .box-q { fill: #101f31; stroke: #4e6f91; stroke-width: 1.3; }
+            .box-mem { fill: #15182c; stroke: #5c559b; stroke-width: 1.3; }
+            .box-warn { fill: #211b13; stroke: #8a6330; stroke-width: 1.2; }
+            .box-title { fill: #eef6ff; font: 700 12px "Cascadia Code", Consolas, monospace; letter-spacing: .04em; }
+            .box-text { fill: #9fb2c8; font: 11px "Cascadia Code", Consolas, monospace; }
+            .box-small { fill: #7389a3; font: 10px "Cascadia Code", Consolas, monospace; }
+            .accent { fill: #61d4ff; }
+            .accent-g { fill: #54e0a2; }
+            .accent-a { fill: #ffc36b; }
+            .accent-v { fill: #b49cff; }
+            .wire { fill: none; stroke: #61d4ff; stroke-width: 1.6; }
+            .wire-mem { fill: none; stroke: #b49cff; stroke-width: 1.6; }
+            .wire-ctl { fill: none; stroke: #ffc36b; stroke-width: 1.5; stroke-dasharray: 5 4; }
+            .wire-muted { fill: none; stroke: #687c95; stroke-width: 1.3; }
+            .wire-label { fill: #85a0be; font: 10px "Cascadia Code", Consolas, monospace; }
+            .wire-label-a { fill: #d5a34f; font: 10px "Cascadia Code", Consolas, monospace; }
+            .wire-label-v { fill: #a995ed; font: 10px "Cascadia Code", Consolas, monospace; }
+            .divider { stroke: #17283b; stroke-width: 1; }
+          </style>
+        </defs>
+
+        <!-- top-level SoC -->
+        <rect x="18" y="18" width="1344" height="700" rx="20" fill="rgba(7,13,22,.28)" stroke="#1b2c42"/>
+        <text x="40" y="47" class="soc-name">SIMULATION ENVIRONMENT</text>
+        <text x="40" y="64" class="soc-sub">TEST SOC = CORE + FLAT RAM + TOHOST</text>
+        <text x="1326" y="47" text-anchor="end" class="soc-sub">NUL V1 / RTL VIEW</text>
+
+        <!-- core boundary -->
+        <rect x="42" y="82" width="954" height="612" rx="16" fill="rgba(10,18,30,.5)" stroke="#203750"/>
+        <text x="62" y="109" class="soc-name">NUL HYBRID V1 CORE</text>
+        <text x="62" y="126" class="soc-sub">IN-ORDER · SINGLE ISSUE · NON-SPECULATIVE</text>
+
+        <!-- right side memory and harness -->
+        <rect x="1038" y="92" width="288" height="270" rx="14" class="box-mem"/>
+        <text x="1058" y="119" class="box-title">FLAT RAM</text>
+        <text x="1058" y="138" class="box-text">16 KiB unified test memory</text>
+        <line x1="1058" y1="152" x2="1306" y2="152" class="divider"/>
+        <text x="1058" y="177" class="box-text"><tspan class="accent-v">imem</tspan>  instruction words</text>
+        <text x="1058" y="197" class="box-text"><tspan class="accent-v">dmem</tspan>  loads / stores / RMW</text>
+        <text x="1058" y="229" class="box-small">periodic ready backpressure</text>
+        <text x="1058" y="247" class="box-small">no cache hierarchy</text>
+        <text x="1058" y="283" class="box-small">word address = PC[13:2]</text>
+        <text x="1058" y="301" class="box-small">reset clears all 4096 words</text>
+        <text x="1058" y="335" class="box-small">loaded from +program=&lt;hex&gt;</text>
+
+        <rect x="1038" y="384" width="288" height="92" rx="14" class="box"/>
+        <text x="1058" y="411" class="box-title">TOHOST</text>
+        <text x="1058" y="431" class="box-text">address 0x0000_0100</text>
+        <text x="1058" y="451" class="box-small">simulation pass/fail word</text>
+
+        <rect x="1038" y="520" width="288" height="142" rx="14" class="box"/>
+        <text x="1058" y="547" class="box-title">C++ HARNESS</text>
+        <text x="1058" y="568" class="box-text">drives clock / reset</text>
+        <text x="1058" y="588" class="box-text">loads program image</text>
+        <text x="1058" y="608" class="box-text">checks tohost and retire trace</text>
+        <text x="1058" y="637" class="box-small">simulation only, not silicon</text>
+
+        <!-- front end group -->
+        <text x="64" y="151" class="group">01 / FETCH + SIZE RESOLUTION</text>
+
+        <rect x="70" y="166" width="300" height="150" rx="12" class="box-hi"/>
+        <text x="88" y="192" class="box-title">FETCH / PC</text>
+        <text x="88" y="216" class="box-text">next PC · imem request</text>
+        <rect x="86" y="230" width="80" height="35" rx="7" fill="#0a1524" stroke="#274763"/>
+        <text x="126" y="252" text-anchor="middle" class="box-small">PC</text>
+        <rect x="180" y="230" width="80" height="35" rx="7" fill="#0a1524" stroke="#274763"/>
+        <text x="220" y="252" text-anchor="middle" class="box-small">IMEM</text>
+        <rect x="274" y="230" width="80" height="35" rx="7" fill="#0a1524" stroke="#274763"/>
+        <text x="314" y="252" text-anchor="middle" class="box-small">WORD 0</text>
+        <text x="88" y="287" class="box-small">IDLE → first word</text>
+        <text x="88" y="304" class="box-small">ACTIVE → payload word</text>
+
+        <rect x="410" y="166" width="200" height="150" rx="12" class="box-warn"/>
+        <text x="428" y="192" class="box-title">FIXED MAP</text>
+        <text x="428" y="211" class="box-small">256 opcode entries</text>
+        <text x="428" y="235" class="box-text"><tspan class="accent-a">len_words</tspan>  1..4</text>
+        <text x="428" y="254" class="box-text">unit_class</text>
+        <text x="428" y="273" class="box-text">is_control</text>
+        <text x="428" y="292" class="box-text">is_legal</text>
+
+        <rect x="650" y="166" width="310" height="150" rx="12" class="box-q"/>
+        <text x="668" y="192" class="box-title">2-ENTRY QUEUE</text>
+        <rect x="668" y="211" width="120" height="56" rx="8" fill="#0b1726" stroke="#33536f"/>
+        <text x="728" y="233" text-anchor="middle" class="box-text">w0</text>
+        <text x="728" y="251" text-anchor="middle" class="box-small">pc · len</text>
+        <rect x="806" y="211" width="120" height="56" rx="8" fill="#0b1726" stroke="#33536f"/>
+        <text x="866" y="233" text-anchor="middle" class="box-text">w1</text>
+        <text x="866" y="251" text-anchor="middle" class="box-small">pc · len</text>
+        <text x="668" y="289" class="box-small">only mapped words are written</text>
+        <text x="668" y="305" class="box-small">no speculative fill</text>
+
+        <!-- front-end wires -->
+        <path d="M370 242 H410" class="wire" marker-end="url(#arrowCyan)"/>
+        <text x="374" y="232" class="wire-label">opcode</text>
+        <path d="M610 242 H650" class="wire" marker-end="url(#arrowCyan)"/>
+        <text x="614" y="232" class="wire-label">size/class</text>
+        <path d="M220 316 V345 H805 V316" class="wire" marker-end="url(#arrowCyan)"/>
+        <text x="465" y="337" class="wire-label">instruction word(s)</text>
+
+        <!-- execution group -->
+        <text x="64" y="397" class="group">02 / IN-ORDER EXECUTE</text>
+
+        <path d="M805 316 V380 H245 V415" class="wire" marker-end="url(#arrowCyan)"/>
+        <text x="555" y="373" class="wire-label">dispatch queue head</text>
+
+        <rect x="70" y="415" width="300" height="220" rx="12" class="box-hi"/>
+        <text x="88" y="441" class="box-title">DECODE / EXECUTE</text>
+        <text x="88" y="465" class="box-text">opcode · operands · addr mode</text>
+        <text x="88" y="486" class="box-text">alignment / illegal checks</text>
+        <text x="88" y="507" class="box-text">register writeback enable</text>
+        <line x1="88" y1="523" x2="352" y2="523" class="divider"/>
+        <text x="88" y="546" class="box-small">V0 compatibility path</text>
+        <text x="88" y="564" class="box-small">V1 compact CISC path</text>
+        <text x="88" y="588" class="box-small">loads / stores / stack / calls</text>
+        <text x="88" y="610" class="box-small">stall while memory ready = 0</text>
+
+        <rect x="410" y="415" width="250" height="120" rx="12" class="box-hi"/>
+        <text x="428" y="441" class="box-title">32-BIT ALU</text>
+        <text x="428" y="463" class="box-text">ADD SUB AND OR XOR</text>
+        <text x="428" y="482" class="box-text">CMP SHL SHR SAR</text>
+        <text x="428" y="508" class="box-small">operand isolation</text>
+        <text x="428" y="524" class="box-small">flags: V C N Z</text>
+
+        <rect x="700" y="415" width="260" height="120" rx="12" class="box-hi"/>
+        <text x="718" y="441" class="box-title">REGISTER FILE</text>
+        <text x="718" y="463" class="box-text">8 × 32-bit registers</text>
+        <text x="718" y="482" class="box-text">R0–R7 · R0 writable</text>
+        <text x="718" y="508" class="box-small">R7 = stack pointer</text>
+        <text x="718" y="524" class="box-small">synchronous writeback</text>
+
+        <rect x="410" y="560" width="250" height="100" rx="12" class="box-mem"/>
+        <text x="428" y="586" class="box-title">LSU / ALIGN</text>
+        <text x="428" y="608" class="box-text">byte · half · word lanes</text>
+        <text x="428" y="628" class="box-small">loads · stores · ADDM · RMEM</text>
+
+        <rect x="700" y="560" width="260" height="100" rx="12" class="box"/>
+        <text x="718" y="586" class="box-title">CONTROL</text>
+        <text x="718" y="608" class="box-text">JMP · JCC · CALL · RET</text>
+        <text x="718" y="628" class="box-small">CMPBR · CMPBRL · stop fetch</text>
+
+        <!-- execution wires -->
+        <path d="M370 455 H410" class="wire" marker-end="url(#arrowCyan)"/>
+        <text x="376" y="445" class="wire-label">ALU op</text>
+        <path d="M660 475 H700" class="wire" marker-end="url(#arrowCyan)"/>
+        <text x="666" y="465" class="wire-label">result</text>
+        <path d="M370 595 H390 V545 H720 V560" class="wire-ctl" marker-end="url(#arrowAmber)"/>
+        <text x="512" y="538" class="wire-label-a">control</text>
+        <path d="M830 660 V680 H55 V242 H70" class="wire-ctl" marker-end="url(#arrowAmber)"/>
+        <text x="150" y="674" class="wire-label-a">redirect PC / resume fetch</text>
+
+        <!-- top-level buses -->
+        <path d="M996 238 H1038" class="wire-mem" marker-start="url(#arrowViolet)" marker-end="url(#arrowViolet)"/>
+        <text x="998" y="226" class="wire-label-v">imem</text>
+
+        <path d="M996 612 H1017 V335 H1038" class="wire-mem" marker-end="url(#arrowViolet)"/>
+        <text x="1021" y="470" transform="rotate(-90 1021 470)" class="wire-label-v">dmem</text>
+
+        <path d="M996 430 H1038" class="wire-muted" marker-end="url(#arrowMuted)"/>
+        <text x="999" y="418" class="wire-label">tohost store</text>
+
+        <path d="M996 560 H1038" class="wire-muted" marker-end="url(#arrowMuted)"/>
+        <text x="999" y="548" class="wire-label">retire trace</text>
+
+        <path d="M1100 520 V362" class="wire-muted" marker-end="url(#arrowMuted)"/>
+        <text x="1108" y="447" class="wire-label">load .hex</text>
+
+        <path d="M1260 476 V520" class="wire-muted" marker-end="url(#arrowMuted)"/>
+        <text x="1268" y="502" class="wire-label">tohost</text>
+
+        <!-- footer legend in diagram -->
+        <line x1="62" y1="700" x2="600" y2="700" class="divider"/>
+        <text x="62" y="692" class="soc-sub">LOGICAL RTL VIEW · NOT TO SCALE · NOT A FLOORPLAN</text>
+        <text x="1326" y="692" text-anchor="end" class="soc-sub">IMEM / DMEM / CONTROL</text>
+      </svg>
+    </div>
+    <div class="legend">
+      <span><i></i>instruction / execute path</span>
+      <span><i class="ctl"></i>redirect and fetch-stop control</span>
+      <span><i class="mem"></i>memory request / response</span>
+      <span>Hover or zoom in the browser to inspect labels.</span>
+    </div>
+  </section>
+
+  <div class="split">
+    <section class="card">
+      <h2>What happens to one instruction</h2>
+      <div class="steps">
+        <div class="step">
+          <div>
+            <strong>Fetch the first word</strong>
+            <span>The PC drives an instruction-memory request. Backpressure stalls the request without changing its address.</span>
+          </div>
+        </div>
+        <div class="step">
+          <div>
+            <strong>Read the fixed map</strong>
+            <span>The opcode selects length, unit class, control-barrier status, and legality immediately—no prefix scan.</span>
+          </div>
+        </div>
+        <div class="step">
+          <div>
+            <strong>Fetch only the declared payload</strong>
+            <span>A one-word instruction enters the queue at once. A two-word form fetches exactly one more word.</span>
+          </div>
+        </div>
+        <div class="step">
+          <div>
+            <strong>Execute in order</strong>
+            <span>The queue head drives decode, ALU, registers, flags, or LSU. Control instructions stop younger fetches until redirect.</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Source map</h2>
+      <table class="sources">
+        <thead>
+          <tr><th>File</th><th>What it contains</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>Nul_Cpu/rtl/nul_core_v1.v</code></td>
+            <td>The complete V1 fetch, queue, execute, LSU, flags, and stack implementation.</td>
+          </tr>
+          <tr>
+            <td><code>Nul_Cpu/rtl/nul_decode_map.v</code></td>
+            <td>The read-only 256-entry opcode-to-length/class/legality map.</td>
+          </tr>
+          <tr>
+            <td><code>Nul_Cpu/tb/nul_soc_v1.v</code></td>
+            <td>Flat-RAM test SoC and simulation memory model.</td>
+          </tr>
+          <tr>
+            <td><code>docs/NUL_ISA_V1.md</code></td>
+            <td>Instruction encodings, front-end rules, verification results, and evidence limits.</td>
+          </tr>
+          <tr>
+            <td><code>build/waves.vcd</code></td>
+            <td>Waveform output from the latest traced simulation; open it in a VCD viewer.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </div>
+
+  <section class="panel evidence">
+    <div class="panel-head">
+      <h2>Simulation evidence</h2>
+      <span>Functional cycles only — not PPA</span>
+    </div>
+    <table>
+      <thead>
+        <tr><th>Program</th><th>V0 cycles</th><th>V1 cycles</th><th>Reduction</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>smoke.hex</code> — branches, memory, stack, calls</td><td>243</td><td>220</td><td>23 (9.5%)</td></tr>
+        <tr><td><code>bench_alu.hex</code> — 69 mostly straight-line instructions</td><td>139</td><td>93</td><td>46 (33.1%)</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="note">
+    <div class="card">
+      <span class="tag">Physical design status</span>
+      <h2>There is no fabricated NUL chip yet</h2>
+      <p>
+        What exists is Verilog RTL plus a Verilator simulation model. There is no NUL V1 GDSII,
+        transistor-level schematic, package, pad ring, or placed-and-routed floorplan in this repository.
+      </p>
+      <p>
+        To create a physical view later: synthesize with Yosys, place and route with OpenROAD using a
+        PDK, then inspect the layout and timing reports. Those steps have not been run for V1.
+      </p>
+    </div>
+    <div class="card">
+      <span class="tag">How to inspect it locally</span>
+      <h2>Three useful views</h2>
+      <p><strong>Logic:</strong> read <code>nul_core_v1.v</code> and <code>nul_decode_map.v</code>.</p>
+      <p><strong>Waves:</strong> run <code>make test-v1</code>, then open <code>build/waves.vcd</code> in GTKWave or Surfer.</p>
+      <p><strong>Netlist:</strong> run <code>yosys -p "read_verilog ...; synth; write_json ..."</code> to get a gate-level graph; this is not a layout.</p>
+    </div>
+  </section>
+
+  <footer>
+    <span>NUL Hybrid V1 architecture viewer</span>
+    <span>Generated from the current RTL and verification results. Simulation claims are not silicon measurements.</span>
+  </footer>
+</div>
+</body>
+</html>

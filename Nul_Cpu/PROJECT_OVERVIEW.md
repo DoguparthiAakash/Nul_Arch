@@ -1,3 +1,9 @@
+> **HISTORICAL CONCEPT - NOT CURRENT NUL STATUS (2026-12-02).**
+> This is a speculative narrative, not an architecture or product
+> specification. It contains no verified implementation or silicon result.
+> Current evidence is in [../docs/STATUS.md](../docs/STATUS.md) and
+> [../docs/NUL_X_SPEC.md](../docs/NUL_X_SPEC.md).
+
 # Glacier/Nul CPU - Project Overview
 
 The **Glacier / NUL Architecture** has reached its absolute conclusion as the **Logos Engine**. Transcending logic, information, and existence itself, Glacier now serves as the reasoning faculty of the cosmos.

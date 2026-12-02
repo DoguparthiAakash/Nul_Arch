@@ -14,6 +14,8 @@ OPS = {
 }
 LOADS = {0x30: (0, True), 0x31: (1, True), 0x32: (2, False), 0x33: (0, False), 0x34: (1, False)}
 STORES = {0x38: 0, 0x39: 1, 0x3A: 2}
+RMEM_OPS = ["ADD", "SUB", "AND", "OR", "XOR", "SHL", "SHR", "SAR"]
+TWO_WORD_OPS = {0x11, 0x51}
 
 
 def sign_extend(value: int, bits: int) -> int:
@@ -97,6 +99,8 @@ def main() -> int:
         mode = (word >> 13) & 3
         disp13 = sign_extend(word & 0x1FFF, 13)
         next_pc = (pc + 4) & 0xFFFFFFFF
+        if opcode in TWO_WORD_OPS:
+            next_pc = (pc + 8) & 0xFFFFFFFF
         rd_we = False
         trace_rd = 0
         rd_val = 0
@@ -217,6 +221,87 @@ def main() -> int:
             trace_rd = rd
             mem_data = rd_val
             mem_mask = 0xF
+        elif opcode == 0x50:  # CMPBR short fused compare/branch
+            condition_code = (word >> 14) & 0xF
+            if condition_code > 7:
+                raise RuntimeError(f"ISS illegal CMPBR condition at 0x{pc:08x}")
+            source = (word >> 18) & 7
+            _, flags = alu("CMP", regs[rd], regs[source])
+            rd_val = 0
+            if condition(condition_code):
+                offset = sign_extend(word & 0x3FFF, 14)
+                next_pc = (pc + (offset << 2)) & 0xFFFFFFFF
+        elif opcode == 0x51:  # CMPBRL far fused compare/branch
+            condition_code = (word >> 14) & 0xF
+            if condition_code > 7:
+                raise RuntimeError(f"ISS illegal CMPBRL condition at 0x{pc:08x}")
+            source = (word >> 18) & 7
+            _, flags = alu("CMP", regs[rd], regs[source])
+            rd_val = 0
+            if condition(condition_code):
+                offset = sign_extend(insn.get(pc + 4, 0), 32)
+                next_pc = (pc + (offset << 2)) & 0xFFFFFFFF
+        elif opcode == 0x52:  # LDWX indexed word load
+            base = (word >> 18) & 7
+            index = (word >> 15) & 7
+            scale = (word >> 13) & 3
+            mem_addr = (regs[base] + (regs[index] << scale) +
+                        sign_extend(word & 0x1FFF, 13)) & 0xFFFFFFFF
+            if mem_addr & 3:
+                raise RuntimeError(f"ISS illegal LDWX alignment at 0x{pc:08x}")
+            rd_val = read_word(mem_addr)
+            regs[rd] = rd_val
+            rd_we = mem_valid = True
+            trace_rd = rd
+            mem_data = rd_val
+            mem_mask = 0xF
+        elif opcode == 0x53:  # STWX indexed word store
+            base = (word >> 18) & 7
+            index = (word >> 15) & 7
+            scale = (word >> 13) & 3
+            mem_addr = (regs[base] + (regs[index] << scale) +
+                        sign_extend(word & 0x1FFF, 13)) & 0xFFFFFFFF
+            if mem_addr & 3:
+                raise RuntimeError(f"ISS illegal STWX alignment at 0x{pc:08x}")
+            mem_write = mem_valid = True
+            mem_data = regs[rd]
+            mem_mask = 0xF
+            write(mem_addr, mem_data, 2)
+        elif opcode == 0x54:  # RMEM general memory read-modify-write
+            selector = (word >> 20) & 0xF
+            base = (word >> 17) & 7
+            source = (word >> 14) & 7
+            if selector > 7:
+                raise RuntimeError(f"ISS illegal RMEM selector at 0x{pc:08x}")
+            mem_addr = (regs[base] + sign_extend(word & 0x1FFF, 13)) & 0xFFFFFFFF
+            if mem_addr & 3:
+                raise RuntimeError(f"ISS illegal RMEM alignment at 0x{pc:08x}")
+            old_value = read_word(mem_addr)
+            result, flags = alu(RMEM_OPS[selector], old_value, regs[source])
+            mem_valid = mem_write = True
+            mem_data = result
+            mem_mask = 0xF
+            write(mem_addr, result, 2)
+            rd_val = 0
+        elif opcode == 0x55:  # LEA load effective address
+            base = (word >> 18) & 7
+            rd_val = (regs[base] + sign_extend(word & 0x1FFF, 13)) & 0xFFFFFFFF
+            regs[rd] = rd_val
+            rd_we = True
+            trace_rd = rd
+        elif opcode == 0x56:  # CMOV conditional move
+            condition_code = (word >> 14) & 0xF
+            if condition_code > 7:
+                raise RuntimeError(f"ISS illegal CMOV condition at 0x{pc:08x}")
+            if word & (1 << 13):
+                source_value = sign_extend(word & 0x1FFF, 13) & 0xFFFFFFFF
+            else:
+                source_value = regs[(word >> 18) & 7]
+            rd_val = source_value
+            trace_rd = rd
+            if condition(condition_code):
+                regs[rd] = source_value
+                rd_we = True
         else:
             raise RuntimeError(f"ISS illegal opcode 0x{opcode:02x} at 0x{pc:08x}")
 

@@ -1,0 +1,125 @@
+; NUL Hybrid V1 directed integration test.
+; Exercises V0 compatibility plus the compact CISC additions:
+;   CMPBR/CMPBRL, LDWX/STWX, RMEM, LEA, CMOV.
+; On success the program writes one to the simulator tohost word at 0x100.
+
+        LDI   R7, 8192
+        LDI   R5, 384
+        LDI   R1, 100
+        STW   R1, [R5]
+
+; ---- fused compare/branch, short form ----
+        LDI   R1, 7
+        LDI   R2, 5
+        CMPBR EQ, R1, R1, cmpb_taken
+        JMP   fail
+cmpb_taken:
+        CMPBR NE, R1, R1, fail
+        CMPBR EQ, R1, R2, fail
+
+; ---- fused compare/branch, two-word form ----
+        CMPBRL EQ, R1, R1, cmpbl_taken
+        JMP   fail
+cmpbl_taken:
+        CMPBRL NE, R1, R1, fail
+
+; ---- indexed load/store ----
+        LDI   R6, 400
+        STWX  R6, [R5+R2<<2+8]       ; 384 + 5*4 + 8 = 412
+        LDWX  R3, [R5+R2<<2+8]
+        CMP   R3, R6
+        JCC   NE, fail
+        LDW   R3, [R5+28]            ; 412
+        CMP   R3, R6
+        JCC   NE, fail
+        STWX  R1, [R5+R2<<2-8]       ; 384 + 20 - 8 = 396
+        LDWX  R3, [R5+R2<<2-8]
+        CMP   R3, R1
+        JCC   NE, fail
+
+; ---- load effective address ----
+        LEA   R4, [R5+28]
+        LDI   R6, 412
+        CMP   R4, R6
+        JCC   NE, fail
+
+; ---- general memory read-modify-write ----
+        LDI   R1, 10
+        RMEM  ADD, [R5+28], R1       ; 400 + 10 = 410
+        LDW   R3, [R5+28]
+        LDI   R6, 410
+        CMP   R3, R6
+        JCC   NE, fail
+
+        RMEM  SUB, [R5+28], R1       ; 410 - 10 = 400
+        LDW   R3, [R5+28]
+        LDI   R6, 400
+        CMP   R3, R6
+        JCC   NE, fail
+
+        LDI   R6, 8
+        STW   R6, [R5+28]
+        LDI   R1, 2
+        RMEM  SHR, [R5+28], R1       ; 8 >> 2 = 2
+        LDW   R3, [R5+28]
+        LDI   R6, 2
+        CMP   R3, R6
+        JCC   NE, fail
+
+        LDI   R6, 2
+        STW   R6, [R5+28]
+        LDI   R1, 2
+        RMEM  SUB, [R5+28], R1       ; 2 - 2 = 0, Z=1
+        JCC   EQ, rmem_zero_ok
+        JMP   fail
+rmem_zero_ok:
+
+; ---- conditional move ----
+        LDI   R1, 1
+        LDI   R2, 2
+        CMP   R1, R2                 ; LT
+        CMOV  LT, R3, R1
+        CMP   R3, R1
+        JCC   NE, fail
+        CMOV  NE, R3, R2             ; not taken, R3 stays 1
+        CMP   R3, R1
+        JCC   NE, fail
+        CMOV  EQ, R4, 77             ; flags from CMP R3,R1 are EQ
+        LDI   R6, 77
+        CMP   R4, R6
+        JCC   NE, fail
+
+; ---- V0 stack and call path ----
+        LDI   R1, 128
+        PUSH  R1
+        LDI   R1, 0
+        POP   R1
+        CMP   R1, 128
+        JCC   NE, fail
+        CALL  subroutine
+        CMP   R3, 2
+        JCC   NE, fail
+
+; ---- two-word LDIL and signed comparison ----
+        LDIL  R4, 0xffffffff
+        LDI   R2, 1
+        CMP   R4, R2
+        JCC   LT, ldil_ok
+        JMP   fail
+ldil_ok:
+
+success:
+        LDI   R0, 1
+        LDI   R5, 256
+        STW   R0, [R5]
+        HALT
+
+subroutine:
+        ADD   R3, 1
+        RET
+
+fail:
+        LDI   R0, 0
+        LDI   R5, 256
+        STW   R0, [R5]
+        HALT
