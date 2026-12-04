@@ -70,6 +70,7 @@ from models.nuld.nuld_model import (
     GRAPH_STATUS_OK,
     GRAPH_VERSION,
     NODE_STATUS_DONE,
+    NODE_STATUS_RUNNING,
     Graph,
     GraphAdmissionError,
     NulD,
@@ -1896,6 +1897,7 @@ class NulXe:
             graph = ctx.graphs.get(desc.graph_id)
             if graph is not None and not graph.done and self.nuld is not None:
                 self.nuld.cancel(graph)
+                self._drain_canceled(graph)
         for other in list(ctx.inflight.values()):
             if other.finished:
                 continue
@@ -1958,6 +1960,7 @@ class NulXe:
                 and self.nuld is not None
             ):
                 self.nuld.cancel(inf.graph)
+                self._drain_canceled(inf.graph)
             ctx.active_graphs.pop(inf.descriptor.graph_id, None)
             self._finish(
                 ctx,
@@ -1966,6 +1969,24 @@ class NulXe:
                 engine_id=inf.engine_id,
                 fault_code=1,
             )
+
+    def _drain_canceled(self, graph: Graph) -> None:
+        """Let in-flight nodes reach a safe point and write the CANCELED record.
+
+        SPEC: DATAFLOW_ARCHITECTURE §6.3 steps 3-5.
+        """
+        if graph.done or self.nuld is None:
+            return
+        running = [
+            n for n in graph.nodes.values() if n.status == NODE_STATUS_RUNNING
+        ]
+        remaining = max(
+            (n.finish_tick - graph.cycles for n in running), default=0
+        )
+        for _ in range(max(1, remaining + 2)):
+            if graph.done:
+                break
+            self.nuld.step(graph, 1)
 
     def _dispatch(self, ctx: Context) -> None:
         if not (self.global_ctrl & 1) or not ctx.enabled:
@@ -2052,6 +2073,7 @@ class NulXe:
                     and self.nuld is not None
                 ):
                     self.nuld.cancel(graph)
+                    self._drain_canceled(graph)
                 self._finish(ctx, inf, OK, engine_id=ENGINE_ID_NUL_D)
                 return
 

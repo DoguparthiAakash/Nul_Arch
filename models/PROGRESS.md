@@ -27,7 +27,7 @@ Debian has `python3` and `make`. Tests are run in WSL with
 | 1. Recon and skeleton | COMPLETE | 22 common tests pass; `make models-test` runs |
 | 2. NUL-D v0.1 | COMPLETE | 113 tests pass (22 common + 91 NUL-D) |
 | 3. NUL-XE 1.0 | COMPLETE | 264 tests pass (22 common + 91 NUL-D + 151 NUL-XE) |
-| 4. Integration and fuzzing | NOT STARTED | |
+| 4. Integration and fuzzing | COMPLETE | 291 tests pass (22 common + 91 NUL-D + 151 NUL-XE + 19 integration + 8 fuzz) |
 | 5. NUL-P cycle model | NOT STARTED | |
 | 6. Spec-defect pass | NOT STARTED | |
 | 7. Quality gate | NOT STARTED | |
@@ -203,7 +203,85 @@ stalled status; counters; and `run_until_idle`.
 
 ## Stage 4: integration and fuzzing
 
-Not started.
+**Status:** COMPLETE.
+
+**Files created**
+
+- `models/tests/test_integration.py` — 19 end-to-end NUL-XE + NUL-D tests.
+- `models/tests/test_fuzz.py` — 8 seeded fuzz tests.
+
+**Test command**
+
+```sh
+wsl -e sh -lc "cd /mnt/e/Nul_Arch && make models-test"
+```
+
+**Last result**
+
+`Ran 291 tests in 0.217s — OK` (22 common + 91 NUL-D + 151 NUL-XE +
+19 integration + 8 fuzz).
+
+**Integration coverage**
+
+Queue/doorbell submissions through NUL-XE into NUL-D graph execution:
+ADD graph sink value; DMA copy followed by a dependent graph load; graph store
+visibility; graph DMA; two sequential graphs; two concurrent graphs in one
+context; two contexts running independently; graph fault reported in both the
+descriptor and graph completion records; launch/query/cancel while running;
+`NO_COMPLETION` launch still writing the graph record; timeout and error-abort
+graph cancellation; NMT fill followed by a graph load; dependency on a completed
+launch; queue wrap with launches; NUL-D engine IDs; mixed copy/launch queue.
+
+**Fuzz coverage (explicit seeds in every test)**
+
+| Test | Seed | Cases |
+| --- | ---: | ---: |
+| Descriptor round-trip | `0x5EED0001` | 200 |
+| Completion round-trip | `0x5EED0002` | 200 |
+| Mutated descriptors through NUL-XE | `0x5EED0010` | 120 |
+| Mutated graph headers through NUL-XE | `0x5EED0011` | 40 |
+| Random supported descriptors | `0x5EED0020` | 150 |
+| Random DAGs against a Python oracle | `0x5EED0030` | 80 |
+| DAG determinism replay | `0x5EED0031` | 30 |
+| Random submit/step/drain queue sequences | `0x5EED0040` | 120 |
+
+Fuzz failures report the seed and iteration through `subTest`. Mutations are
+checked to produce only defined completion statuses and never to raise an
+unhandled exception. DAG fuzzing compares the sink token with an independent
+Python evaluation of the same add/mul/relu/copy DAG and checks that replaying
+the same seed produces an identical completion record.
+
+**Model changes**
+
+- `NulXe._drain_canceled` lets in-flight nodes reach a safe point after
+  timeout, error abort, or `NDP CANCEL`, then writes the `CANCELED` graph
+  completion. This follows `DATAFLOW_ARCHITECTURE` §6.3 steps 3-5; previously
+  a timed-out graph could be dropped before its completion record was written.
+- `GAP-36` updated: NUL-XE advances active graphs in launch order, so the older
+  graph gets first use of shared NUL-D engine capacity each tick. NUL-D itself
+  still has no global cross-graph scheduler.
+
+**Test changes during Stage 4**
+
+- The integration harness built `STORE -> SINK` edges. A NUL-D `STORE` has no
+  output port, so admission correctly returned `BAD_LENGTH`. The harness was
+  fixed; the model was not changed for this.
+- Integration assertions read the live graph from the NUL-XE context instead of
+  re-admitting the header. Re-admission creates a fresh graph with no consumed
+  tokens, so the old assertions could not observe execution.
+- `PREC_INT32` loads are four bytes wide in the model; the DMA-then-load and
+  fill-then-load expectations now use the first four bytes. The previous
+  expectations incorrectly assumed an eight-byte load.
+- The fault test now expects `completed_nodes=2`: the two source nodes finish
+  before the store faults on its declared range.
+- No assertion was weakened; the model fix above was required by the spec.
+
+**Open questions**
+
+- Cross-graph scheduling is a coarse launch-order approximation (`GAP-36`); a
+  future global scheduler may change relative progress but not the interface.
+- `NDP QUERY`/`CANCEL` of an unknown graph remains the Stage 3 convention
+  (`GAP-50`).
 
 ## Stage 5: NUL-P cycle model
 
