@@ -422,6 +422,28 @@ compatibility target; defer H.265/VVC. Legal review is U-35.
 
 **Status:** Proposed. Owner: media lead. Review: Part II approval and U-35.
 
+### DR-23: Start Phase 2a before formal Phase 1 approval
+
+**Context:** The owner authorized executable reference models of NUL-D, NUL-XE,
+their integration, and the NUL-P0 cycle model before the Phase 1 specification
+set is formally approved. The models are needed to find specification defects
+and to make the Phase 2 plan concrete.
+
+**Decision:** Start Phase 2a immediately. Every Phase 2a artifact is labeled
+"Phase 2a, pre-approval" and may be discarded if Phase 1 review changes the
+baseline. All Phase 1 hard constraints remain in force: no NUL-X RTL, no
+compiler, no Linux port, no floorplan or GDSII, no custom ISA encodings, and no
+performance, power, area, thermal, or security claims. CR-22 through CR-25 remain
+open.
+
+**Alternatives:** Wait for formal Phase 1 approval; build only paper models.
+
+**Consequences:** Specification defects surface earlier and the Phase 2 plan is
+testable. The models are not an approved baseline, and any result may be
+invalidated by a Phase 1 change.
+
+**Status:** Accepted (owner decision, 2026-12-04).
+
 ## 2026-12-02: NUL-X is a new parallel program, not a V1 rewrite
 
 - Preserve NUL CISC V0 and Hybrid V1 as the working compatibility and research baseline. Do not modify their encodings or delete their test paths during NUL-X work.
