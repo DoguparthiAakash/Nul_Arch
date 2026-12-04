@@ -7,6 +7,11 @@ FPGA build, layout, or silicon exists yet. Every capability in this document
 is a requirement or a design target until it passes the evidence gates in
 [ROADMAP.md](ROADMAP.md).
 
+This is the Phase 0 concept document, revision 0.1. The Phase 1 set in
+[`architecture/`](architecture/) and [`specifications/`](specifications/) is
+normative where it differs; this document is retained as the original concept
+and decision history.
+
 ## 1. Purpose
 
 NUL-X is a new heterogeneous computing architecture derived from the lessons of

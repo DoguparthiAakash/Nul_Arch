@@ -1,6 +1,6 @@
 # Prioritized TODO
 
-Updated 2026-12-02.
+Updated 2026-12-04.
 
 ## Completed
 
@@ -14,67 +14,113 @@ Updated 2026-12-02.
   comparisons.
 - Phase 0 audit: baseline, existing architecture, deficiencies, reusable
   components, migration plan, and NUL-X architecture specification.
+- Baseline freeze: reviewed V1 changes, removed generated artifacts from Git,
+  committed `430e9f5`, and tagged `nul-v1-baseline`.
+- Phase 1 architecture set: overview, system, NUL-R, hybrid ISA, dataflow,
+  memory, NoC, power, security, NXD-1, NUL-XE, ISA, interface, memory, power,
+  verification, and consistency report.
+- Phase 1 cross-document consistency corrections: NUL-XE register map and class
+  semantics, descriptor `graph_id` width, NUL-D record size and limits, NXD-1
+  SRAM budget, NUL-E0 boot-window protection, debug restrictions, and
+  cancellation/preemption rules.
 
-## Open: baseline freeze
+## Open: Phase 1 approval
 
-1. Review the V1 working-tree diff and remove generated build outputs from
-   version control.
-2. Commit the V1 RTL, tests, and documentation.
-3. Tag `nul-v1-baseline` and record it in [NUL_BASELINE.md](NUL_BASELINE.md).
+1. Review the Phase 1 specification set and the
+   [architecture consistency report](reports/ARCHITECTURE_CONSISTENCY_REPORT.md).
+2. Approve or reject the proposed decision records DR-01 through DR-10 in
+   [DECISIONS.md](DECISIONS.md).
+3. Resolve or explicitly accept the open questions U-01 through U-16 in the
+   consistency report.
+4. Freeze the NUL-XE 1.0 ABI and NUL-D v0.1 graph format for Phase 2 modeling.
+5. Do not start Phase 2 or NUL-X RTL before approval.
 
-## Open: Phase 1 architecture
+## Open: NUL-P and unified SoC addenda (outside the Phase 1 baseline)
 
-4. Pin the NUL-R RV64 profile, privilege architecture, ABI, memory model, and
-   debug specification.
-5. Define NUL-XE descriptor semantics and a versioned command ABI.
-6. Define the NUL-E and NUL-P microarchitecture targets and their measurement
-   plan.
-7. Define the memory hierarchy, coherence domain, IOMMU, ECC, and SRAM macro
-   strategy.
-8. Define the NoC topology, QoS, flow control, CDC, and power-isolation rules.
-9. Define NUL-EPM modes, hardware-enforced limits, and thermal policy.
-10. Write the security threat model and the NXD-1 security subset.
-11. Write the verification plan and benchmark plan.
-12. Decide whether NUL-R is independently developed or based on a licensed or
-    open-source RV64 core.
+- Review
+  [NUL_X_PRODUCT_ARCHITECTURE.md](architecture/NUL_X_PRODUCT_ARCHITECTURE.md),
+  Draft 0.4.
+- Approve or reject DR-11 through DR-22 in [DECISIONS.md](DECISIONS.md).
+- Resolve U-17 through U-36, starting with U-19 (build vs. extend), U-22 (team,
+  funding, PDK access), and U-29 (NUL-T/NUL-D partition). Do not freeze the
+  NUL-P profile before U-19.
+- Separately gate Part II: approve the NUL-N/NUL-G re-partition and a versioned
+  NUL-XE class extension before treating NUL-T/G/M/S as baseline blocks.
+- Do not write NUL-P or accelerator RTL until Phase 2 sweeps justify a design
+  point.
 
 ## Open: Phase 2 models
 
-13. Build a functional simulator for NUL-R, NUL-XE, and the reduced engines.
-14. Build a cycle-level CPU/dataflow model and a memory-traffic/energy model.
-15. Compare candidate widths, depths, cache sizes, and vector widths against a
-    defined baseline.
-16. Demonstrate at least one workload where dataflow or memory-local execution
+6. Build a functional model for NUL-R, NUL-XE, and the reduced NUL-D tile.
+7. Build a software reference model for descriptor validation, queue ownership,
+   completion records, and graph execution.
+8. Build a cycle-level CPU/dataflow model and a memory-traffic/energy model.
+9. Define the model input set: pipeline width/depth, cache geometry, PE count,
+   buffer sizes, queue depth, fabric latency/bandwidth, memory latency, clock,
+   voltage, technology, and activity factors.
+10. Compare candidate widths, depths, cache sizes, queue depths, and vector
+    widths against a defined conventional baseline.
+11. Demonstrate at least one workload where dataflow or memory-local execution
     has a modeled energy or performance benefit.
+12. Measure descriptor-fetch, validation, and doorbell overhead; decide whether
+    a custom instruction is justified.
+13. Select the product coherence protocol and IOMMU integration approach.
+14. Select the benchmark suite and baseline workloads.
 
 ## Open: Phase 3-5 RTL
 
-17. Implement NUL-R bring-up, traps, interrupts, CSRs, and MMU.
-18. Implement NUL-E and the NUL-XE command interface.
-19. Implement the NUL-D dataflow tile, vector engine, and neural engine.
-20. Implement the memory subsystem, NoC, EPM, and security subset.
-21. Add unit, randomized, formal, and integration tests.
+15. Integrate the pinned CVA6 release with the NUL wrapper; audit license,
+    debug, PMP, cache configuration, and interrupts.
+16. Implement NUL-XE descriptor fetch, validation, queues, contexts, completion,
+    errors, and register block.
+17. Implement the NUL-D graph manager, token engine, scheduler, memory-range
+    checker, and completion path.
+18. Implement NUL-E0 and the product NUL-E/NUL-P roadmap.
+19. Implement the memory subsystem, NUL-Fabric, EPM, and security subset.
+20. Add unit, randomized, formal, and integration tests.
+21. Add CDC/RDC checks, assertion coverage, and gate-level simulation.
 
 ## Open: physical and product
 
 22. Install and validate the SKY130 open-source flow: Yosys, OpenROAD/ORFS,
-    KLayout, Magic, and Netgen.
+    KLayout, Magic, Netgen, and the PDK.
 23. Run the NXD-1 synthesis/area experiment and decide between NXD-1 and
     NXD-1A.
-24. Complete the NUL-mini SKY130 test chip: SRAM/ROM, pads, floorplan,
+24. Select SRAM macros, ECC support, and the boot ROM implementation.
+25. Complete the NUL-mini SKY130 test chip: SRAM/ROM, pads, floorplan,
     placement, CTS, routing, DRC/LVS, GDSII.
-25. Build the package and board, then bring up silicon.
-26. Complete the Apple-class scoping study: product requirements, funding,
+26. Build the package and board, then bring up silicon.
+27. Complete the Apple-class scoping study: product requirements, funding,
     PDK/EDA/IP access, staffing, and go/no-go gates.
-27. Do not start advanced-node layout until the commercial prerequisites and a
+28. Do not start advanced-node layout until the commercial prerequisites and a
     de-risking test chip exist.
 
 ## Open: software
 
-28. Extend the assembler with a linker and relocatable output.
-29. Build the LLVM backend, runtime, and NUL-XE intrinsics.
-30. Bring up Linux on the NUL-R profile in QEMU.
-31. Build the SDK, profiler, trace, and benchmark harness.
+29. Extend the assembler with a linker and relocatable output.
+30. Build the LLVM backend, runtime, and NUL-XE intrinsics.
+31. Bring up Linux on the NUL-R profile in QEMU.
+32. Build the SDK, profiler, trace, and benchmark harness.
+33. Write the NUL-XE kernel driver and userspace runtime reference
+    implementation.
+
+## Open decisions and owners
+
+| Decision | Owner (proposed) | Target |
+| --- | --- | --- |
+| CVA6 release, license, debug audit | NUL-R lead | 2026-12-16 |
+| NUL-E0 pipeline and area | CPU lead | Phase 2 |
+| NUL-D PE count and buffer size | Dataflow lead | Phase 2 |
+| Product coherence protocol | Memory lead | Phase 2 |
+| IOMMU integration | Security/memory lead | Phase 3 |
+| DVFS pairs and thermal thresholds | Power lead | Phase 5 |
+| Secure-boot root of trust | Security lead | Phase 3 |
+| FPGA board and toolchain | Prototype lead | Phase 6 entry |
+| SKY130 shuttle and pad ring | Physical design lead | Phase 7 entry |
+| Benchmark suite and baseline | Performance lead | Phase 2 |
+
+These dates are planning targets. A missed target is a status update, not a
+silent slip.
 
 ## Evidence rules
 
@@ -83,3 +129,5 @@ Updated 2026-12-02.
 - Do not claim a GDSII is tapeout-ready without the required physical checks.
 - Do not present simulation cycles, estimates, or conceptual diagrams as
   silicon results.
+- Do not claim NXD-1 security, Linux capability, low power, or area until the
+  relevant evidence exists.

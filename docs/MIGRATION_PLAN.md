@@ -1,6 +1,6 @@
 # NUL-X migration plan
 
-Updated 2026-12-02.
+Updated 2026-12-04.
 
 This plan moves the project from the NUL V0/V1 prototype to NUL-X without
 destroying the working baseline. It is deliberately incremental. No existing
@@ -278,17 +278,15 @@ Every phase must be reversible:
 
 ## 13. Immediate next steps
 
-1. Commit and tag the V1 baseline.
-2. Write the Phase 1 detailed specifications:
-   - NUL-R profile and ABI,
-   - NUL-XE descriptor ABI,
-   - memory and coherence model,
-   - EPM and security architecture,
-   - verification and benchmark plans.
+1. Review and approve the Phase 1 specification set in
+   [`architecture/`](architecture/) and [`specifications/`](specifications/).
+2. Resolve the open decisions U-01 through U-16 in the
+   [architecture consistency report](reports/ARCHITECTURE_CONSISTENCY_REPORT.md).
 3. Build the functional and cycle models before RTL.
-4. Select the NUL-R implementation strategy: independently developed or
-   licensed open-source RV64 core, with a documented make/buy decision.
+4. Record the CVA6 release, license, debug, and area audit; confirm or replace
+   the proposed NUL-R implementation strategy.
 5. Define the NXD-1 area budget with a synthesis experiment before committing
    to two CPU cores plus a dataflow tile on SKY130.
 
-See [NUL_X_SPEC.md](NUL_X_SPEC.md) and [ROADMAP.md](ROADMAP.md).
+See [ROADMAP.md](ROADMAP.md) and the
+[Phase 1 consistency report](reports/ARCHITECTURE_CONSISTENCY_REPORT.md).

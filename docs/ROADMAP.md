@@ -1,13 +1,13 @@
 # NUL-X roadmap
 
-Updated 2026-12-02.
+Updated 2026-12-04.
 
 This roadmap is evidence-gated. A phase is complete only when its exit criteria
 are met, not when a document or placeholder module exists.
 
 ## Phase 0: NUL V1 audit
 
-Status: **complete except version-control freeze**.
+Status: **complete**.
 
 Deliverables:
 
@@ -26,33 +26,48 @@ Evidence:
 - `make qemu-test` passes,
 - no NUL-X implementation is claimed.
 
-Open item:
+Baseline evidence:
 
-- commit and tag `nul-v1-baseline`.
+- commit `430e9f5`, annotated tag `nul-v1-baseline`,
+- V0/V1 lint and tests pass,
+- `make compare` and `make qemu-test` pass,
+- no NUL-X implementation is claimed.
 
 ## Phase 1: Architecture specification
 
-Status: **started** (NUL-X revision 0.1 exists).
+Status: **complete pending approval** (revision 1.0).
 
 Deliverables:
 
-- pinned NUL-R RV64 profile and ABI,
-- NUL-XE descriptor and command ABI,
-- NUL-E and NUL-P microarchitecture targets,
-- memory hierarchy and coherence model,
-- NoC specification,
-- EPM modes and hardware enforcement,
-- security threat model and architecture,
-- verification plan,
-- benchmark plan,
-- NXD-1 draft specification.
+- [NUL-X overview](architecture/NUL_X_OVERVIEW.md),
+- [system architecture](architecture/SYSTEM_ARCHITECTURE.md),
+- [NUL-R profile and implementation strategy](architecture/NUL_R_ARCHITECTURE.md),
+- [hybrid ISA model](architecture/HYBRID_ISA.md),
+- [dataflow architecture](architecture/DATAFLOW_ARCHITECTURE.md),
+- [memory architecture](architecture/MEMORY_ARCHITECTURE.md),
+- [NoC architecture](architecture/NOC_ARCHITECTURE.md),
+- [power architecture](architecture/POWER_ARCHITECTURE.md),
+- [security architecture](architecture/SECURITY_ARCHITECTURE.md),
+- [NXD-1 specification](architecture/NXD1_SPEC.md),
+- [NUL-XE specification](specifications/NUL_XE_SPEC.md),
+- [ISA specification](specifications/ISA_SPEC.md),
+- [interface specification](specifications/INTERFACE_SPEC.md),
+- [memory specification](specifications/MEMORY_SPEC.md),
+- [power specification](specifications/POWER_SPEC.md),
+- [verification requirements](specifications/VERIFICATION_REQUIREMENTS.md),
+- [architecture consistency report](reports/ARCHITECTURE_CONSISTENCY_REPORT.md).
 
 Exit criteria:
 
 - interfaces are versioned and reviewed,
 - performance and energy models have defined inputs,
 - open decisions have owners and dates,
-- no RTL is written against an unstable encoding.
+- no RTL is written against an unstable encoding,
+- the consistency report is reviewed and accepted,
+- Phase 1 is explicitly approved.
+
+Phase 1 evidence is **Specified** only. It does not include a model, RTL,
+synthesis, FPGA, or silicon result.
 
 ## Phase 2: Architecture simulation
 
@@ -222,18 +237,19 @@ Exit criteria:
 
 | Milestone | Owner | Gate |
 | --- | --- | --- |
-| Commit/tag V1 baseline | Repository owner | Clean tree, tests pass |
-| Pin NUL-R profile | Architecture | Ratified spec review |
-| Write NUL-XE ABI v0.1 | Architecture/compiler | Runtime and compiler review |
+| V1 baseline freeze | Repository owner | Complete: `430e9f5`, tag `nul-v1-baseline` |
+| Phase 1 specification set | Architecture | Complete pending approval |
+| Approve Phase 1 and DR-01..DR-10 | Program/architecture | Review record and explicit approval |
 | Build functional model | Simulation | Reproduces directed semantics |
-| Build cycle/energy model | Simulation | Matches baseline trends |
+| Build cycle/energy model | Simulation | Matches baseline trends and declared inputs |
 | NXD-1 area experiment | Physical design | Fits shuttle budget or triggers NXD-1A |
 | Install SKY130 flow | Physical design | Yosys/OpenROAD/KLayout smoke test |
+| CVA6 release/license/debug audit | NUL-R lead | Written audit record |
 | NUL-R make/buy decision | Program | License, verification, security review |
 
 ## Current recommendation
 
-Complete the V1 baseline freeze, then finish Phase 1. Do not start NUL-X RTL
-until the NUL-R profile, NUL-XE ABI, memory model, and performance model are
-reviewed. The first physical target remains a small SKY130 de-risking chip, not
-an advanced-node product.
+Approve the Phase 1 specification set, then start Phase 2 with the functional
+model. Do not start NUL-X RTL, a compiler, a Linux port, floorplanning, or GDSII
+work before approval. The first physical target remains a small SKY130
+de-risking chip, not an advanced-node product.
