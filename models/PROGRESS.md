@@ -28,7 +28,7 @@ Debian has `python3` and `make`. Tests are run in WSL with
 | 2. NUL-D v0.1 | COMPLETE | 113 tests pass (22 common + 91 NUL-D) |
 | 3. NUL-XE 1.0 | COMPLETE | 264 tests pass (22 common + 91 NUL-D + 151 NUL-XE) |
 | 4. Integration and fuzzing | COMPLETE | 291 tests pass (22 common + 91 NUL-D + 151 NUL-XE + 19 integration + 8 fuzz) |
-| 5. NUL-P cycle model | NOT STARTED | |
+| 5. NUL-P cycle model | COMPLETE | 352 tests pass (22 common + 91 NUL-D + 151 NUL-XE + 19 integration + 8 fuzz + 61 NUL-P) |
 | 6. Spec-defect pass | NOT STARTED | |
 | 7. Quality gate | NOT STARTED | |
 | 8. Documentation | NOT STARTED | |
@@ -285,7 +285,81 @@ the same seed produces an identical completion record.
 
 ## Stage 5: NUL-P cycle model
 
-Not started.
+**Status:** COMPLETE.
+
+**Files created**
+
+- `models/nulp/nulp_model.py` — line-oriented synthetic trace parser,
+  P0/P1 configuration profiles, and a trace-driven out-of-order cycle model
+  with in-order fetch/commit, register dependencies, per-class functional
+  units, ROB capacity, load/store AGUs, load-miss latency, branch flush and
+  fixed mispredict penalty, and fences.
+- `models/nulp/sweep.py` — 72-configuration P0/P1 sweep over four synthetic
+  traces; writes `models/results/sweep.csv` and `models/results/SWEEP.md`.
+- `models/nulp/test_nulp.py` — 61 tests.
+- `models/results/sweep.csv`, `models/results/SWEEP.md` — 288 sweep rows.
+
+**Test command**
+
+```sh
+wsl -e sh -lc "cd /mnt/e/Nul_Arch && make models-test"
+```
+
+**Last result**
+
+`Ran 352 tests in 0.232s — OK` (22 common + 91 NUL-D + 151 NUL-XE +
+19 integration + 8 fuzz + 61 NUL-P).
+
+**Coverage**
+
+- Profiles: P0 and P1 defaults, copy isolation, unknown profile
+  `NOT_SUPPORTED`, and rejection of zero/negative parameters.
+- Trace parsing: comments, blanks, hex addresses, flags, duplicate/unknown
+  fields, missing fields, malformed numbers, per-op field rules, and file
+  loading.
+- Execution: single ALU, width and ALU limits, dependency chains, MUL/FP
+  latency, load and load-miss latency, store AGU, branch correct/mispredict
+  flush and penalty, refetch termination, fence ordering, ROB-full stalls,
+  determinism, IPC/retired/cycle invariants, zero energy/power, and the
+  max-cycle guard.
+- Sweep: file creation, CSV fields, zero energy/power columns, evidence label,
+  and byte-for-byte determinism.
+
+**Sweep result**
+
+`make models-sweep` produced 288 rows (72 configurations × 4 traces). All
+energy and power columns are `0`. The Markdown summary groups P0 and P1 cycle
+ranges; the CSV has the full parameter set. These are relative model outputs,
+not performance results.
+
+**Model choices recorded**
+
+- `GAP-61` … `GAP-69` added to `models/SPEC_GAPS.md`.
+- `GAP-61`: the model defines a synthetic line-oriented trace format because
+  trace transport/encoding is U-24.
+- `GAP-62`: latencies are relative integer parameters; no frequency, timing,
+  or voltage is emitted.
+- `GAP-63`: `mispredict` is trace-supplied and consumed once per trace index.
+- `GAP-64`: `miss` adds a fixed latency; no cache arrays or TLB are modeled.
+- `GAP-65`: energy and power are always zero.
+- `GAP-66`: P0/P1 use the lower-bound exploration points and expose sweeps.
+- `GAP-69`: Spike is not installed; Spike trace conversion was skipped.
+
+**Test changes during Stage 5**
+
+- No assertion was weakened. The first run was green after the initial test
+  file was written.
+- The `models-sweep` Makefile recipe was changed from a script path to
+  `python3 -m models.nulp.sweep` so package imports work from the repository
+  root. `models-test` is unchanged.
+
+**Open questions**
+
+- Spike trace conversion is not done (`GAP-69`); synthetic traces only.
+- No cache, TLB, coherence, predictor-state, or energy model exists
+  (`GAP-63`…`GAP-65`).
+- Distributed schedulers and wakeup/select are simplified to a single
+  age-ordered ready list (`GAP-68`).
 
 ## Stage 6: spec-defect pass
 

@@ -84,7 +84,7 @@ models-test:
 	$(MODELS_PYTHON) -m unittest discover -s models -p "test_*.py" -v
 
 models-sweep:
-	$(MODELS_PYTHON) models/nulp/sweep.py
+	$(MODELS_PYTHON) -m models.nulp.sweep
 
 clean:
 	rm -rf $(BUILD_DIR) $(BUILD_DIR_V1) build/nul_smoke.hex build/nul_illegal.hex \
