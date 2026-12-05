@@ -35,7 +35,7 @@ or `python3` is available.
 | 4. Integration and fuzzing | COMPLETE | 291 tests pass (22 common + 91 NUL-D + 151 NUL-XE + 19 integration + 8 fuzz) |
 | 5. NUL-P cycle model | COMPLETE | 352 tests pass (22 common + 91 NUL-D + 151 NUL-XE + 19 integration + 8 fuzz + 61 NUL-P) |
 | 6. Spec-defect pass | COMPLETE | 354 tests pass; 19 findings in `models/SPEC_FINDINGS.md` |
-| 7. Quality gate | NOT STARTED | |
+| 7. Quality gate | COMPLETE | 354 tests pass; `models/COVERAGE.md`; no stubs or non-stdlib imports |
 | 8. Documentation | NOT STARTED | |
 
 ## Stage 1: recon and skeleton
@@ -474,7 +474,52 @@ The full report is `models/SPEC_FINDINGS.md`. The highest-impact findings are:
 
 ## Stage 7: quality gate
 
-Not started.
+**Status:** COMPLETE.
+
+**Files created**
+
+- `models/COVERAGE.md` — requirement-to-test map for common primitives, NUL-D,
+  NUL-XE, integration, fuzzing, and NUL-P; test inventory; quality checks;
+  deliberate exclusions; reproduction commands.
+
+**Test command**
+
+WSL remained unavailable, so the equivalent Windows command was used:
+
+```sh
+cmd /c "python -m unittest discover -s models -p ""test_*.py"" -v"
+```
+
+**Last result**
+
+`Ran 354 tests in 0.523s — OK`. A second run without `-v` also passed:
+`Ran 354 tests in 0.503s — OK`.
+
+**Quality checks**
+
+| Check | Result |
+| --- | --- |
+| Full suite twice | 354 tests, OK both runs |
+| Python compile | all changed model/test files compile |
+| Stdlib only | AST scan found no third-party imports |
+| No stubs | no bare `pass`, `TODO`, `FIXME`, or `NotImplemented` |
+| NUL-P sweep | 288 rows; every `energy_uJ` and `average_power_mW` value is `0` |
+| Phase 1 documents | no changes in `docs/architecture/` or `docs/specifications/` since `3c0f475` |
+| Tracked model artifacts | no `__pycache__`, `.pyc`, or `models/build/` files tracked |
+| Makefile | `models-test` and `models-sweep` present; existing targets unchanged |
+| Determinism | seeded fuzz tests and `test_sweep_is_deterministic` pass |
+
+No model or test change was needed during Stage 7. The pre-existing tracked
+`__pycache__` files under `Nul_Cpu/` are outside the Phase 2a models and were not
+touched.
+
+**Open questions**
+
+- The coverage map names the model limits that remain: NUL-P load/store queues
+  and pipeline depth (`GAP-77`), NUL-XE dispatch aging (`GAP-75`), output-buffer
+  accounting (`GAP-73`), and Spike trace conversion (`GAP-69`).
+- No performance, power, energy, area, thermal, security, or Linux claim is
+  made.
 
 ## Stage 8: documentation
 
