@@ -25,7 +25,25 @@ make models-test
 
 The Makefile uses `python3` when available and falls back to `python`. On this
 Windows host only `python` 3.14.6 is installed; `python3`, Verilator, and Spike
-are not present.
+are not present. WSL is installed but `WSLService` is stopped and disabled:
+
+```text
+Wsl/0x80070422: The service cannot be started, either because it is disabled
+or because it has no enabled devices associated with it.
+```
+
+The exact Windows command used for the gate is:
+
+```powershell
+python -m unittest discover -s models -p "test_*.py" -v
+```
+
+A `models-test-win` Makefile target is provided for a Windows host that has
+`make` but not WSL or `python3`:
+
+```sh
+make models-test-win
+```
 
 The NUL-P sweep is:
 

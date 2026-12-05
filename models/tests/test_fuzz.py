@@ -31,6 +31,7 @@ from models.common.nulcommon import (
     ENGINE_NUL_D,
     FAULT,
     FLAG_COMPLETION_IRQ,
+    FLAG_NO_COMPLETION,
     INTERNAL,
     Memory,
     NO_RESOURCE,
@@ -38,6 +39,7 @@ from models.common.nulcommon import (
     NXD1_ENGINE_MASK,
     OK,
     TIMEOUT,
+    window_check,
 )
 from models.nuld.nuld_model import (
     GRAPH_STATUS_OK,
@@ -48,12 +50,15 @@ from models.nuld.nuld_model import (
 )
 from models.nulxe.nulxe_model import (
     COMPLETION_SIZE,
+    CQ_ENTRY_SIZE,
     DESCRIPTOR_SIZE,
+    INFLIGHT_COUNT,
     Completion,
     Descriptor,
     NDB_MARKER,
     NDB_TIMESTAMP,
     NDP_CANCEL,
+    NDP_LAUNCH,
     NDP_QUERY,
     NDP_SIGNAL,
     NMT_COPY,
@@ -64,6 +69,7 @@ from models.nulxe.nulxe_model import (
     NSY_BARRIER,
     NSY_EVENT_SIGNAL,
     NSY_FENCE,
+    context_register,
     parse_completion as parse_xe_completion,
 )
 from models.tests.test_integration import DATA1, System
@@ -84,6 +90,24 @@ KNOWN_STATUSES = {
     NOT_SUPPORTED,
     INTERNAL,
 }
+
+# Stage 9 budget. Keep the total at 20,000 so the suite remains a fixed,
+# reproducible gate. Each count is the number of generated cases.
+FUZZ_ITERATIONS = {
+    "descriptor_round_trip": 2_000,
+    "completion_round_trip": 2_000,
+    "mutated_descriptor": 2_000,
+    "mutated_graph_header": 2_000,
+    "supported_descriptor": 3_000,
+    "dag_oracle": 2_000,
+    "dag_determinism": 1_000,
+    "queue_sequence": 2_000,
+    "memory_window": 1_500,
+    "cq_overwrite": 1_000,
+    "completion_once": 1_000,
+    "queue_wrap": 500,
+}
+TOTAL_FUZZ_ITERATIONS = sum(FUZZ_ITERATIONS.values())
 
 
 def wrap32(value):
@@ -153,12 +177,18 @@ def random_completion(rng):
     )
 
 
+class FuzzBudgetTests(unittest.TestCase):
+    def test_total_iteration_budget(self):
+        self.assertEqual(TOTAL_FUZZ_ITERATIONS, 20_000)
+        print(f"fuzz iterations={TOTAL_FUZZ_ITERATIONS}")
+
+
 class DescriptorRoundTripFuzzTests(unittest.TestCase):
     SEED = 0x5EED_0001
 
     def test_random_descriptors_round_trip(self):
         rng = random.Random(self.SEED)
-        for iteration in range(200):
+        for iteration in range(FUZZ_ITERATIONS["descriptor_round_trip"]):
             with self.subTest(seed=self.SEED, iteration=iteration):
                 desc = random_descriptor(rng)
                 raw = desc.serialize()
@@ -168,7 +198,7 @@ class DescriptorRoundTripFuzzTests(unittest.TestCase):
     def test_random_completions_round_trip(self):
         rng = random.Random(self.SEED + 1)
         mem = Memory()
-        for iteration in range(200):
+        for iteration in range(FUZZ_ITERATIONS["completion_round_trip"]):
             with self.subTest(seed=self.SEED + 1, iteration=iteration):
                 record = random_completion(rng)
                 raw = record.serialize()
@@ -181,11 +211,11 @@ class DescriptorRoundTripFuzzTests(unittest.TestCase):
 
 class DescriptorMutationFuzzTests(unittest.TestCase):
     SEED = 0x5EED_0010
-    ITERATIONS = 120
 
     def test_mutated_descriptors_never_crash_the_model(self):
         rng = random.Random(self.SEED)
-        for iteration in range(self.ITERATIONS):
+        iterations = FUZZ_ITERATIONS["mutated_descriptor"]
+        for iteration in range(iterations):
             with self.subTest(seed=self.SEED, iteration=iteration):
                 s = System()
                 desc = s.desc(1, dst0_addr=DATA1 + 0x100)
@@ -212,7 +242,8 @@ class DescriptorMutationFuzzTests(unittest.TestCase):
 
     def test_mutated_graph_header_never_crashes_the_model(self):
         rng = random.Random(self.SEED + 1)
-        for iteration in range(40):
+        iterations = FUZZ_ITERATIONS["mutated_graph_header"]
+        for iteration in range(iterations):
             with self.subTest(seed=self.SEED + 1, iteration=iteration):
                 s = System()
                 _, built, _ = s.build_add_graph()
@@ -238,7 +269,6 @@ class DescriptorMutationFuzzTests(unittest.TestCase):
 
 class RandomDescriptorSequenceFuzzTests(unittest.TestCase):
     SEED = 0x5EED_0020
-    ITERATIONS = 150
 
     def random_supported(self, s, rng):
         cls = rng.choice(
@@ -285,7 +315,8 @@ class RandomDescriptorSequenceFuzzTests(unittest.TestCase):
 
     def test_random_supported_descriptors_complete(self):
         rng = random.Random(self.SEED)
-        for iteration in range(self.ITERATIONS):
+        iterations = FUZZ_ITERATIONS["supported_descriptor"]
+        for iteration in range(iterations):
             with self.subTest(seed=self.SEED, iteration=iteration):
                 s = System()
                 cls, op, kwargs = self.random_supported(s, rng)
@@ -330,7 +361,6 @@ class RandomDescriptorSequenceFuzzTests(unittest.TestCase):
 
 class GraphDagFuzzTests(unittest.TestCase):
     SEED = 0x5EED_0030
-    ITERATIONS = 80
 
     def build_and_run(self, rng):
         mem = Memory()
@@ -380,7 +410,8 @@ class GraphDagFuzzTests(unittest.TestCase):
 
     def test_random_dags_match_python_oracle(self):
         rng = random.Random(self.SEED)
-        for iteration in range(self.ITERATIONS):
+        iterations = FUZZ_ITERATIONS["dag_oracle"]
+        for iteration in range(iterations):
             with self.subTest(seed=self.SEED, iteration=iteration):
                 graph, sink, expected, built, mem = self.build_and_run(rng)
                 self.assertTrue(
@@ -414,7 +445,8 @@ class GraphDagFuzzTests(unittest.TestCase):
     def test_random_dags_are_deterministic(self):
         rng_a = random.Random(self.SEED + 1)
         rng_b = random.Random(self.SEED + 1)
-        for iteration in range(30):
+        iterations = FUZZ_ITERATIONS["dag_determinism"]
+        for iteration in range(iterations):
             with self.subTest(seed=self.SEED + 1, iteration=iteration):
                 graph_a, sink_a, value_a, built_a, mem_a = (
                     self.build_and_run(rng_a)
@@ -432,12 +464,12 @@ class GraphDagFuzzTests(unittest.TestCase):
 
 class QueueFuzzTests(unittest.TestCase):
     SEED = 0x5EED_0040
-    ITERATIONS = 120
 
     def test_random_submit_step_drain_sequences(self):
         rng = random.Random(self.SEED)
         s = System()
-        for iteration in range(self.ITERATIONS):
+        iterations = FUZZ_ITERATIONS["queue_sequence"]
+        for iteration in range(iterations):
             with self.subTest(seed=self.SEED, iteration=iteration):
                 count = rng.randrange(1, 5)
                 descriptors = [
@@ -470,6 +502,283 @@ class QueueFuzzTests(unittest.TestCase):
                 )
                 self.assertEqual(
                     s.xe.contexts[1].inflight_count,
+                    0,
+                    f"seed={self.SEED} iteration={iteration}",
+                )
+
+
+class MemoryWindowFuzzTests(unittest.TestCase):
+    """Every model access must stay inside the issuing context's windows.
+
+    SPEC: docs/specifications/NUL_XE_SPEC.md §7.1
+    SPEC: docs/specifications/MEMORY_SPEC.md §6
+    """
+
+    SEED = 0x5EED_0050
+
+    def random_operation(self, s, rng):
+        dst = DATA1 + 0x100 + 8 * rng.randrange(0, 0x1E0)
+        src = DATA1 + 0x100 + 8 * rng.randrange(0, 0x1E0)
+        kind = rng.randrange(7)
+        if kind == 0:
+            return s.desc(1, CLASS_NDB, NDB_TIMESTAMP, dst0_addr=dst)
+        if kind == 1:
+            return s.desc(
+                1,
+                CLASS_NDB,
+                NDB_MARKER,
+                src0_addr=src,
+                dim0=rng.randrange(1, 9),
+            )
+        if kind == 2:
+            return s.desc(
+                1,
+                CLASS_NMT,
+                NMT_COPY,
+                src0_addr=src,
+                dst0_addr=dst,
+                dim0=rng.randrange(1, 17),
+                engine_mask=ENGINE_DMA,
+            )
+        if kind == 3:
+            return s.desc(
+                1,
+                CLASS_NMT,
+                NMT_FILL,
+                dst0_addr=dst,
+                dim0=rng.randrange(1, 17),
+                engine_mask=ENGINE_DMA,
+            )
+        if kind == 4:
+            return s.desc(
+                1,
+                CLASS_NSY,
+                NSY_EVENT_SIGNAL,
+                src0_addr=src,
+                dim0=rng.getrandbits(32),
+            )
+        if kind == 5:
+            return s.desc(
+                1, CLASS_NDP, NDP_QUERY, dst0_addr=dst, graph_id=1
+            )
+        _, built, _ = s.build_add_graph(base=DATA1 + 0x800)
+        return s.launch(1, built)
+
+    def test_all_model_accesses_stay_in_context_windows(self):
+        rng = random.Random(self.SEED)
+        iterations = FUZZ_ITERATIONS["memory_window"]
+        for iteration in range(iterations):
+            with self.subTest(seed=self.SEED, iteration=iteration):
+                s = System()
+                ctx = s.xe.contexts[1]
+                windows = ctx.windows()
+                desc = self.random_operation(s, rng)
+
+                def guard(op, addr, n, agent):
+                    if not window_check(windows, addr, n, 0):
+                        raise AssertionError(
+                            f"seed={self.SEED} iteration={iteration} "
+                            f"{op} 0x{addr:x}+0x{n:x} outside context windows"
+                        )
+
+                s.mem.access_observer = guard
+                s.submit(1, desc)
+                s.xe.run_until_idle()
+                records = s.drain(1)
+                self.assertEqual(
+                    len(records),
+                    1,
+                    f"seed={self.SEED} iteration={iteration}",
+                )
+                self.assertEqual(
+                    records[0].descriptor_id,
+                    desc.descriptor_id,
+                    f"seed={self.SEED} iteration={iteration}",
+                )
+                self.assertEqual(
+                    s.xe.read(context_register(1, INFLIGHT_COUNT)),
+                    0,
+                    f"seed={self.SEED} iteration={iteration}",
+                )
+
+
+class CqOverwriteFuzzTests(unittest.TestCase):
+    """Completion writes use only the next free CQ slot and never overwrite.
+
+    SPEC: docs/specifications/NUL_XE_SPEC.md §5.6
+    """
+
+    SEED = 0x5EED_0060
+
+    def test_completion_writes_only_next_free_cq_slot(self):
+        rng = random.Random(self.SEED)
+        s = System()
+        ctx = s.xe.contexts[1]
+        cq_bytes = ctx.cq_size * CQ_ENTRY_SIZE
+        observed = []
+
+        def guard(op, addr, n, agent):
+            if op != "write":
+                return
+            overlaps = addr < ctx.cq_base + cq_bytes and ctx.cq_base < addr + n
+            if not overlaps:
+                return
+            expected = (
+                ctx.cq_base + (ctx.cq_tail % ctx.cq_size) * CQ_ENTRY_SIZE
+            )
+            if addr != expected or n != CQ_ENTRY_SIZE:
+                raise AssertionError(
+                    f"CQ write 0x{addr:x}+0x{n:x} expected "
+                    f"0x{expected:x}+0x{CQ_ENTRY_SIZE:x}"
+                )
+            if ctx.cq_occupancy() >= ctx.cq_size:
+                raise AssertionError(
+                    f"CQ overwrite at occupancy {ctx.cq_occupancy()}/"
+                    f"{ctx.cq_size}"
+                )
+            observed.append(addr)
+
+        s.mem.access_observer = guard
+        iterations = FUZZ_ITERATIONS["cq_overwrite"]
+        for iteration in range(iterations):
+            with self.subTest(seed=self.SEED, iteration=iteration):
+                observed.clear()
+                count = rng.randrange(1, 5)
+                descriptors = [
+                    s.desc(1, dst0_addr=DATA1 + 0x100 + 8 * i)
+                    for i in range(count)
+                ]
+                expected = [
+                    ctx.cq_base
+                    + ((ctx.cq_tail + i) % ctx.cq_size) * CQ_ENTRY_SIZE
+                    for i in range(count)
+                ]
+                s.submit(1, *descriptors)
+                s.xe.run_until_idle()
+                self.assertEqual(
+                    observed,
+                    expected,
+                    f"seed={self.SEED} iteration={iteration}",
+                )
+                records = s.drain(1)
+                self.assertEqual(
+                    len(records),
+                    count,
+                    f"seed={self.SEED} iteration={iteration}",
+                )
+                self.assertEqual(
+                    ctx.cq_occupancy(),
+                    0,
+                    f"seed={self.SEED} iteration={iteration}",
+                )
+
+
+class CompletionInvariantFuzzTests(unittest.TestCase):
+    """Exactly one completion per accepted non-suppressed descriptor.
+
+    SPEC: docs/specifications/NUL_XE_SPEC.md §4.3, §6
+    """
+
+    SEED = 0x5EED_0070
+
+    def test_one_completion_and_inflight_returns_to_zero(self):
+        rng = random.Random(self.SEED)
+        iterations = FUZZ_ITERATIONS["completion_once"]
+        for iteration in range(iterations):
+            with self.subTest(seed=self.SEED, iteration=iteration):
+                s = System()
+                count = rng.randrange(1, 5)
+                descriptors = []
+                expected = []
+                for i in range(count):
+                    no_completion = bool(rng.getrandbits(1))
+                    desc = s.desc(
+                        1,
+                        dst0_addr=DATA1 + 0x100 + 8 * i,
+                        flags=FLAG_NO_COMPLETION if no_completion else 0,
+                    )
+                    descriptors.append(desc)
+                    if not no_completion:
+                        expected.append(desc.descriptor_id)
+                s.submit(1, *descriptors)
+                s.xe.run_until_idle()
+                records = s.drain(1)
+                self.assertEqual(
+                    [record.descriptor_id for record in records],
+                    expected,
+                    f"seed={self.SEED} iteration={iteration}",
+                )
+                self.assertEqual(
+                    [record.status for record in records],
+                    [OK] * len(expected),
+                    f"seed={self.SEED} iteration={iteration}",
+                )
+                self.assertEqual(
+                    s.xe.read(context_register(1, INFLIGHT_COUNT)),
+                    0,
+                    f"seed={self.SEED} iteration={iteration}",
+                )
+                self.assertEqual(
+                    s.xe.contexts[1].inflight_count,
+                    0,
+                    f"seed={self.SEED} iteration={iteration}",
+                )
+
+
+class QueueWrapFuzzTests(unittest.TestCase):
+    """Sequence and ring indices remain consistent across the 2^32 wrap.
+
+    SPEC: docs/specifications/NUL_XE_SPEC.md §5.3, §5.5
+    """
+
+    SEED = 0x5EED_0080
+    MASK = 0xFFFF_FFFF
+    START = 0xFFFF_FFFC
+
+    def test_sequence_and_ring_indices_wrap(self):
+        rng = random.Random(self.SEED)
+        s = System()
+        ctx = s.xe.contexts[1]
+        iterations = FUZZ_ITERATIONS["queue_wrap"]
+        for iteration in range(iterations):
+            with self.subTest(seed=self.SEED, iteration=iteration):
+                count = rng.randrange(4, 9)
+                ctx.sq_head = self.START
+                ctx.sq_tail = self.START
+                ctx.cq_head = self.START
+                ctx.cq_tail = self.START
+                ctx.sequence = 0xFFFF_FFFE
+                s.next_seq[1] = 0xFFFF_FFFF
+                descriptors = [
+                    s.desc(1, dst0_addr=DATA1 + 0x100 + 8 * i)
+                    for i in range(count)
+                ]
+                s.submit(1, *descriptors)
+                s.xe.run_until_idle()
+                records = s.drain(1)
+                end = (self.START + count) & self.MASK
+                self.assertEqual(
+                    [record.sequence for record in records],
+                    [(0xFFFF_FFFF + i) & self.MASK for i in range(count)],
+                    f"seed={self.SEED} iteration={iteration}",
+                )
+                self.assertEqual(
+                    ctx.sq_head,
+                    end,
+                    f"seed={self.SEED} iteration={iteration}",
+                )
+                self.assertEqual(
+                    ctx.cq_head,
+                    end,
+                    f"seed={self.SEED} iteration={iteration}",
+                )
+                self.assertEqual(
+                    s.xe.read(context_register(1, INFLIGHT_COUNT)),
+                    0,
+                    f"seed={self.SEED} iteration={iteration}",
+                )
+                self.assertEqual(
+                    ctx.cq_occupancy() & self.MASK,
                     0,
                     f"seed={self.SEED} iteration={iteration}",
                 )
