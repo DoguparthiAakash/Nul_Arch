@@ -512,3 +512,23 @@ These are design choices intended to reduce unnecessary switching and implementa
 - The bring-up machine loads a flat NUL image at address zero, maps RAM from zero, and provides a test-exit MMIO register at `0x10000000`. This is a development board contract, not a Linux boot ABI.
 - A stock ARM or x86 Linux ISO is not compatible with NUL. Linux needs a NUL compiler/toolchain, a kernel architecture port and a NUL boot protocol; a bootable ISO can be packaged after those pieces exist.
 - NUL V0 lacks privilege levels, recoverable traps, interrupts, CSRs, and virtual memory. Select and document these in a later privileged-architecture spec before attempting a standard Linux kernel port.
+
+## 2026-12-05: Phase 2a reference models (status record, DR-23)
+
+This is a status record under DR-23, not a new Phase 1 decision.
+
+- Stages 1-7 built executable Python models of NUL-D v0.1, NUL-XE 1.0, their
+  integration, seeded fuzzing, and a NUL-P0/P1 trace-driven cycle model on
+  branch `phase2a-models`.
+- Every artifact is labeled **Modeled (Phase 2a, pre-approval, DR-23)**. The
+  models are not an approved baseline and may be discarded if Phase 1 review
+  changes the baseline. CR-22 through CR-25 remain open.
+- The suite has 354 passing tests. The NUL-P sweep has 288 rows; every energy
+  and power field is `0`. No performance, power, energy, area, thermal,
+  security, or Linux result is claimed.
+- `models/SPEC_FINDINGS.md` records 19 specification findings: 6 High,
+  9 Medium, 4 Low. The Phase 1 documents were reviewed but not edited.
+- No NUL-X RTL, compiler, Linux port, floorplan, GDSII, custom ISA encoding, or
+  final NUL-XE instruction encoding was created.
+- See `models/PHASE2A_REPORT.md`, `models/COVERAGE.md`, `models/PROGRESS.md`,
+  and `models/SPEC_GAPS.md`.

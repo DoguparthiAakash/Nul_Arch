@@ -36,7 +36,7 @@ or `python3` is available.
 | 5. NUL-P cycle model | COMPLETE | 352 tests pass (22 common + 91 NUL-D + 151 NUL-XE + 19 integration + 8 fuzz + 61 NUL-P) |
 | 6. Spec-defect pass | COMPLETE | 354 tests pass; 19 findings in `models/SPEC_FINDINGS.md` |
 | 7. Quality gate | COMPLETE | 354 tests pass; `models/COVERAGE.md`; no stubs or non-stdlib imports |
-| 8. Documentation | NOT STARTED | |
+| 8. Documentation | COMPLETE | Append-only records in four docs; `models/PHASE2A_REPORT.md`; 354 tests pass |
 
 ## Stage 1: recon and skeleton
 
@@ -523,4 +523,35 @@ touched.
 
 ## Stage 8: documentation
 
-Not started.
+**Status:** COMPLETE.
+
+**Files changed**
+
+- `docs/DECISIONS.md` — appended a Phase 2a status record under DR-23.
+- `docs/STATUS.md` — appended the pre-approval model status.
+- `docs/TODO.md` — appended Phase 2a follow-ups.
+- `docs/ROADMAP.md` — appended the Phase 2a checkpoint.
+- `models/PHASE2A_REPORT.md` — final stage table, totals, top findings, limits,
+  and reproduction commands.
+
+Only append operations were used on the four `docs/` files. No
+`docs/architecture/` or `docs/specifications/` file was edited.
+
+**Test command**
+
+```sh
+cmd /c "python -m unittest discover -s models -p ""test_*.py"" -v"
+```
+
+**Last result**
+
+`Ran 354 tests in 0.558s — OK`.
+
+**Final state**
+
+- Branch `phase2a-models`; stages 1-8 complete.
+- 354 tests, 8 seeded fuzz methods (1,040 iterations), 288 sweep rows.
+- Energy and power fields are zero.
+- 19 specification findings and 77 gaps remain open for their owners.
+- No performance, power, energy, area, thermal, security, or Linux claim is
+  made.

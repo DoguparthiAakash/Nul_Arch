@@ -50,6 +50,7 @@ It writes `models/results/SWEEP.md` and `models/results/sweep.csv`.
 | `SPEC_GAPS.md` | GAP-n log for unspecified or ambiguous behavior |
 | `SPEC_FINDINGS.md` | Spec-defect review |
 | `COVERAGE.md` | Requirement-to-test map |
+| `PHASE2A_REPORT.md` | Final Phase 2a report |
 
 ## Limits and assumptions
 

@@ -131,3 +131,18 @@ silent slip.
   silicon results.
 - Do not claim NXD-1 security, Linux capability, low power, or area until the
   relevant evidence exists.
+
+## Phase 2a follow-ups (2026-12-05)
+
+- Resolve the 19 findings in `models/SPEC_FINDINGS.md` with the specification
+  owners. Do not edit Phase 1 documents from model work.
+- Review `GAP-70` through `GAP-77` and either specify the missing behavior or
+  keep the documented model choice.
+- Add NUL-P load/store queue capacities and a pipeline-depth parameter when the
+  U-21 timing assumptions are fixed (`GAP-77`).
+- Add Spike trace conversion when `spike` is available (`GAP-69`); synthetic
+  traces remain the only exercised input.
+- Re-run `make models-test` and `make models-sweep` if the Phase 1 baseline
+  changes, and discard or revise the models if DR-23 no longer applies.
+- Keep NUL-X RTL, compiler, Linux port, floorplan, and GDSII work gated on Phase
+  1 approval.

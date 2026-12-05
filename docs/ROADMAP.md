@@ -253,3 +253,30 @@ Approve the Phase 1 specification set, then start Phase 2 with the functional
 model. Do not start NUL-X RTL, a compiler, a Linux port, floorplanning, or GDSII
 work before approval. The first physical target remains a small SKY130
 de-risking chip, not an advanced-node product.
+
+## Phase 2a: pre-approval reference models (2026-12-05)
+
+Status: **complete for the DR-23 model scope only**.
+
+Deliverables:
+
+- NUL-D v0.1 graph admission, scheduling, memory-hazard, fault, and completion
+  model,
+- NUL-XE 1.0 descriptor, queue, context, register, security, completion, and
+  interrupt model,
+- NUL-XE plus NUL-D integration and seeded fuzzing,
+- NUL-P0/P1 trace-driven cycle model and a 288-row parameter sweep,
+- requirement-to-test map and 19-finding specification review.
+
+Evidence:
+
+- `make models-test` equivalent: 354 tests pass,
+- `make models-sweep` equivalent: 288 rows, energy and power columns all `0`,
+- `models/COVERAGE.md` maps requirements to tests,
+- `models/SPEC_FINDINGS.md` records 6 High, 9 Medium, and 4 Low findings.
+
+These are **Modeled (Phase 2a, pre-approval, DR-23)** artifacts, not an approved
+Phase 2 baseline and not performance, power, area, thermal, security, or Linux
+evidence. Phase 1 approval remains the next gate. After approval, use the models
+as review input and discard or revise them if the baseline changes. NUL-X RTL,
+compiler, Linux port, floorplanning, and GDSII work remain gated on approval.

@@ -152,3 +152,24 @@ Review and approve the Phase 1 specification set, including the consistency
 report. On approval, Phase 2 may begin with a functional model of NUL-R,
 NUL-XE, and NUL-D. Until then, do not start NUL-X RTL, a compiler, a Linux port,
 floorplanning, or GDSII work.
+
+## Phase 2a model status (2026-12-05)
+
+DR-23 authorized a pre-approval Phase 2a modeling pass. Stages 1-7 are complete
+on branch `phase2a-models`; this is not Phase 1 approval and does not replace an
+approved Phase 2 baseline.
+
+- Executable Python reference models exist for NUL-D v0.1, NUL-XE 1.0, their
+  integration, seeded fuzzing, and a NUL-P0/P1 trace-driven cycle model.
+- The suite has 354 passing tests. The NUL-P sweep has 288 rows; all energy and
+  power fields are `0`.
+- `models/SPEC_FINDINGS.md` records 19 specification findings (6 High,
+  9 Medium, 4 Low). Phase 1 documents were not edited.
+- `models/COVERAGE.md` maps requirements to tests and lists model limits.
+  `models/SPEC_GAPS.md` records unspecified behavior and model choices.
+- These are **Modeled (Phase 2a, pre-approval, DR-23)** artifacts. They are not
+  performance, power, energy, area, thermal, security, or Linux evidence and
+  may be discarded if the Phase 1 baseline changes.
+- The earlier statement that Phase 2 has not started remains correct for
+  approved Phase 2 work. Phase 2a is the pre-approval exception authorized by
+  DR-23. No NUL-X RTL, compiler, Linux port, floorplan, or GDSII work exists.
