@@ -729,13 +729,13 @@ class DescriptorValidationTests(unittest.TestCase):
         self.assertEqual(self.status_for(descriptor_len=64), BAD_LENGTH)
 
     def test_reserved_flag_bits_rejected(self):
-        self.assertEqual(self.status_for(flags=0x100), BAD_LENGTH)
+        self.assertEqual(self.status_for(flags=0x100), BAD_VERSION)
 
     def test_reserved_descriptor_byte_66_rejected(self):
-        self.assertEqual(self.status_for(reserved_66=1), BAD_LENGTH)
+        self.assertEqual(self.status_for(reserved_66=1), BAD_VERSION)
 
     def test_reserved_descriptor_byte_7f_rejected(self):
-        self.assertEqual(self.status_for(reserved_7f=1), BAD_LENGTH)
+        self.assertEqual(self.status_for(reserved_7f=1), BAD_VERSION)
 
     def test_unknown_class_rejected(self):
         self.assertEqual(self.status_for(cls=99, op=1), BAD_CLASS)
@@ -758,6 +758,8 @@ class DescriptorValidationTests(unittest.TestCase):
             (CLASS_NSY, 0x03),
             (CLASS_NSY, 0x04),
             (CLASS_NDB, 0x03),
+            (CLASS_NDP, NDP_SIGNAL),
+            (CLASS_NMT, NMT_PREFETCH),
         ]
         for cls, op in cases:
             with self.subTest(cls=cls, op=op):
@@ -1171,6 +1173,36 @@ class SequenceAndDependencyTests(unittest.TestCase):
         self.assertEqual([r.descriptor_id for r in records], [1, 2])
         self.assertEqual([r.status for r in records], [OK, OK])
 
+    def test_dependency_waits_for_completion(self):
+        h = Harness()
+        built = h.build_graph(graph_id=1, estimated_cycles=5)
+        launch = h.launch_desc(built)
+        h.mem.write_u64(h.data_base + 0x400, launch.descriptor_id)
+        fill_addr = h.data_base + 0x100
+        before = h.mem.read(fill_addr, 8)
+        dependent = h.desc(
+            descriptor_id=99,
+            sequence=1,
+            cls=CLASS_NMT,
+            op=NMT_FILL,
+            src0_addr=0x4141_4141_4141_4141,
+            dst0_addr=fill_addr,
+            dim0=8,
+            engine_mask=ENGINE_DMA,
+            dep_list_addr=h.data_base + 0x400,
+            dep_count=1,
+            priority=255,
+        )
+        h.submit(launch, dependent)
+        h.xe.step()
+        self.assertEqual(h.drain(), [])
+        self.assertFalse(h.ctx.inflight[dependent.descriptor_id].finished)
+        self.assertEqual(h.mem.read(fill_addr, 8), before)
+        h.xe.run_until_idle(100)
+        records = {r.descriptor_id: r for r in h.drain()}
+        self.assertEqual(records[dependent.descriptor_id].status, OK)
+        self.assertEqual(h.mem.read(fill_addr, 8), b"A" * 8)
+
     def test_sequence_wrap(self):
         h = Harness()
         h.ctx.sequence = 0xFFFF_FFFE
@@ -1252,7 +1284,7 @@ class DescriptorExecutionTests(unittest.TestCase):
             h.mem.read(h.data_base + 0x100, 10), b"A" * 10
         )
 
-    def test_nmt_prefetch_completes_without_memory_change(self):
+    def test_nmt_prefetch_not_supported(self):
         h = Harness()
         before = h.mem.read(h.data_base, 8)
         h.submit(
@@ -1265,7 +1297,7 @@ class DescriptorExecutionTests(unittest.TestCase):
             )
         )
         h.xe.step()
-        self.assertEqual(h.drain()[0].status, OK)
+        self.assertEqual(h.drain()[0].status, NOT_SUPPORTED)
         self.assertEqual(h.mem.read(h.data_base, 8), before)
 
     def test_nmt_fence_completes(self):
@@ -1374,7 +1406,7 @@ class DescriptorExecutionTests(unittest.TestCase):
         self.assertEqual(records[2].status, OK)
         self.assertEqual(records[1].status, CANCELED)
 
-    def test_ndp_signal_records_event(self):
+    def test_ndp_signal_not_supported(self):
         h = Harness()
         h.submit(
             h.desc(
@@ -1386,8 +1418,8 @@ class DescriptorExecutionTests(unittest.TestCase):
             )
         )
         h.xe.step()
-        self.assertEqual(h.drain()[0].status, OK)
-        self.assertEqual(h.ctx.events[(3, 4)], 0x55)
+        self.assertEqual(h.drain()[0].status, NOT_SUPPORTED)
+        self.assertNotIn((3, 4), h.ctx.events)
 
     def test_completion_engine_ids(self):
         h = Harness()

@@ -218,18 +218,16 @@ NDB_MARKER = 0x01
 NDB_TIMESTAMP = 0x02
 NDB_COUNTER_READ = 0x03
 
-# Classes implemented by the NXD-1 target. SPEC: NUL_XE_SPEC §4.4;
-# NXD1_SPEC §8.  NDP SIGNAL and NMT PREFETCH are implemented because the
-# class-level sentence in §4.4 names NDP and NMT, while NXD1_SPEC lists the
-# narrower subset; GAP-44 records the conflict.
+# Classes implemented by the NXD-1 target. SPEC: NXD1_SPEC §8. NXD1_SPEC is
+# the more specific target definition; NUL_XE_SPEC §4.4 names the classes but
+# not the exact NXD-1 opcode subset. NDP SIGNAL and NMT PREFETCH are outside
+# the NXD-1 subset and return NOT_SUPPORTED; GAP-44 records the conflict.
 NXD1_SUPPORTED = {
     (CLASS_NDP, NDP_LAUNCH),
     (CLASS_NDP, NDP_CANCEL),
     (CLASS_NDP, NDP_QUERY),
-    (CLASS_NDP, NDP_SIGNAL),
     (CLASS_NMT, NMT_COPY),
     (CLASS_NMT, NMT_FILL),
-    (CLASS_NMT, NMT_PREFETCH),
     (CLASS_NMT, NMT_FENCE),
     (CLASS_NPR, NPR_QUERY_ENERGY),
     (CLASS_NSY, NSY_FENCE),
@@ -1462,10 +1460,12 @@ class NulXe:
             return BAD_LENGTH, None
 
         # 10. reserved bits and unused fields.
+        # NUL_XE_SPEC §10 assigns BAD_VERSION to a non-zero reserved field in
+        # v1.0. Out-of-range non-reserved enum fields remain format errors.
         if desc.flags & FLAG_RESERVED_MASK:
-            return BAD_LENGTH, None
+            return BAD_VERSION, None
         if desc.reserved_66 != 0 or desc.reserved_7f != 0:
-            return BAD_LENGTH, None
+            return BAD_VERSION, None
         if desc.qos > 3 or desc.power_hint > 3 or desc.dvfs_class > 3:
             return BAD_LENGTH, None
         if desc.fence_flags & ~0x0F:
@@ -2011,6 +2011,10 @@ class NulXe:
         for dep in inf.dep_ids:
             state = ctx.descriptor_index.get(dep)
             if state is None:
+                return False
+            # SPEC: NUL_XE_SPEC §4.7 — eligible only when all dependencies
+            # have completed successfully. Acceptance alone is not completion.
+            if not state.completed:
                 return False
             if state.status != OK:
                 self._finish(

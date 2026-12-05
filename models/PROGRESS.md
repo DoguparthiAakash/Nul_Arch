@@ -20,6 +20,11 @@ Debian has `python3` and `make`. Tests are run in WSL with
 `make models-test`, which uses `python3`; the Makefile also falls back to
 `python` on a host without `python3`.
 
+On 2026-12-05 the WSL service was stopped and disabled; `Start-Service
+WSLService` was denied. Stage 6 therefore ran the equivalent unittest command
+with Windows `python` 3.14.6. The Makefile gate is unchanged for hosts where WSL
+or `python3` is available.
+
 ## Stage status
 
 | Stage | Status | Gate evidence |
@@ -29,7 +34,7 @@ Debian has `python3` and `make`. Tests are run in WSL with
 | 3. NUL-XE 1.0 | COMPLETE | 264 tests pass (22 common + 91 NUL-D + 151 NUL-XE) |
 | 4. Integration and fuzzing | COMPLETE | 291 tests pass (22 common + 91 NUL-D + 151 NUL-XE + 19 integration + 8 fuzz) |
 | 5. NUL-P cycle model | COMPLETE | 352 tests pass (22 common + 91 NUL-D + 151 NUL-XE + 19 integration + 8 fuzz + 61 NUL-P) |
-| 6. Spec-defect pass | NOT STARTED | |
+| 6. Spec-defect pass | COMPLETE | 354 tests pass; 19 findings in `models/SPEC_FINDINGS.md` |
 | 7. Quality gate | NOT STARTED | |
 | 8. Documentation | NOT STARTED | |
 
@@ -363,7 +368,109 @@ not performance results.
 
 ## Stage 6: spec-defect pass
 
-Not started.
+**Status:** COMPLETE.
+
+**Files changed**
+
+- `models/SPEC_FINDINGS.md` — new review report with 19 findings: 6 High,
+  9 Medium, 4 Low. No Phase 1 document was edited.
+- `models/nulxe/nulxe_model.py` — dependencies require completion; reserved
+  descriptor fields return `BAD_VERSION`; the NXD-1 opcode set is exactly
+  `NXD1_SPEC` §8.
+- `models/nulxe/test_nulxe.py` — completion-wait regression test; reserved-field
+  and NXD-1-subset expectations updated.
+- `models/nulp/nulp_model.py` — a fence now waits for an older memory operation
+  that has not issued yet.
+- `models/nulp/test_nulp.py` — issue-order regression test for the fence fix.
+- `models/tests/test_fuzz.py` — random supported descriptors no longer emit
+  NDP SIGNAL or NMT PREFETCH.
+- `models/SPEC_GAPS.md` — corrected `GAP-15`, `GAP-16`, `GAP-44`, `GAP-49`,
+  `GAP-53`; added `GAP-70` … `GAP-77`.
+
+**Test command**
+
+The WSL service was stopped and disabled in this session, and
+`Start-Service WSLService` was denied. The Windows host does not have
+`python3` or `make`, so the equivalent command was run directly:
+
+```sh
+cmd /c "python -m unittest discover -s models -p ""test_*.py"" -v"
+```
+
+`models-test` and `models-sweep` remain the intended WSL/`python3` gate and were
+not changed.
+
+**Last result**
+
+`Ran 354 tests in 0.419s — OK`.
+
+**Model corrections**
+
+1. **Dependency completion.** `NulXe._dependencies_ready` tested only
+   `DescriptorState.status == OK`, so a dependency that had been accepted but
+   not completed counted as satisfied. A high-priority dependent could execute
+   before a slow `NDP LAUNCH` finished. It now requires
+   `DescriptorState.completed` first, per `NUL_XE_SPEC` §4.7.
+   Regression: `test_dependency_waits_for_completion`; the dependent is an
+   `NMT FILL` and the test checks that its destination bytes are unchanged
+   after the first step. The test fails on the old code.
+2. **Reserved descriptor fields.** §4.1 says readers ignore reserved fields,
+   §10 says a non-zero reserved field returns `BAD_VERSION` in v1.0, and §12
+   assigns no status. The model now follows §10 for reserved flag bits and
+   reserved bytes `0x66`-`0x67`/`0x7F`. Non-reserved enum range errors remain
+   `BAD_LENGTH`.
+3. **NXD-1 opcode subset.** `NUL_XE_SPEC` §4.4 names the NDP and NMT classes,
+   while `NXD1_SPEC` §8 gives the exact NXD-1 subset without NDP SIGNAL or NMT
+   PREFETCH. The model now implements exactly `NXD1_SPEC` §8; both opcodes
+   return `NOT_SUPPORTED`.
+4. **NUL-P fence readiness.** `_fence_ready` rejected only an older memory
+   operation whose `done_cycle` was later than the current cycle. An operation
+   that had not issued (`done_cycle < 0`) did not block the fence. It now does.
+   Regression: `test_fence_does_not_issue_before_blocked_load`, which records
+   issue cycles and checks `fence_issue >= load_done`. The test fails on the old
+   code.
+
+**Findings summary**
+
+The full report is `models/SPEC_FINDINGS.md`. The highest-impact findings are:
+
+- `SF-1`: §4.3 requires `BAD_CONFIG` for a conflicting completion-flag pair,
+  but §6.1 has no `BAD_CONFIG` completion status.
+- `SF-2`: reserved fields are both ignored (§4.1) and rejected with
+  `BAD_VERSION` (§10); §12 gives no status.
+- `SF-11`: §6.2 requires a fault code in the graph completion record, but the
+  §6.1 record has no fault-code field.
+- `SF-12`: the graph completion `status` field has no numeric enum.
+- `SF-13`: the NUL-D node `precision` field has no enum and the NUL-XE table has
+  no INT32 code.
+- `SF-18`: `NUL_XE_SPEC` §4.4 and `NXD1_SPEC` §8 describe different NXD-1
+  opcode subsets.
+- `SF-19`: forward dependency references have no stated disposition.
+
+**Test changes during Stage 6**
+
+- `test_reserved_flag_bits_rejected`, `test_reserved_descriptor_byte_66_rejected`,
+  and `test_reserved_descriptor_byte_7f_rejected` now expect `BAD_VERSION`
+  instead of `BAD_LENGTH`, following the explicit §10 rule.
+- `test_ndp_signal_records_event` became `test_ndp_signal_not_supported`;
+  `test_nmt_prefetch_completes_without_memory_change` became
+  `test_nmt_prefetch_not_supported`. Both now expect `NOT_SUPPORTED`, matching
+  `NXD1_SPEC` §8. The fuzz generator emits only the exact subset.
+- Two regression tests were added:
+  `test_dependency_waits_for_completion` and
+  `test_fence_does_not_issue_before_blocked_load`.
+- No assertion was weakened. Each changed expectation follows a normative
+  statement that the earlier model misread.
+
+**Open questions**
+
+- The finding report records defects; it does not change Phase 1. All 19
+  findings remain open until the specification owners resolve them.
+- NUL-XE round-robin aging is not observable because the model has no
+  descriptor-level service limit (`GAP-75`).
+- NUL-P has no load/store queue capacity or pipeline-depth parameter
+  (`GAP-77`); it cannot show LSQ-full or pipeline-depth sensitivity.
+- Spike trace conversion remains unavailable (`GAP-69`).
 
 ## Stage 7: quality gate
 

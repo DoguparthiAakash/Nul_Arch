@@ -34,6 +34,20 @@ from models.nulp.sweep import (
 )
 
 
+class _RecordingNulP(NulP):
+    """NulP that records the cycle each uop issues."""
+
+    def __init__(self, config=P0):
+        super().__init__(config)
+        self.issued = []
+
+    def _issue(self, cycle):
+        super()._issue(cycle)
+        for uop in self.rob:
+            if uop.issue_cycle == cycle:
+                self.issued.append((uop.op, cycle, uop.done_cycle))
+
+
 class ConfigTests(unittest.TestCase):
     def test_p0_defaults(self):
         self.assertEqual(P0.width, 4)
@@ -304,6 +318,23 @@ class ExecutionTests(unittest.TestCase):
         )
         self.assertEqual(result.cycles, 6)
         self.assertEqual(result.retired, 2)
+
+    def test_fence_does_not_issue_before_blocked_load(self):
+        model = _RecordingNulP(P0)
+        model.run(
+            [
+                TraceOp("mul", "r1", ("r0", "r2")),
+                TraceOp("load", "r2", ("r1",)),
+                TraceOp("fence"),
+            ]
+        )
+        fence_issue = next(
+            cycle for op, cycle, _done in model.issued if op == "fence"
+        )
+        load_done = next(
+            done for op, _cycle, done in model.issued if op == "load"
+        )
+        self.assertGreaterEqual(fence_issue, load_done)
 
     def test_fence_alone(self):
         result = self.run_trace([TraceOp("fence")])

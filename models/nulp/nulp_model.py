@@ -478,7 +478,11 @@ class NulP:
                 break
             if other.squashed:
                 continue
-            if other.op in _MEMORY_OPS and other.done_cycle > cycle:
+            # An older memory operation that has not issued yet is not done.
+            # SPEC: NUL_X_PRODUCT_ARCHITECTURE §8; GAP-67.
+            if other.op in _MEMORY_OPS and (
+                other.done_cycle < 0 or other.done_cycle > cycle
+            ):
                 return False
         return True
 

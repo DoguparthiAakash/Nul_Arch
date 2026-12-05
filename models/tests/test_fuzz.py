@@ -255,18 +255,13 @@ class RandomDescriptorSequenceFuzzTests(unittest.TestCase):
                 kwargs["dim0"] = rng.randrange(1, 9)
             return cls, op, kwargs
         if cls == CLASS_NDP:
-            op = rng.choice([NDP_QUERY, NDP_CANCEL, NDP_SIGNAL])
+            op = rng.choice([NDP_QUERY, NDP_CANCEL])
             kwargs["graph_id"] = rng.randrange(1, 8)
-            if op == NDP_SIGNAL:
-                kwargs["stream_id"] = rng.randrange(0, 4)
-                kwargs["dim0"] = rng.getrandbits(32)
             if op in (NDP_QUERY, NDP_CANCEL):
                 kwargs["engine_mask"] = ENGINE_NUL_D
             return cls, op, kwargs
         if cls == CLASS_NMT:
-            op = rng.choice(
-                [NMT_COPY, NMT_FILL, NMT_PREFETCH, NMT_FENCE]
-            )
+            op = rng.choice([NMT_COPY, NMT_FILL, NMT_FENCE])
             kwargs["engine_mask"] = ENGINE_DMA
             if op == NMT_COPY:
                 kwargs["src0_addr"] = src
@@ -275,9 +270,6 @@ class RandomDescriptorSequenceFuzzTests(unittest.TestCase):
             elif op == NMT_FILL:
                 kwargs["src0_addr"] = rng.getrandbits(64)
                 kwargs["dst0_addr"] = dst
-                kwargs["dim0"] = rng.randrange(1, 17)
-            elif op == NMT_PREFETCH:
-                kwargs["src0_addr"] = src
                 kwargs["dim0"] = rng.randrange(1, 17)
             return cls, op, kwargs
         if cls == CLASS_NPR:
