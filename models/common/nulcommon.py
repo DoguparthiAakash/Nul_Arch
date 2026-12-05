@@ -11,7 +11,7 @@ SPEC: docs/specifications/MEMORY_SPEC.md §1, §2
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 
 
 # ---------------------------------------------------------------------------
@@ -313,6 +313,11 @@ class Memory:
         # allocate until first written. Reads of unwritten storage return zero.
         self.regions: List[Tuple[int, int, str, bool, Optional[bytearray]]] = []
         self.access_log: List[Tuple[str, int, int, Optional[str]]] = []
+        # Optional pre-access observer used by invariant tests. It runs before
+        # storage is read or changed; raising from the callback aborts the access.
+        self.access_observer: Optional[
+            Callable[[str, int, int, Optional[str]], None]
+        ] = None
         for base, size, name, writable in (regions if regions is not None else NXD1_REGIONS):
             if size <= 0:
                 raise ValueError(f"region {name} has non-positive size")
@@ -351,6 +356,11 @@ class Memory:
         raise MemFault(addr, n, "unmapped or crosses region boundary")
 
     def _log(self, op: str, addr: int, n: int, agent: Optional[str]) -> None:
+        # SPEC: MEMORY_SPEC §6 (the model must not silently perform an access
+        # outside a context's permitted range). The observer is a test hook;
+        # default model behavior is unchanged when it is None.
+        if self.access_observer is not None:
+            self.access_observer(op, addr, n, agent)
         self.access_log.append((op, addr, n, agent))
 
     def read(self, addr: int, n: int, agent: Optional[str] = None) -> bytes:

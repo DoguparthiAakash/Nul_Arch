@@ -37,6 +37,8 @@ or `python3` is available.
 | 6. Spec-defect pass | COMPLETE | 354 tests pass; 19 findings in `models/SPEC_FINDINGS.md` |
 | 7. Quality gate | COMPLETE | 354 tests pass; `models/COVERAGE.md`; no stubs or non-stdlib imports |
 | 8. Documentation | COMPLETE | Append-only records in four docs; `models/PHASE2A_REPORT.md`; 354 tests pass |
+| 9. Fuzz scale and invariants | COMPLETE | 361 tests pass; 20,000 seeded fuzz iterations in 12.8 s; three runs OK |
+| 10. Spec revision proposal | COMPLETE | 6 High + 9 Medium findings proposed; no spec/model change; 361 tests pass |
 
 ## Stage 1: recon and skeleton
 
@@ -555,3 +557,160 @@ cmd /c "python -m unittest discover -s models -p ""test_*.py"" -v"
 - 19 specification findings and 77 gaps remain open for their owners.
 - No performance, power, energy, area, thermal, security, or Linux claim is
   made.
+
+## Stage 9: fuzz scale and invariants
+
+**Status:** COMPLETE.
+
+**Files changed**
+
+- `models/tests/test_fuzz.py` — fixed budget of 20,000 seeded cases across 12
+  iteration-based methods; new memory-window, CQ-overwrite, completion-once,
+  queue-wrap, and budget tests.
+- `models/common/nulcommon.py` — optional `Memory.access_observer` pre-access
+  hook; it can reject an access before storage changes. Default behavior is
+  unchanged when no observer is installed.
+- `models/common/test_common.py` — observer coverage and fail-before-write test.
+- `Makefile` — added `models-test-win`; existing targets unchanged.
+- `models/README.md` — exact Windows command, WSL error, and `models-test-win`
+  note.
+
+**Test command**
+
+WSL could not be started:
+
+```text
+wsl --status -> Wsl/0x80070422
+Get-Service WSLService -> Stopped, StartType Disabled
+Start-Service WSLService -> cannot open WSLService service
+```
+
+The gate used Windows `python` 3.14.6:
+
+```sh
+cmd /c "python -m unittest discover -s models -p ""test_*.py"" -v"
+```
+
+**Last result**
+
+`Ran 361 tests in 12.391s — OK` and `fuzz iterations=20000`.
+The fuzz module alone: `Ran 13 tests in 12.778s — OK`.
+
+Three consecutive full-suite runs:
+
+```text
+run 1 : Ran 361 tests in 12.012s | OK | fuzz iterations=20000 | wall=12.402s
+run 2 : Ran 361 tests in 13.343s | OK | fuzz iterations=20000 | wall=13.727s
+run 3 : Ran 361 tests in 13.201s | OK | fuzz iterations=20000 | wall=13.593s
+```
+
+**Fuzz budget**
+
+| Area | Cases |
+| --- | ---: |
+| Descriptor round-trip | 2,000 |
+| Completion round-trip | 2,000 |
+| Mutated descriptor through NUL-XE | 2,000 |
+| Mutated graph header through NUL-XE | 2,000 |
+| Random supported descriptor | 3,000 |
+| Random DAG vs Python oracle | 2,000 |
+| DAG determinism replay | 1,000 |
+| Random submit/step/drain | 2,000 |
+| Memory window invariant | 1,500 |
+| CQ overwrite invariant | 1,000 |
+| Completion-once/inflight-drain invariant | 1,000 |
+| 2^32 queue/sequence wrap invariant | 500 |
+| **Total** | **20,000** |
+
+The earlier Stage 8 note said "1,040 iterations"; the actual pre-Stage 9 sum was
+940. The new fixed budget is asserted by `FuzzBudgetTests` so the count cannot
+drift silently.
+
+**New invariants**
+
+- `MemoryWindowFuzzTests` installs `Memory.access_observer` and aborts on any
+  read/write outside the context's enabled windows. The test exercises NDB
+  marker/timestamp, NMT copy/fill, NSY event signal, NDP query, and NDP launch.
+- `CqOverwriteFuzzTests` aborts on a completion write that is not exactly the
+  next free CQ slot or that occurs when the CQ is full.
+- `CompletionInvariantFuzzTests` checks exactly one record for each accepted
+  descriptor without `NO_COMPLETION`, no record for suppressed success, and
+  `INFLIGHT_COUNT == 0` after drain.
+- `QueueWrapFuzzTests` starts SQ/CQ indices at `0xFFFF_FFFC`, submits 4-8
+  descriptors, and checks `0xFFFF_FFFF -> 0` sequence/ring wrap, header/tail
+  equality, and zero in-flight count.
+- Three-digit and `2^32` arithmetic use explicit masks; there are no timing or
+  performance assertions.
+
+**Test changes**
+
+- Existing fuzz iteration counts were increased to the fixed budget; no case
+  generator or assertion was removed or weakened.
+- Two common tests and five fuzz tests were added.
+- No model RTL, spec, or architecture file was changed.
+
+**Open questions**
+
+- WSL remains disabled on this host; the Windows command and
+  `models-test-win` target are now documented.
+- The 20,000-case gate is about 12-13 s on this host, below the 120 s limit.
+- The memory-window invariant is exercised with one programmed context per
+  system; cross-context access attribution remains a test-harness limitation,
+  not a model guarantee.
+
+## Stage 10: specification revision proposal
+
+**Status:** COMPLETE. Proposal only; no specification, architecture, model, or
+test change.
+
+**Deliverable**
+
+- `docs/reports/SPEC_REVISION_PROPOSAL.md` — exact current text, replacement
+  text, rationale, and model/test impact for every High and Medium finding. It
+  also contains a disposition summary and the approval gate.
+
+**Coverage**
+
+| Severity | Findings | Proposed |
+| --- | --- | ---: |
+| High | SF-1, SF-2, SF-11, SF-12, SF-13, SF-18 | 6 |
+| Medium | SF-3, SF-4, SF-5, SF-6, SF-10, SF-14, SF-15, SF-16, SF-19 | 9 |
+| Low | SF-7, SF-8, SF-9, SF-17 | appendix only |
+
+The 15 proposal sections are `## SF-1` through `## SF-19`, excluding the four
+Low findings. Every section has a document/section reference, a quoted current
+text block, replacement text, a design rationale, and a model/test impact.
+
+**Correction recorded in the proposal**
+
+- `models/SPEC_FINDINGS.md` SF-10 summary says the model completes `NSY
+  BARRIER` immediately. The model actually queues arrivals and releases all
+  waiters when `dim1` is reached (`NulXe._barrier_arrive`). The proposal records
+  the correction; the findings file is unchanged because Stage 10 is
+  proposal-only.
+
+**Verification**
+
+- Every quoted current-text block was compared with
+  `docs/specifications/NUL_XE_SPEC.md`, `docs/architecture/NXD1_SPEC.md`, and
+  `docs/architecture/DATAFLOW_ARCHITECTURE.md` at this commit.
+- `git diff --stat` for the stage contains only
+  `docs/reports/SPEC_REVISION_PROPOSAL.md` and this progress file.
+- `git diff 3c0f475 -- docs/architecture docs/specifications` is empty: no
+  Phase 1 document was edited.
+- Full suite: `Ran 361 tests — OK`.
+
+**Approval gate**
+
+AWAITING OWNER APPROVAL: spec revision
+
+Implementation of any proposal item is blocked until the owner writes exactly
+`APPROVED: spec revision` in this file. Until then the proposal is review input
+only; the models remain at their Stage 9 behavior.
+
+**Environment note**
+
+- The shared checkout `E:/Nul_Arch` took ownership of branch `phase2a-models`
+  during this stage. This worktree continues the same history from `7a4d505` on
+  local branch `phase2a-models-local`; no commits were lost and no other
+  process's files were staged.

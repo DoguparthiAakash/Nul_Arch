@@ -135,6 +135,33 @@ class MemoryTests(unittest.TestCase):
         self.assertEqual(self.mem.access_log[0], ("read", 0x0002_0000, 4, "ctx0"))
         self.assertEqual(self.mem.access_log[1], ("write", 0x0002_0004, 4, "ctx0"))
 
+    def test_access_observer_sees_reads_and_writes(self):
+        seen = []
+        self.mem.access_observer = (
+            lambda op, addr, n, agent: seen.append((op, addr, n, agent))
+        )
+        self.mem.write(0x0002_0000, 4, b"\x01\x02\x03\x04", agent="dma")
+        self.assertEqual(self.mem.read(0x0002_0000, 2, agent="dma"), b"\x01\x02")
+        self.assertEqual(
+            seen,
+            [
+                ("write", 0x0002_0000, 4, "dma"),
+                ("read", 0x0002_0000, 2, "dma"),
+            ],
+        )
+
+    def test_access_observer_rejects_before_storage_changes(self):
+        self.mem.write(0x0002_0000, 4, b"\xAA\xAA\xAA\xAA")
+
+        def reject(_op, _addr, _n, _agent):
+            raise WindowFault(0x0003_0000, 1, PERM_W)
+
+        self.mem.access_observer = reject
+        with self.assertRaises(WindowFault):
+            self.mem.write(0x0002_0000, 4, b"\xBB\xBB\xBB\xBB")
+        self.mem.access_observer = None
+        self.assertEqual(self.mem.read(0x0002_0000, 4), b"\xAA\xAA\xAA\xAA")
+
 
 class HelperTests(unittest.TestCase):
     def test_power_of_two(self):
