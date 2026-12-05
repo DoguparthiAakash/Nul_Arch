@@ -15,7 +15,8 @@ RTL_V1 := Nul_Cpu/rtl/nul_core_v1.v Nul_Cpu/rtl/nul_decode_map.v
 SOC_V1 := Nul_Cpu/tb/nul_soc_v1.v
 HARNESS := Nul_Cpu/tb/nul_harness.cpp
 
-.PHONY: all lint lint-v1 build build-v1 test test-v1 test-all compare clean assemble qemu-test
+.PHONY: all lint lint-v1 build build-v1 test test-v1 test-all compare clean assemble qemu-test models-test models-sweep
+MODELS_PYTHON ?= $(shell command -v python3 2>/dev/null || command -v python)
 
 all: test-all
 
@@ -78,6 +79,12 @@ $(QEMU_BIN):
 
 qemu-test: $(QEMU_BIN)
 	$(PYTHON) Nul_Cpu/tb/qemu_smoke.py --qemu $(QEMU_BIN)
+
+models-test:
+	$(MODELS_PYTHON) -m unittest discover -s models -p "test_*.py" -v
+
+models-sweep:
+	$(MODELS_PYTHON) -m models.nulp.sweep
 
 clean:
 	rm -rf $(BUILD_DIR) $(BUILD_DIR_V1) build/nul_smoke.hex build/nul_illegal.hex \

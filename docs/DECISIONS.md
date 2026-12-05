@@ -422,6 +422,28 @@ compatibility target; defer H.265/VVC. Legal review is U-35.
 
 **Status:** Proposed. Owner: media lead. Review: Part II approval and U-35.
 
+### DR-23: Start Phase 2a before formal Phase 1 approval
+
+**Context:** The owner authorized executable reference models of NUL-D, NUL-XE,
+their integration, and the NUL-P0 cycle model before the Phase 1 specification
+set is formally approved. The models are needed to find specification defects
+and to make the Phase 2 plan concrete.
+
+**Decision:** Start Phase 2a immediately. Every Phase 2a artifact is labeled
+"Phase 2a, pre-approval" and may be discarded if Phase 1 review changes the
+baseline. All Phase 1 hard constraints remain in force: no NUL-X RTL, no
+compiler, no Linux port, no floorplan or GDSII, no custom ISA encodings, and no
+performance, power, area, thermal, or security claims. CR-22 through CR-25 remain
+open.
+
+**Alternatives:** Wait for formal Phase 1 approval; build only paper models.
+
+**Consequences:** Specification defects surface earlier and the Phase 2 plan is
+testable. The models are not an approved baseline, and any result may be
+invalidated by a Phase 1 change.
+
+**Status:** Accepted (owner decision, 2026-12-04).
+
 ## 2026-12-02: NUL-X is a new parallel program, not a V1 rewrite
 
 - Preserve NUL CISC V0 and Hybrid V1 as the working compatibility and research baseline. Do not modify their encodings or delete their test paths during NUL-X work.
@@ -490,3 +512,23 @@ These are design choices intended to reduce unnecessary switching and implementa
 - The bring-up machine loads a flat NUL image at address zero, maps RAM from zero, and provides a test-exit MMIO register at `0x10000000`. This is a development board contract, not a Linux boot ABI.
 - A stock ARM or x86 Linux ISO is not compatible with NUL. Linux needs a NUL compiler/toolchain, a kernel architecture port and a NUL boot protocol; a bootable ISO can be packaged after those pieces exist.
 - NUL V0 lacks privilege levels, recoverable traps, interrupts, CSRs, and virtual memory. Select and document these in a later privileged-architecture spec before attempting a standard Linux kernel port.
+
+## 2026-12-05: Phase 2a reference models (status record, DR-23)
+
+This is a status record under DR-23, not a new Phase 1 decision.
+
+- Stages 1-7 built executable Python models of NUL-D v0.1, NUL-XE 1.0, their
+  integration, seeded fuzzing, and a NUL-P0/P1 trace-driven cycle model on
+  branch `phase2a-models`.
+- Every artifact is labeled **Modeled (Phase 2a, pre-approval, DR-23)**. The
+  models are not an approved baseline and may be discarded if Phase 1 review
+  changes the baseline. CR-22 through CR-25 remain open.
+- The suite has 354 passing tests. The NUL-P sweep has 288 rows; every energy
+  and power field is `0`. No performance, power, energy, area, thermal,
+  security, or Linux result is claimed.
+- `models/SPEC_FINDINGS.md` records 19 specification findings: 6 High,
+  9 Medium, 4 Low. The Phase 1 documents were reviewed but not edited.
+- No NUL-X RTL, compiler, Linux port, floorplan, GDSII, custom ISA encoding, or
+  final NUL-XE instruction encoding was created.
+- See `models/PHASE2A_REPORT.md`, `models/COVERAGE.md`, `models/PROGRESS.md`,
+  and `models/SPEC_GAPS.md`.
