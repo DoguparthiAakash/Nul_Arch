@@ -38,6 +38,7 @@ or `python3` is available.
 | 7. Quality gate | COMPLETE | 354 tests pass; `models/COVERAGE.md`; no stubs or non-stdlib imports |
 | 8. Documentation | COMPLETE | Append-only records in four docs; `models/PHASE2A_REPORT.md`; 354 tests pass |
 | 9. Fuzz scale and invariants | COMPLETE | 361 tests pass; 20,000 seeded fuzz iterations in 12.8 s; three runs OK |
+| 10. Spec revision proposal | COMPLETE | 6 High + 9 Medium findings proposed; no spec/model change; 361 tests pass |
 
 ## Stage 1: recon and skeleton
 
@@ -656,3 +657,60 @@ drift silently.
 - The memory-window invariant is exercised with one programmed context per
   system; cross-context access attribution remains a test-harness limitation,
   not a model guarantee.
+
+## Stage 10: specification revision proposal
+
+**Status:** COMPLETE. Proposal only; no specification, architecture, model, or
+test change.
+
+**Deliverable**
+
+- `docs/reports/SPEC_REVISION_PROPOSAL.md` — exact current text, replacement
+  text, rationale, and model/test impact for every High and Medium finding. It
+  also contains a disposition summary and the approval gate.
+
+**Coverage**
+
+| Severity | Findings | Proposed |
+| --- | --- | ---: |
+| High | SF-1, SF-2, SF-11, SF-12, SF-13, SF-18 | 6 |
+| Medium | SF-3, SF-4, SF-5, SF-6, SF-10, SF-14, SF-15, SF-16, SF-19 | 9 |
+| Low | SF-7, SF-8, SF-9, SF-17 | appendix only |
+
+The 15 proposal sections are `## SF-1` through `## SF-19`, excluding the four
+Low findings. Every section has a document/section reference, a quoted current
+text block, replacement text, a design rationale, and a model/test impact.
+
+**Correction recorded in the proposal**
+
+- `models/SPEC_FINDINGS.md` SF-10 summary says the model completes `NSY
+  BARRIER` immediately. The model actually queues arrivals and releases all
+  waiters when `dim1` is reached (`NulXe._barrier_arrive`). The proposal records
+  the correction; the findings file is unchanged because Stage 10 is
+  proposal-only.
+
+**Verification**
+
+- Every quoted current-text block was compared with
+  `docs/specifications/NUL_XE_SPEC.md`, `docs/architecture/NXD1_SPEC.md`, and
+  `docs/architecture/DATAFLOW_ARCHITECTURE.md` at this commit.
+- `git diff --stat` for the stage contains only
+  `docs/reports/SPEC_REVISION_PROPOSAL.md` and this progress file.
+- `git diff 3c0f475 -- docs/architecture docs/specifications` is empty: no
+  Phase 1 document was edited.
+- Full suite: `Ran 361 tests — OK`.
+
+**Approval gate**
+
+AWAITING OWNER APPROVAL: spec revision
+
+Implementation of any proposal item is blocked until the owner writes exactly
+`APPROVED: spec revision` in this file. Until then the proposal is review input
+only; the models remain at their Stage 9 behavior.
+
+**Environment note**
+
+- The shared checkout `E:/Nul_Arch` took ownership of branch `phase2a-models`
+  during this stage. This worktree continues the same history from `7a4d505` on
+  local branch `phase2a-models-local`; no commits were lost and no other
+  process's files were staged.
