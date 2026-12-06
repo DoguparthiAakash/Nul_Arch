@@ -146,3 +146,14 @@ silent slip.
   changes, and discard or revise the models if DR-23 no longer applies.
 - Keep NUL-X RTL, compiler, Linux port, floorplan, and GDSII work gated on Phase
   1 approval.
+
+## Open: class extension and review addendum (2026-12-06)
+
+- Review [reports/SPEC_REVISION_REVIEW.md](reports/SPEC_REVISION_REVIEW.md): five
+  differences against the Stage 10 proposal (SF-4, SF-11, SF-13, SF-14, SF-19)
+  and proposed text for the four Low findings.
+- Review [architecture/NUL_XE_CLASS_EXTENSION_ANNEX.md](architecture/NUL_XE_CLASS_EXTENSION_ANNEX.md)
+  (proposal, DR-24..DR-28): decide NUL-N/NUL-G naming first, then the class
+  registry, isolation layering, and the NUL-XE block interface.
+- New open items from the annex: U-37 product NUL-E, U-38 NUL-MC owner/spec,
+  U-39 VP9 patent status, U-40 NUL-XE block interface.
