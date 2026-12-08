@@ -328,3 +328,69 @@ def register_file(words, bits):
         embed(c, mux_tree(a), **{f"d{k}": f"q{k}_{b}" for k in range(words)},
               **{f"s{i}": f"ra{i}" for i in range(a)}, y=f"rd{b}")
     return c
+
+
+# ------------------------------------------------------- fast adder, multiplier
+def prefix_adder(n):
+    """Kogge-Stone parallel-prefix adder with carry-in. Log2(n) prefix levels
+    (depth ~ log n instead of n), at the cost of many more transistors."""
+    c = Circuit(f"ks_adder{n}",
+                inc_nets("a", n) + inc_nets("b", n) + ["cin"],
+                inc_nets("s", n) + ["cout"])
+    for i in range(n):
+        embed(c, xor2(), a=f"a{i}", b=f"b{i}", y=f"p{i}")
+        embed(c, and2(), a=f"a{i}", b=f"b{i}", y=f"g{i}")
+    # fold carry-in into bit 0: G0 = g0 | p0 & cin
+    c.gate_expr("G0n_0", ("or", "g0", ("and", "p0", "cin")))
+    c.inv("G0n_0", "G0_0")
+    G = ["G0_0"] + [f"g{i}" for i in range(1, n)]
+    P = [None] + [f"p{i}" for i in range(1, n)]
+    d, lv = 1, 0
+    while d < n:
+        lv += 1
+        nG, nP = list(G), list(P)
+        for i in range(d, n):
+            c.gate_expr(f"Gn{lv}_{i}", ("or", G[i], ("and", P[i], G[i - d])))
+            c.inv(f"Gn{lv}_{i}", f"G{lv}_{i}")
+            nG[i] = f"G{lv}_{i}"
+            if i - d >= 1:               # P of a group containing bit 0 is never used
+                embed(c, and2(), a=P[i], b=P[i - d], y=f"P{lv}_{i}")
+                nP[i] = f"P{lv}_{i}"
+        G, P, d = nG, nP, d * 2
+    carries = ["cin"] + G[:-1]
+    for i in range(n):
+        embed(c, xor2(), a=f"p{i}", b=carries[i], y=f"s{i}")
+    embed(c, and2(), a=G[-1], b=G[-1], y="cout")    # buffer onto the output pin
+    return c
+
+
+def array_multiplier(n):
+    """Unsigned n x n -> 2n array multiplier: AND partial products, n-1 rows of
+    n-bit ripple adders. Simple and regular, not fast."""
+    c = Circuit(f"mul{n}", inc_nets("a", n) + inc_nets("b", n), inc_nets("p", 2 * n))
+    pp = lambda i, j: f"pp{i}_{j}"
+    for i in range(n):
+        for j in range(n):
+            embed(c, and2(), a=f"a{j}", b=f"b{i}", y=pp(i, j))
+    if n == 1:
+        embed(c, and2(), a="a0", b="b0", y="p0")
+        return c
+    embed(c, and2(), a=pp(0, 0), b=pp(0, 0), y="p0")     # buffer onto output pin
+    acc = [pp(0, j) for j in range(1, n)] + [GND]        # row 0 shifted right by one
+    for i in range(1, n):
+        x = acc
+        last = i == n - 1
+        ad = ripple_adder(n)
+        pins = {f"a{k}": x[k] for k in range(n)}
+        pins.update({f"b{k}": pp(i, k) for k in range(n)})
+        pins["cin"] = GND
+        if last:
+            outs = {"s0": f"p{i}", "cout": f"p{2 * n - 1}"}
+            outs.update({f"s{k}": f"p{n + k - 1}" for k in range(1, n)})
+        else:
+            outs = {f"s{k}": f"r{i}_{k}" for k in range(n)}
+            outs["cout"] = f"r{i}_c"
+            outs["s0"] = f"p{i}"
+        embed(c, ad, **pins, **outs)
+        acc = [outs[f"s{k}"] for k in range(1, n)] + [outs["cout"]]
+    return c

@@ -29,6 +29,8 @@ def table():
 def datapath():
     out = [("64-bit ripple adder", B.ripple_adder(64).count),
            ("64-bit ALU (AND/OR/XOR/ADD)", B.alu(64).count),
+           ("64-bit Kogge-Stone adder", B.prefix_adder(64).count),
+           ("64x64 -> 128 array multiplier", B.array_multiplier(64).count),
            ("64-bit barrel shifter (left)", B.barrel_shift_left(64).count),
            ("64-bit equality comparator", B.equal_comparator(64).count),
            ("64-bit enable register", B.enable_register(64).count),

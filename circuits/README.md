@@ -4,7 +4,7 @@
   transmission gates), ternary switch-level simulator, SPICE and
   switch-level Verilog export.
 - `blocks.py`: gates, mux, full adder, ripple adder, ALU, decoder, mux tree,
-  barrel shifter, comparator, TG latch/flop, clock gate, enable register,
+  Kogge-Stone adder, array multiplier, barrel shifter, comparator, TG latch/flop, clock gate, enable register,
   flop register file, 6T/8T/1T storage cells.
 - `budget.py`: NXD-1 transistor counts. See `docs/architecture/TRANSISTOR_BUDGET.md`.
 - `test_circuits.py`: `python3 -m unittest discover -s circuits -p "test_*.py"`

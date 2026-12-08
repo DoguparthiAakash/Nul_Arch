@@ -353,5 +353,44 @@ class GeneralBlockTests(unittest.TestCase):
         self.assertIn("supply1 VDD;", v)
 
 
+class FastArithmeticTests(unittest.TestCase):
+    def test_prefix_adder(self):
+        rng = random.Random(11)
+        for n, trials in ((1, 8), (2, 30), (4, 60), (8, 80), (16, 25), (32, 6)):
+            c = B.prefix_adder(n)
+            for _ in range(trials):
+                a, b, ci = rng.getrandbits(n), rng.getrandbits(n), rng.getrandbits(1)
+                r = evaluate(c, **bits(a, n, "a"), **bits(b, n, "b"), cin=ci)
+                self.assertEqual(word(r, n, "s") | (int(r["cout"]) << n), a + b + ci, (n, a, b, ci))
+
+    def test_prefix_adder_carry_extremes(self):
+        n = 32
+        c = B.prefix_adder(n)
+        r = evaluate(c, **bits((1 << n) - 1, n, "a"), **bits(0, n, "b"), cin=1)
+        self.assertEqual((word(r, n, "s"), r["cout"]), (0, "1"))
+
+    def test_prefix_is_larger_than_ripple(self):
+        self.assertGreater(B.prefix_adder(32).count, B.ripple_adder(32).count)
+
+    def test_multiplier_exhaustive_small(self):
+        for n in (2, 3):
+            c = B.array_multiplier(n)
+            for a, b in itertools.product(range(1 << n), repeat=2):
+                r = evaluate(c, **bits(a, n, "a"), **bits(b, n, "b"))
+                self.assertEqual(word(r, 2 * n, "p"), a * b, (n, a, b))
+
+    def test_multiplier_random(self):
+        rng = random.Random(12)
+        for n, trials in ((4, 60), (8, 40), (12, 6)):
+            c = B.array_multiplier(n)
+            for _ in range(trials):
+                a, b = rng.getrandbits(n), rng.getrandbits(n)
+                r = evaluate(c, **bits(a, n, "a"), **bits(b, n, "b"))
+                self.assertEqual(word(r, 2 * n, "p"), a * b, (n, a, b))
+        c = B.array_multiplier(8)
+        r = evaluate(c, **bits(255, 8, "a"), **bits(255, 8, "b"))
+        self.assertEqual(word(r, 16, "p"), 255 * 255)
+
+
 if __name__ == "__main__":
     unittest.main()

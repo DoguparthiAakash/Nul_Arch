@@ -26,13 +26,18 @@ counts; these are a floor for the cell array only.
 |---|---:|
 | 64-bit ripple adder | 1,792 |
 | 64-bit ALU (AND/OR/XOR/ADD) | 4,628 |
+| 64-bit Kogge-Stone adder | 6,392 |
+| 64x64 -> 128 array multiplier | 137,478 |
 | 64-bit barrel shifter (left) | 4,608 |
 | 64-bit equality comparator | 986 |
 | 64-bit enable register | 1,920 |
 | 32x64 flop register file (1W/1R) | 85,770 |
 
-Ripple carry is the smallest adder, not a fast one; a real NUL-P adder needs
-a prefix/carry-select structure (not built here).
+Ripple carry is smallest but slow (depth ~n). The Kogge-Stone adder has
+depth ~log2(n) at about 3.6x the transistors (6,392 vs 1,792 at 64 bits);
+depth is structural only, not a measured delay. The array multiplier is
+regular but not fast (no Booth/Wallace tree); a real NUL-P multiplier would
+use one.
 
 ## 3. Control and pipeline logic: UNSOURCED
 
