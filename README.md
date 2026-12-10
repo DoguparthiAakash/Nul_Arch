@@ -4,6 +4,13 @@ NUL is an independent processor architecture project. The repository currently
 contains the working **NUL CISC V0** and **NUL Hybrid V1** RTL prototypes, plus
 the Phase 0 **NUL-X** architecture specification.
 
+## NXD-0 prototype: architecture by layer
+
+Start at [docs/architecture/layers/README.md](docs/architecture/layers/README.md)
+(L0 program context down to L5 transistor level, with diagrams). Code is in
+`rtl/`, `prototype/` and `circuits/`; `prototype/build_all.sh` rebuilds and
+re-checks it.
+
 ## Current status
 
 | Item | Status |
@@ -12,7 +19,8 @@ the Phase 0 **NUL-X** architecture specification.
 | NUL Hybrid V1 core | Implemented; directed tests pass |
 | V0 QEMU model | Implemented; smoke tests pass |
 | NUL-X architecture specification | Written; no RTL or model |
-| Synthesizable chip top | Not implemented |
+| Synthesizable chip top | Not implemented (NXD-1); NXD-0 prototype slice exists, see below |
+| NXD-0 prototype (RV-lite core + ROM + RAM) | RTL verified in simulation, gate-level and formal equivalence checked, synthesized to SKY130 pre-layout; no timing/layout yet |
 | GDSII, package, board, silicon | Not implemented |
 | Compiler, Linux, SDK | Not implemented |
 

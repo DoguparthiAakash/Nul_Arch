@@ -1,0 +1,11 @@
+flowchart TB
+  CORE["nulmini rev 1, 8-bit: 5,130 transistors"]
+  CORE --> P0["Register file storage (64 flops + write muxes)\n1,792 T"]
+  CORE --> P1["Register write decode (3-to-8 + load gating)\n102 T"]
+  CORE --> P2["Read ports (2 x mux8 per bit + x0 mask)\n1,440 T"]
+  CORE --> P3["Operand B select + subtract XOR\n192 T"]
+  CORE --> P4["ALU (8-bit)\n596 T"]
+  CORE --> P5["Branch equality comparator\n124 T"]
+  CORE --> P6["PC adders (pc+4, pc+offset)\n448 T"]
+  CORE --> P7["PC next-select, reset gate, PC flops\n272 T"]
+  CORE --> P8["Instruction decode and control\n164 T"]

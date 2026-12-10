@@ -1,0 +1,16 @@
+flowchart LR
+  clk([clk]) --> TOP
+  rst([rst]) --> TOP
+  sel([dbg_sel 3b]) --> TOP
+  subgraph TOP["nxd0_top"]
+    direction LR
+    ROM["Boot ROM\n64 x 32 bit"]
+    CORE["NUL-mini core\n(nulmini)"]
+    RAM["Data RAM\n64 words"]
+    ROM -- "inst[31:0]" --> CORE
+    CORE -- "pc" --> ROM
+    CORE -- "dmem_addr, wdata, we" --> RAM
+    RAM -- "dmem_rdata" --> CORE
+  end
+  TOP --> pc([pc])
+  TOP --> dbg([dbg_reg])

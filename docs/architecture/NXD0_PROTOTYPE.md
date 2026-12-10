@@ -5,6 +5,9 @@ carried all the way to silicon. It is **not** NXD-1 (the SoC demonstrator);
 it exists to exercise the toolchain, the verification method and the evidence
 ladder on a design small enough to finish.
 
+**See the architecture by layer (diagrams): [layers/README.md](layers/README.md).**
+Rebuild and re-check everything: `prototype/build_all.sh <sky130 liberty>`.
+
 ## 1. Contents
 
 | Part | Where | What |

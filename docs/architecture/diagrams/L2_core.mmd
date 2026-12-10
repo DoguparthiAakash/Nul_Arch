@@ -1,0 +1,50 @@
+flowchart TB
+  subgraph FETCH["1 Fetch"]
+    PC["PC register"]
+    PC4["pc + 4"]
+    BRT["pc + offset"]
+    NPC{"Next-PC mux"}
+    PC --> PC4
+    PC --> BRT
+    PC4 --> NPC
+    BRT --> NPC
+    NPC --> PC
+  end
+  subgraph DECODE["2 Decode and register read"]
+    DEC["Decode\nopcode, funct3, rd, rs1, rs2"]
+    IMM["Immediate generator\nI, S, B, U, J"]
+    RF["Register file\n8 x XLEN, x0 = 0\n2 read ports, 1 write port"]
+  end
+  subgraph EXEC["3 Execute"]
+    OPB{"opb mux"}
+    ALU["ALU\nadd sub and or xor"]
+    AGU["Address add\nr1 + imm_i or imm_s"]
+    CMP["Equality compare\nr1 == r2"]
+  end
+  subgraph MEM["4 Memory"]
+    DM[("Data RAM")]
+  end
+  subgraph WBK["5 Write-back"]
+    WB{"Write-back mux"}
+  end
+  ROM[("Boot ROM")]
+  PC -- pc --> ROM
+  ROM -- inst --> DEC
+  ROM -- inst --> IMM
+  DEC --> RF
+  RF -- r1 --> ALU
+  RF -- r2 --> OPB
+  IMM -- imm_i --> OPB
+  OPB --> ALU
+  RF --> AGU
+  IMM --> AGU
+  RF --> CMP
+  AGU -- dmem_addr --> DM
+  RF -- "r2 = dmem_wdata" --> DM
+  DM -- dmem_rdata --> WB
+  ALU --> WB
+  IMM -- imm_u --> WB
+  PC4 -- link --> WB
+  WB -- "rd (write)" --> RF
+  CMP -- taken --> NPC
+  IMM -- "imm_b / imm_j" --> BRT
