@@ -42,6 +42,7 @@ chip be checked with no memory interface.
 | RTL equals the reference | Verified (simulation) | `prototype/rtl_check.py`: 5 random 64-instruction programs, 2,000 cycles, 0 mismatches |
 | RTL synthesizes to SKY130 HD | Synthesized (pre-layout) | Yosys 0.71 + ABC, tt_025C_1v80 liberty, `lpflow`/`probe` cells excluded |
 | Synthesized netlist equals RTL (function) | Verified (gate-level simulation, zero delay) | `prototype/rtl_check.py <seed> <cycles> gate <liberty>`: SKY130 cell functions from the liberty file, 6 seeds x 600 cycles, 0 mismatches. Negative control: corrupting 49 gates gives 300/300 mismatches; corrupting a single XNOR was NOT caught, so random programs do not cover every single-gate fault (no formal equivalence check yet) |
+| Synthesized netlist equals RTL (formal) | Verified (equivalence, XLEN=8) | `prototype/equiv.sh`: Yosys `equiv_induct`, 88 of 88 equivalence points proven. Negative control: the single-XNOR corruption that simulation missed is flagged (1 unproven). Scope: the 8-bit core only; the XLEN=32 variant and the ROM top are not checked |
 | Timing, power, layout, DRC/LVS | **Not done** | OpenLane could not be installed here: `ghcr.io` and the Nix caches are not on this session's allowed network list. An untested config is in `prototype/openlane/` |
 
 Synthesis results (cell area only, unplaced, no clock tree, no wire load):
@@ -62,8 +63,8 @@ carry no frequency or power. They only bound how big this design is.
 
 ## 4. Path to silicon (plan, nothing here has been run)
 
-1. Gate-level check: done for function (see section 3). Still to add: a formal
-   Yosys equivalence check, to close the single-gate-fault gap.
+1. Gate-level check: done for function (see section 3). The formal
+   equivalence check (`prototype/equiv.sh`) also passes for XLEN=8.
 2. Back end: run `prototype/openlane/config.json` with OpenLane/LibreLane on a
    machine with Docker or Nix (floorplan, place, CTS, route), then STA, DRC
    and LVS. Not possible in this workspace.
