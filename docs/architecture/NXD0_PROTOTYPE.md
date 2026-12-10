@@ -41,8 +41,8 @@ chip be checked with no memory interface.
 | Transistor-level core executes the subset | Modeled | `circuits/test_core.py`: directed + random programs equal the Python reference (zero-delay switch-level) |
 | RTL equals the reference | Verified (simulation) | `prototype/rtl_check.py`: 5 random 64-instruction programs, 2,000 cycles, 0 mismatches |
 | RTL synthesizes to SKY130 HD | Synthesized (pre-layout) | Yosys 0.71 + ABC, tt_025C_1v80 liberty, `lpflow`/`probe` cells excluded |
-| Gate-level netlist equals RTL | **Not done** | no gate-level simulation or equivalence check yet |
-| Timing, power, layout, DRC/LVS | **Not done** | no STA, placement, routing or sign-off tools run |
+| Synthesized netlist equals RTL (function) | Verified (gate-level simulation, zero delay) | `prototype/rtl_check.py <seed> <cycles> gate <liberty>`: SKY130 cell functions from the liberty file, 6 seeds x 600 cycles, 0 mismatches. Negative control: corrupting 49 gates gives 300/300 mismatches; corrupting a single XNOR was NOT caught, so random programs do not cover every single-gate fault (no formal equivalence check yet) |
+| Timing, power, layout, DRC/LVS | **Not done** | OpenLane could not be installed here: `ghcr.io` and the Nix caches are not on this session's allowed network list. An untested config is in `prototype/openlane/` |
 
 Synthesis results (cell area only, unplaced, no clock tree, no wire load):
 
@@ -62,10 +62,11 @@ carry no frequency or power. They only bound how big this design is.
 
 ## 4. Path to silicon (plan, nothing here has been run)
 
-1. Gate-level check: simulate `synth_nulmini_8.v` with the SKY130 cell models
-   against the same random programs; add a Yosys equivalence check.
-2. Back end: OpenLane/OpenROAD on the core (floorplan, place, CTS, route),
-   then STA, DRC and LVS. These tools are not available in this workspace.
+1. Gate-level check: done for function (see section 3). Still to add: a formal
+   Yosys equivalence check, to close the single-gate-fault gap.
+2. Back end: run `prototype/openlane/config.json` with OpenLane/LibreLane on a
+   machine with Docker or Nix (floorplan, place, CTS, route), then STA, DRC
+   and LVS. Not possible in this workspace.
 3. Pick a shuttle. Check current availability and tile sizes before
    committing; open shuttle programs change (for example Tiny Tapeout), and
    the area above is cell area only, so utilization and I/O ring decide

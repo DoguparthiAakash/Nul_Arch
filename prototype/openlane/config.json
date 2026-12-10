@@ -1,0 +1,10 @@
+{
+  "_note": "UNTESTED starting point for OpenLane 2 / LibreLane on sky130A (sky130_fd_sc_hd). Not run in this workspace (ghcr.io and Nix caches were blocked). CLOCK_PERIOD is a placeholder, not a target or a result. Key names can differ between versions; check the docs of the version you install.",
+  "DESIGN_NAME": "nulmini",
+  "VERILOG_FILES": "dir::../../rtl/nulmini.v",
+  "CLOCK_PORT": "clk",
+  "CLOCK_PERIOD": 20,
+  "FP_SIZING": "relative",
+  "FP_CORE_UTIL": 40,
+  "RUN_LINTER": true
+}

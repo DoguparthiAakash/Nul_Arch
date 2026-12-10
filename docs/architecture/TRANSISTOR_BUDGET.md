@@ -46,3 +46,16 @@ are **not estimated**. Fill from synthesis (CR-25). Convention for conversion:
 4 transistors per 2-input NAND gate-equivalent.
 
     logic_transistors = GE * 4        (GE from synthesis; UNSOURCED)
+
+### Synthesis data point (Synthesized, pre-layout, SKY130 HD)
+
+Convention: 1 GE = one `nand2_1` = 3.7536 um^2.
+
+| Block | Cell area (um^2) | GE (area / 3.7536) |
+|---|---:|---:|
+| `nulmini` XLEN=8 | 4,538 | ~1,209 |
+| `nulmini` XLEN=32 | 17,766 | ~4,733 |
+
+These count flip-flops (about 46% of area) and are for the RV-lite subset
+only, with no loads/stores, no caches and no pipeline. They are a first
+measured input for the logic estimate, not a NUL-P or NXD-1 figure.
