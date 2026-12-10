@@ -160,11 +160,15 @@ def tg_latch():
     return c
 
 
-def tg_dff():
+def tg_dff(two_phase=False):
     """Rising-edge D flip-flop: master transparent when clk=0, slave when clk=1.
-    18 transistors including the local clock inverter."""
-    c = Circuit("tg_dff", ["d", "clk"], ["q"])
-    c.inv("clk", "clk_b")
+    18 transistors with a local clock inverter. With two_phase=True the
+    complement clock is a pin (clk_b) and the flop is 16 transistors; the
+    caller must switch clk and clk_b together as complements (skew not modeled)."""
+    pins = ["d", "clk", "clk_b"] if two_phase else ["d", "clk"]
+    c = Circuit("tg_dff2p" if two_phase else "tg_dff", pins, ["q"])
+    if not two_phase:
+        c.inv("clk", "clk_b")
     embed(c, tg_latch(), d="d", en="clk_b", en_b="clk", q="m")
     embed(c, tg_latch(), d="m", en="clk", en_b="clk_b", q="q")
     return c

@@ -165,7 +165,7 @@ class Simulator:
         for k, v in self.driven.items():
             self.value[k] = v
         saved = dict(self.value)
-        for _ in range(60):
+        for _ in range(400):
             new = self._step()
             if new == self.value:
                 return True
