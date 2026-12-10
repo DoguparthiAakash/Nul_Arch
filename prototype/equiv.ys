@@ -1,11 +1,11 @@
 read_verilog ../rtl/nulmini.v
-chparam -set XLEN 8 nulmini
+chparam -set XLEN ${XLEN} nulmini
 hierarchy -top nulmini
 proc; flatten; memory_map; opt -full; opt_clean
 rename nulmini gold
 design -stash gold
 read_verilog cells.v
-read_verilog synth_nulmini_8.v
+read_verilog synth_nulmini_${XLEN}.v
 hierarchy -top nulmini
 proc; flatten; opt; opt_clean
 rename nulmini gate

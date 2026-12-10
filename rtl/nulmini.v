@@ -1,11 +1,18 @@
-// NUL-mini: RV-lite single-cycle core (Specified; behaviourally identical to
-// circuits/core.py). Subset: add sub and or xor, addi andi ori xori, beq.
-// 8 registers (low 3 bits of each field), x0 reads zero, no loads/stores.
+// NUL-mini rev 2: RV-lite single-cycle core (Specified).
+// Subset: add sub and or xor, addi andi ori xori, beq, lw, sw, lui, jal.
+// 8 registers (low 3 bits of each 5-bit field), x0 reads zero. Word-only data
+// access: address low 2 bits ignored. No jalr/CSR/traps/misalignment checks.
+// Data memory is external and combinational-read, synchronous-write:
+//   dmem_addr = rs1 + imm (I-type for lw, S-type for sw); dmem_we pulses with sw.
 module nulmini #(parameter XLEN = 8) (
     input              clk,
     input              rst,
     input      [31:0]  inst,
     output reg [XLEN-1:0] pc,
+    output     [XLEN-1:0] dmem_addr,
+    output     [XLEN-1:0] dmem_wdata,
+    output             dmem_we,
+    input      [XLEN-1:0] dmem_rdata,
     input      [2:0]   dbg_sel,
     output     [XLEN-1:0] dbg_reg
 );
@@ -20,15 +27,21 @@ module nulmini #(parameter XLEN = 8) (
     wire is_op  = (opc == 7'b0110011);
     wire is_imm = (opc == 7'b0010011);
     wire is_br  = (opc == 7'b1100011);
+    wire is_lw  = (opc == 7'b0000011);
+    wire is_sw  = (opc == 7'b0100011);
+    wire is_lui = (opc == 7'b0110111);
+    wire is_jal = (opc == 7'b1101111);
 
     wire [31:0] imm_i = {{20{inst[31]}}, inst[31:20]};
+    wire [31:0] imm_s = {{20{inst[31]}}, inst[31:25], inst[11:7]};
     wire [31:0] imm_b = {{19{inst[31]}}, inst[31], inst[7], inst[30:25], inst[11:8], 1'b0};
+    wire [31:0] imm_u = {inst[31:12], 12'b0};
+    wire [31:0] imm_j = {{11{inst[31]}}, inst[31], inst[19:12], inst[20], inst[30:21], 1'b0};
 
     wire [XLEN-1:0] r1 = (rs1 == 0) ? {XLEN{1'b0}} : rf[rs1];
     wire [XLEN-1:0] r2 = (rs2 == 0) ? {XLEN{1'b0}} : rf[rs2];
     wire [XLEN-1:0] opb = is_imm ? imm_i[XLEN-1:0] : r2;
 
-    // same funct3 -> operation decode as the transistor-level model
     wire s1 = ~(f3[2] & f3[1]);
     wire s0 = ~f3[2] | (f3[1] & ~f3[0]);
     wire sub = is_op & inst[30] & (f3 == 3'b000);
@@ -42,13 +55,22 @@ module nulmini #(parameter XLEN = 8) (
         default: y = sum;
     endcase
 
-    wire we    = (is_op | is_imm) & (rd != 0);
+    wire [XLEN-1:0] pc4 = pc + {{(XLEN-3){1'b0}}, 3'd4};
+    wire [XLEN-1:0] wb = is_lw  ? dmem_rdata :
+                         is_lui ? imm_u[XLEN-1:0] :
+                         is_jal ? pc4 : y;
+    wire we    = (is_op | is_imm | is_lw | is_lui | is_jal) & (rd != 0);
     wire taken = is_br & (f3 == 3'b000) & (r1 == r2);
-    wire [XLEN-1:0] pc_next = taken ? pc + imm_b[XLEN-1:0] : pc + {{(XLEN-3){1'b0}}, 3'd4};
+    wire [XLEN-1:0] pc_next = taken  ? pc + imm_b[XLEN-1:0] :
+                              is_jal ? pc + imm_j[XLEN-1:0] : pc4;
+
+    assign dmem_addr  = r1 + (is_sw ? imm_s[XLEN-1:0] : imm_i[XLEN-1:0]);
+    assign dmem_wdata = r2;
+    assign dmem_we    = is_sw & ~rst;
 
     always @(posedge clk) begin
         pc <= rst ? {XLEN{1'b0}} : pc_next;
-        if (we && !rst) rf[rd] <= y;
+        if (we && !rst) rf[rd] <= wb;
     end
 
     assign dbg_reg = (dbg_sel == 0) ? {XLEN{1'b0}} : rf[dbg_sel];

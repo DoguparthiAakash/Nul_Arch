@@ -9,17 +9,18 @@ ladder on a design small enough to finish.
 
 | Part | Where | What |
 |---|---|---|
-| NUL-mini core | `rtl/nulmini.v` | RV-lite single-cycle core, parameter `XLEN` (default 8) |
-| Top | `rtl/nxd0_top.v` | core + 64x32 boot ROM (`prototype/prog.hex`) + debug port |
-| Transistor model | `circuits/core.py` | same core as 5,130 transistors, switch-level simulated |
+| NUL-mini core (rev 2) | `rtl/nulmini.v` | RV-lite single-cycle core, parameter `XLEN` (8 or 32 verified), external data-memory port |
+| Top | `rtl/nxd0_top.v` | core + 64x32 boot ROM (`prototype/prog.hex`) + 64-word data RAM + debug port |
+| Transistor model | `circuits/core.py` | **rev 1 only** (no lw/sw/lui/jal): 5,130 transistors, switch-level simulated. Not yet updated to rev 2 |
 | Cross-check | `prototype/rtl_check.py` | RTL (Yosys CXXRTL) vs Python reference semantics |
 | Synthesis | `prototype/synth_sky130.sh` | Yosys + ABC to SKY130 HD cells |
 | Demo program | `prototype/prog.hex` | Fibonacci loop (2,3,5,8,13,21,34,55,89,144,...) |
 
-ISA subset (not full RISC-V): `add sub and or xor`, `addi andi ori xori`, `beq`.
-8 registers (low 3 bits of each 5-bit field), x0 reads zero, truncated
-immediates, no loads/stores/jumps/CSRs/traps. Instruction fetch is from the
-on-chip ROM only.
+ISA subset (not full RISC-V): `add sub and or xor`, `addi andi ori xori`, `beq`,
+`lw sw` (word only, address bits 1:0 ignored), `lui`, `jal`.
+8 registers (low 3 bits of each 5-bit field), x0 reads zero, immediates
+truncated to XLEN. No jalr, CSRs, traps, misalignment checks, or byte/half
+access. Instruction fetch is from the on-chip ROM only; data RAM is 64 words.
 
 ## 2. Pins (top level)
 
@@ -39,22 +40,25 @@ chip be checked with no memory interface.
 | Claim | Label | Basis |
 |---|---|---|
 | Transistor-level core executes the subset | Modeled | `circuits/test_core.py`: directed + random programs equal the Python reference (zero-delay switch-level) |
-| RTL equals the reference | Verified (simulation) | `prototype/rtl_check.py`: 5 random 64-instruction programs, 2,000 cycles, 0 mismatches |
+| RTL equals the reference (rev 2) | Verified (simulation) | `prototype/rtl_check.py` (`XLEN=8|32`): 5 seeds x 500 cycles per width, 0 mismatches, registers, PC and final data memory compared. Programs mix all 12 instruction types plus a directed odd-offset carry test. Mutation checks: 3 injected RTL bugs (store offset, JAL link, LUI) are all caught |
 | RTL synthesizes to SKY130 HD | Synthesized (pre-layout) | Yosys 0.71 + ABC, tt_025C_1v80 liberty, `lpflow`/`probe` cells excluded |
-| Synthesized netlist equals RTL (function) | Verified (gate-level simulation, zero delay) | `prototype/rtl_check.py <seed> <cycles> gate <liberty>`: SKY130 cell functions from the liberty file, 6 seeds x 600 cycles, 0 mismatches. Negative control: corrupting 49 gates gives 300/300 mismatches; corrupting a single XNOR was NOT caught, so random programs do not cover every single-gate fault (no formal equivalence check yet) |
-| Synthesized netlist equals RTL (formal) | Verified (equivalence, XLEN=8) | `prototype/equiv.sh`: Yosys `equiv_induct`, 88 of 88 equivalence points proven. Negative control: the single-XNOR corruption that simulation missed is flagged (1 unproven). Scope: the 8-bit core only; the XLEN=32 variant and the ROM top are not checked |
+| Synthesized netlist equals RTL (function) | Verified (gate-level simulation, zero delay) | `rtl_check.py <seed> <cycles> gate <liberty>`: SKY130 cell functions from the liberty file; XLEN=8 and 32, 3 seeds x 600 cycles each, 0 mismatches. Random programs alone do not catch every single-gate fault (see formal row) |
+| Synthesized netlist equals RTL (formal) | Verified (equivalence) | `prototype/equiv.sh <liberty> <XLEN>`: Yosys `equiv_induct`; XLEN=8 105/105 and XLEN=32 417/417 equivalence points proven. A single corrupted gate is flagged. The ROM top is not checked |
 | Timing, power, layout, DRC/LVS | **Not done** | OpenLane could not be installed here: `ghcr.io` and the Nix caches are not on this session's allowed network list. An untested config is in `prototype/openlane/` |
 
 Synthesis results (cell area only, unplaced, no clock tree, no wire load):
 
 | Block | XLEN | Cell area (um^2) | Sequential share |
 |---|---:|---:|---:|
-| `nulmini` | 8 | 4,538 | 45.4% |
-| `nulmini` | 32 | 17,766 | 46.8% |
+| `nulmini` (rev 2) | 8 | 5,172 | 39.9% |
+| `nulmini` (rev 2) | 32 | 20,844 | 39.9% |
 
-Do not quote the synthesized `nxd0_top` area (3,993 um^2): Yosys folds the
-constant demo ROM into the logic and removes most of the core with it, so the
-number depends on the program and is not a chip area. The ROM must be
+Rev 1 (no lw/sw/lui/jal) was 4,538 and 17,766 um^2; the load/store, LUI and JAL
+logic adds roughly 14-17%. The data RAM is external to the core and not counted.
+
+Do not quote a synthesized `nxd0_top` area: Yosys folds the constant demo ROM
+into the logic and removes most of the core with it, so any such number depends
+on the program and is not a chip area. The ROM must be
 synthesized or macro-generated on its own (2,048 bits) before a top-level
 area exists.
 
@@ -77,7 +81,7 @@ carry no frequency or power. They only bound how big this design is.
 
 ## 5. Next architecture steps (NXD-0 to NXD-1)
 
-- Add a load/store unit and a data memory port, then widen XLEN to 32.
+- Done in rev 2: load/store, LUI, JAL, data-memory port, XLEN=32 verified. Next: jalr, byte/half access, traps/CSRs, then a pipeline.
 - Replace the single-cycle core with the pipelined NUL-E/NUL-R baseline.
 - Add NUL-XE command-queue registers behind the same debug port, so
   accelerator descriptors can be exercised before any accelerator exists.

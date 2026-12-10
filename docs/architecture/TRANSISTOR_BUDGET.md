@@ -53,9 +53,10 @@ Convention: 1 GE = one `nand2_1` = 3.7536 um^2.
 
 | Block | Cell area (um^2) | GE (area / 3.7536) |
 |---|---:|---:|
-| `nulmini` XLEN=8 | 4,538 | ~1,209 |
-| `nulmini` XLEN=32 | 17,766 | ~4,733 |
+| `nulmini` rev 2 XLEN=8 | 5,172 | ~1,378 |
+| `nulmini` rev 2 XLEN=32 | 20,844 | ~5,553 |
 
-These count flip-flops (about 46% of area) and are for the RV-lite subset
-only, with no loads/stores, no caches and no pipeline. They are a first
+These count flip-flops (about 40% of area) and are for the RV-lite subset
+(rev 2: with lw/sw/lui/jal logic, external data RAM not counted), with no caches
+and no pipeline. They are a first
 measured input for the logic estimate, not a NUL-P or NXD-1 figure.
