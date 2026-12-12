@@ -1,0 +1,32 @@
+# NUL-X project updates (running log)
+
+One repo, one branch (`claude/transistor-level`), newest entry on top. Every
+work session appends an entry here and commits to this branch; no new repos
+and no new branches per task. Older side branches (`phase2a-models`,
+`claude/spec-annex-review`, `claude/spec-revision`) are historical and can be
+merged or deleted by the owner.
+
+Evidence labels: Specified, Modeled, Implemented, Verified, Synthesized,
+Fabricated, Measured. Nothing here is Fabricated or Measured.
+
+## 2026-12-12
+- Single-branch policy and this log.
+- Chip view: placed-but-unrouted SKY130 layout of the synthesized core
+  (real cell polygons, GDS + images). Not mask data: no routing, no DRC.
+- Top level gains memory-mapped GPIO and a cycle counter; verified in simulation.
+
+## 2026-12-10
+- NUL-mini rev 2 (lw/sw/lui/jal, data-RAM port, XLEN=8 and 32): RTL vs
+  reference, gate-level simulation, formal equivalence (105/105 and 417/417).
+- Layered architecture docs L0-L5 with generated diagrams (`docs/architecture/layers/`).
+- OpenLane config written but not run (registry/cache hosts blocked here).
+
+## 2026-12-08
+- Transistor-level library: gates, adders (ripple, Kogge-Stone), multiplier,
+  ALU, decoder, mux tree, shifter, comparator, latch/flop, clock gate,
+  register file; NUL-mini rev 1 core (5,130 transistors) at switch level.
+- NXD-0 prototype RTL, SKY130 synthesis, TRANSISTOR_BUDGET.md.
+
+## Earlier
+- Phase 2a models (opencode), NUL-XE class-extension annex, spec-revision
+  review, NUL-P / unified SoC specs. See `docs/architecture/` and `docs/reports/`.
