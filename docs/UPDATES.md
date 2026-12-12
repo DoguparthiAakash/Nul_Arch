@@ -13,7 +13,9 @@ Fabricated, Measured. Nothing here is Fabricated or Measured.
 - Single-branch policy and this log.
 - Chip view: placed-but-unrouted SKY130 layout of the synthesized core
   (real cell polygons, GDS + images). Not mask data: no routing, no DRC.
-- Top level gains memory-mapped GPIO and a cycle counter; verified in simulation.
+- Top level gains memory-mapped GPIO (0x80) and a cycle counter (0x84); `prototype/top_check.py` passes at XLEN 8 and 32 and a mutation is caught.
+- Layer L6 physical view added to the architecture docs (floorplan and mask-layer zooms).
+- Found and fixed a wrong GDS boundary layer in my first placement attempt (236/0, not 235/4); placed area now equals synthesis area.
 
 ## 2026-12-10
 - NUL-mini rev 2 (lw/sw/lui/jal, data-RAM port, XLEN=8 and 32): RTL vs

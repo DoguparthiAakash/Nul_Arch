@@ -11,4 +11,5 @@ for X in 8 32; do
   echo "== XLEN=$X: gate-level sim";     XLEN=$X python3 prototype/rtl_check.py 1 500 gate "$LIB" | tail -1
   echo "== XLEN=$X: formal equivalence"; sh prototype/equiv.sh "$LIB" $X | tail -1
 done
+echo "== top-level MMIO test"; for X in 8 32; do XLEN=$X python3 prototype/top_check.py | tail -1; done
 echo "== architecture docs"; python3 tools/gen_arch_docs.py

@@ -13,7 +13,9 @@ Rebuild and re-check everything: `prototype/build_all.sh <sky130 liberty>`.
 | Part | Where | What |
 |---|---|---|
 | NUL-mini core (rev 2) | `rtl/nulmini.v` | RV-lite single-cycle core, parameter `XLEN` (8 or 32 verified), external data-memory port |
-| Top | `rtl/nxd0_top.v` | core + 64x32 boot ROM (`prototype/prog.hex`) + 64-word data RAM + debug port |
+| Top | `rtl/nxd0_top.v` | core + 64x32 boot ROM (`prototype/prog.hex`) + 32-word data RAM + memory-mapped GPIO (0x80) and cycle counter (0x84) + debug port |
+| Top test | `prototype/top_check.py` | MMIO/RAM/counter checks through the full top (XLEN 8 and 32; negative control caught) |
+| Physical view | `prototype/layout/` | real-cell placement (unrouted) + renders, see layer L6 |
 | Transistor model | `circuits/core.py` | **rev 1 only** (no lw/sw/lui/jal): 5,130 transistors, switch-level simulated. Not yet updated to rev 2 |
 | Cross-check | `prototype/rtl_check.py` | RTL (Yosys CXXRTL) vs Python reference semantics |
 | Synthesis | `prototype/synth_sky130.sh` | Yosys + ABC to SKY130 HD cells |
@@ -34,8 +36,9 @@ access. Instruction fetch is from the on-chip ROM only; data RAM is 64 words.
 | dbg_sel | in | 3 | register to observe (0 reads 0) |
 | pc | out | 8 | program counter |
 | dbg_reg | out | 8 | selected register value |
+| gpio_out | out | 8 | memory-mapped GPIO register (store to 0x80) |
 
-Total 21 signal pins plus power. A debug-only port is deliberate: it lets the
+Total 29 signal pins plus power (XLEN=8). A debug-only port is deliberate: it lets the
 chip be checked with no memory interface.
 
 ## 3. Evidence so far
