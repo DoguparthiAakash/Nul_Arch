@@ -11,6 +11,7 @@ edit by hand. Diagrams render on GitHub; SVG copies are in `../diagrams/`.
 | [L3 RTL structure](L3_rtl_structure.md) | How is the Verilog organized? | RTL, simulated |
 | [L4 Gate level](L4_gate_level.md) | What does it cost in SKY130 cells? | Synthesized, formally equivalent |
 | [L5 Transistor level](L5_transistor_level.md) | What is it made of at transistor level? | Modeled (rev 1) |
+| [L6 Physical view](L6_physical_view.md) | What do the cells and mask layers look like? | Placed, unrouted, no DRC |
 
-Not covered: timing, power, floorplan and layout (no back-end run yet; see
+Not covered: timing, power, routing, DRC/LVS (no back-end run yet; see
 `docs/architecture/NXD0_PROTOTYPE.md`).
