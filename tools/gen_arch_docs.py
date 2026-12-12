@@ -373,8 +373,10 @@ rails run horizontally), pale green/hatched = n-well.
   clock tree, no power grid beyond cell rails, no tap/fill cells, no I/O ring.
 - Rows are packed with no whitespace, so the block size is bare cell area, not
   a floorplan (a routed design needs roughly 2x or more).
-- No DRC, LVS, timing, or power check has been run. **This is not mask data and
-  is not manufacturable as is.**
+- No DRC, LVS, timing, or power check has been run **on this placed view**. A
+  separate routed run exists in CI (OpenLane, DRC/LVS clean for the 8-bit core;
+  see `NXD0_PROTOTYPE.md` section 6), but this picture is not it. **This view is
+  not mask data.**
 - Lithography machines (ASML scanners) are not designed from this file. The
   chip-design hand-off is a verified, routed, DRC/LVS-clean GDSII/OASIS to a
   foundry, which does mask making and exposure. Getting there needs the

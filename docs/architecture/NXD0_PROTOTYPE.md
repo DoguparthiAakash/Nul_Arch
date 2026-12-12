@@ -50,7 +50,9 @@ chip be checked with no memory interface.
 | RTL synthesizes to SKY130 HD | Synthesized (pre-layout) | Yosys 0.71 + ABC, tt_025C_1v80 liberty, `lpflow`/`probe` cells excluded |
 | Synthesized netlist equals RTL (function) | Verified (gate-level simulation, zero delay) | `rtl_check.py <seed> <cycles> gate <liberty>`: SKY130 cell functions from the liberty file; XLEN=8 and 32, 3 seeds x 600 cycles each, 0 mismatches. Random programs alone do not catch every single-gate fault (see formal row) |
 | Synthesized netlist equals RTL (formal) | Verified (equivalence) | `prototype/equiv.sh <liberty> <XLEN>`: Yosys `equiv_induct`; XLEN=8 105/105 and XLEN=32 417/417 equivalence points proven. A single corrupted gate is flagged. The ROM top is not checked |
-| Timing, power, layout, DRC/LVS | **Not done** | OpenLane could not be installed here: `ghcr.io` and the Nix caches are not on this session's allowed network list. An untested config is in `prototype/openlane/` |
+| Place-and-route, DRC, LVS, antenna (core only) | Implemented through P&R; checks tool-reported | OpenLane 2.3.10 on GitHub Actions (`.github/workflows/openlane.yml`), SKY130A, XLEN=8 core `nulmini`: Magic DRC 0, KLayout DRC 0, LVS 0 differences, antenna clean at 20, 10 and 6 ns. See section 6 for numbers and caveats. I have not opened the GDS myself (artifact host blocked from my workspace) |
+| Timing | Tool-reported, nominal corner closes at 6 ns; slow corner needs about 11 ns | See section 6. Fallback generic SDC, so I/O constraints are generic; not a sign-off |
+| Power | Tool estimate only | Vectorless default switching activity; not measured, not comparable across nodes |
 
 Synthesis results (cell area only, unplaced, no clock tree, no wire load):
 
@@ -71,13 +73,52 @@ area exists.
 Neither number is a PPA claim: they are not node-normalized comparisons and
 carry no frequency or power. They only bound how big this design is.
 
+## 6. Back-end results (OpenLane 2.3.10, SKY130A, `nulmini` XLEN=8, run 2026-12-12)
+
+Run in CI (GitHub Actions run 48959351655 and an earlier 20 ns run). Numbers are
+copied from the job logs. Clock-period sweep:
+
+| Clock period | Setup worst slack (all corners) | Typical corner (tt, 25C, 1.8V) | Slow corner (ss, 100C, 1.6V) | Hold worst slack | Flow |
+|---:|---:|---:|---:|---:|---|
+| 20 ns (50 MHz) | +4.34 ns | +8.1 ns | +4.4 ns | +0.13 ns | complete, DRC/LVS/antenna pass |
+| 10 ns (100 MHz) | -0.54 ns | +2.5 ns | -0.49 ns | +0.13 ns | complete, DRC/LVS/antenna pass |
+| 6 ns (167 MHz) | -2.54 ns | +0.49 ns | -2.49 ns | +0.13 ns | complete, DRC/LVS/antenna pass |
+| 4 ns (250 MHz) | n/a | **fails** | n/a | n/a | flow stopped: setup violations at the typical corner |
+
+Reading it: the design closes timing at the typical corner down to about 6 ns
+and at the slow corner (the one that matters for a conservative claim) at about
+11 ns. "Flow complete" at 10 and 6 ns only means the typical corner met timing;
+the slow corner has negative slack there.
+
+Layout and size at 20 ns: die 19,879 um^2, core 15,258 um^2, standard-cell
+instance area 7,214 um^2 (includes tap cells, clock buffers and timing-repair
+buffers; synthesis alone was 5,172 um^2), 927 instances before fill. Instance
+area grows as the clock tightens (7,844 um^2 at 6 ns).
+
+Estimated power at 20 ns: 0.438 mW total (OpenLane vectorless estimate;
+about 0.9 mW at 10 ns, 1.5 mW at 6 ns). Not measured; do not compare with
+published chips.
+
+**Caveats (all of these matter):**
+- No real timing constraints: OpenLane used its generic fallback SDC
+  (`PNR_SDC_FILE` not set), so input/output delays are generic. The
+  register-to-register setup metric was reported as `inf`, which I have not
+  explained, so the worst-slack figures may be dominated by I/O paths.
+- Max-slew violations in the slow corners (6 to 19 per run); the flow's checker
+  only enforces some corners.
+- No IR-drop sign-off (`VSRC_LOC_FILES` not given), no wire-length check, 5 lint
+  warnings, 5 input pins without antenna-gate information.
+- This is one 8-bit toy core, not the NXD-0 top with ROM/RAM, and not a padring
+  or shuttle-ready chip. Nothing here is Fabricated or Measured.
+- Artifacts (GDS, reports) are in the Actions run; I could only read the logs.
+
 ## 4. Path to silicon (plan, nothing here has been run)
 
 1. Gate-level check: done for function (see section 3). The formal
    equivalence check (`prototype/equiv.sh`) also passes for XLEN=8.
-2. Back end: run `prototype/openlane/config.json` with OpenLane/LibreLane on a
-   machine with Docker or Nix (floorplan, place, CTS, route), then STA, DRC
-   and LVS. Not possible in this workspace.
+2. Back end: done for the core in CI (section 6). Still to do: real SDC
+   (clock and I/O constraints), harden the full top (ROM/RAM as macros or
+   flops), fix slow-corner slew/setup, IR drop, padring/shuttle wrapper.
 3. Pick a shuttle. Check current availability and tile sizes before
    committing; open shuttle programs change (for example Tiny Tapeout), and
    the area above is cell area only, so utilization and I/O ring decide
