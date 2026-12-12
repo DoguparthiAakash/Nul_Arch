@@ -1,0 +1,35 @@
+# Runs the NXD-0 core through OpenLane 2 (RTL to GDS) on GitHub's machines.
+# UNTESTED when written: if a step fails, the log in the Actions tab says why.
+# Results: download the "openlane-runs" artifact from the finished run
+# (final/metrics.json, reports, GDS).
+name: openlane
+on:
+  push:
+    branches: [claude/transistor-level]
+    paths: ['rtl/**', 'prototype/openlane/**', '.github/workflows/openlane.yml']
+  workflow_dispatch:
+jobs:
+  harden:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install OpenLane 2
+        run: python -m pip install openlane
+      - name: Run RTL to GDS (nulmini, XLEN=8)
+        working-directory: prototype/openlane
+        run: openlane --dockerized config.json
+      - name: Show headline metrics
+        if: always()
+        run: |
+          f=$(ls -d prototype/openlane/runs/*/final/metrics.json 2>/dev/null | tail -1)
+          if [ -n "$f" ]; then python -c "import json,sys;m=json.load(open('$f'));[print(k,v) for k,v in m.items() if any(s in k for s in ('area','slack','wns','tns','drc','lvs','power','cell__count'))]"; else echo "no metrics.json produced"; fi
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: openlane-runs
+          path: prototype/openlane/runs

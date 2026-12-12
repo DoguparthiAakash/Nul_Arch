@@ -10,6 +10,7 @@ Evidence labels: Specified, Modeled, Implemented, Verified, Synthesized,
 Fabricated, Measured. Nothing here is Fabricated or Measured.
 
 ## 2026-12-12
+- OpenLane via GitHub Actions (`.github/workflows/openlane.yml`) so no local Docker/PDK is needed; local Windows install failed on Python 3.14 (klayout/libparse have no wheels). Workflow is untested until its first run finishes.
 - Single-branch policy and this log.
 - Chip view: placed-but-unrouted SKY130 layout of the synthesized core
   (real cell polygons, GDS + images). Not mask data: no routing, no DRC.
