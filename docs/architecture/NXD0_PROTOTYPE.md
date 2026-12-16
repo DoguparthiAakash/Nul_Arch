@@ -50,7 +50,7 @@ chip be checked with no memory interface.
 | RTL synthesizes to SKY130 HD | Synthesized (pre-layout) | Yosys 0.71 + ABC, tt_025C_1v80 liberty, `lpflow`/`probe` cells excluded |
 | Synthesized netlist equals RTL (function) | Verified (gate-level simulation, zero delay) | `rtl_check.py <seed> <cycles> gate <liberty>`: SKY130 cell functions from the liberty file; XLEN=8 and 32, 3 seeds x 600 cycles each, 0 mismatches. Random programs alone do not catch every single-gate fault (see formal row) |
 | Synthesized netlist equals RTL (formal) | Verified (equivalence) | `prototype/equiv.sh <liberty> <XLEN>`: Yosys `equiv_induct`; XLEN=8 105/105 and XLEN=32 417/417 equivalence points proven. A single corrupted gate is flagged. The ROM top is not checked |
-| Place-and-route, DRC, LVS, antenna (core only) | Implemented through P&R; checks tool-reported | OpenLane 2.3.10 on GitHub Actions (`.github/workflows/openlane.yml`), SKY130A, XLEN=8 core `nulmini`: Magic DRC 0, KLayout DRC 0, LVS 0 differences, antenna clean at 20, 10 and 6 ns. See section 6 for numbers and caveats. I have not opened the GDS myself (artifact host blocked from my workspace) |
+| Place-and-route, DRC, LVS, antenna (core only) | Implemented through P&R; checks tool-reported | OpenLane 2.3.10 on GitHub Actions (`.github/workflows/openlane.yml`), SKY130A, XLEN=8 core `nulmini`: Magic DRC 0, KLayout DRC 0, LVS 0 differences, antenna clean at 20, 10 and 6 ns; full chip top `nxd0_chip` hardened at 20/10/6/4 ns with a real SDC, same clean checks (section 6b). See section 6 for numbers and caveats. I have not opened the GDS myself (artifact host blocked from my workspace) |
 | Timing | Tool-reported, nominal corner closes at 6 ns; slow corner needs about 11 ns | See section 6. Fallback generic SDC, so I/O constraints are generic; not a sign-off |
 | Power | Tool estimate only | Vectorless default switching activity; not measured, not comparable across nodes |
 
@@ -111,6 +111,29 @@ published chips.
 - This is one 8-bit toy core, not the NXD-0 top with ROM/RAM, and not a padring
   or shuttle-ready chip. Nothing here is Fabricated or Measured.
 - Artifacts (GDS, reports) are in the Actions run; I could only read the logs.
+
+### 6b. Full chip top `nxd0_chip` (XLEN=8, core + compiled ROM + RAM + MMIO), run 2026-12-16
+
+CI run 49803260723, real SDC (`prototype/openlane/chip.sdc`). Numbers copied from job logs.
+
+| Clock period | Setup ws (all corners) | r2r setup ws | tt corner | ss corner (100C, 1.6V) | Hold ws | DRC (Magic/KLayout), LVS, antenna | Instance area | Power (est.) |
+|---:|---:|---:|---:|---:|---:|---|---:|---:|
+| 20 ns | +9.29 ns | +11.21 ns | +10.6 | +9.31 | +0.115 | 0/0, 0, 0 | 3,366 um^2 | 0.36 mW |
+| 10 ns | +1.16 ns | +1.16 ns | +4.6 | +1.22 | +0.114 | 0/0, 0, 0 | 3,383 um^2 | 0.73 mW |
+| 6 ns | -1.28 ns | -1.28 ns | +2.15 | -1.25 | +0.120 | 0/0, 0, 0 | 3,488 um^2 | 1.22 mW |
+| 4 ns | -3.32 ns | -3.32 ns | +0.14 | -3.29 | +0.113 | 0/0, 0, 0 | 3,749 um^2 | 1.93 mW |
+
+Reading it: with real clock/IO constraints the chip meets setup at all corners
+at 10 ns (100 MHz) and fails the slow corner at 6 ns; the typical corner still
+passes at 4 ns. Register-to-register slack is now reported (it was `inf` for the
+core run). Die area 9,723 um^2 in all runs; max-slew violations 0.
+
+Caveats: SDC values are my assumptions (see `chip.sdc`); power is a vectorless
+estimate; results are tool-reported, not measured. The chip's instance area is
+smaller than the earlier core-only run (3.4k vs 7.2k um^2). I have not
+confirmed why; the likely cause is synthesis pruning of logic that the fixed
+compiled ROM program can never exercise, so do not treat this as the area of
+a general 8-bit core. I have not opened the GDS.
 
 ## 4. Path to silicon (plan, nothing here has been run)
 

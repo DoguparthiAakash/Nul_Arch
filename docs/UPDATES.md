@@ -9,6 +9,9 @@ merged or deleted by the owner.
 Evidence labels: Specified, Modeled, Implemented, Verified, Synthesized,
 Fabricated, Measured. Nothing here is Fabricated or Measured.
 
+## 2026-12-17
+- Full chip top `nxd0_chip` hardened in OpenLane CI (run 49803260723) with the real SDC: DRC/LVS/antenna clean at 20/10/6/4 ns. Setup closes at all corners at 10 ns (+1.16 ns), slow corner fails at 6 ns (-1.25), 4 ns fails (-3.3 at slow, +0.14 typical). Hold about +0.11 ns. First real reg-to-reg numbers. Details and caveats (assumed SDC, vectorless power, area smaller than core run and unexplained) in `NXD0_PROTOTYPE.md` 6b.
+
 ## 2026-12-16
 - Full chip top `nxd0_chip` (SoC + ROM compiled to logic via `tools/gen_rom.py`), `chip_check.py` verifies the Fibonacci demo through GPIO at XLEN 8 and 32. Real SDC (`prototype/openlane/chip.sdc`, assumptions stated) and a CI sweep hardening the chip at 20/10/6/4 ns; results to be recorded after the run.
 
