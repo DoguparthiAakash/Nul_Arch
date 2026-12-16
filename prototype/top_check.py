@@ -25,7 +25,7 @@ int main() {
 tmp = tempfile.mkdtemp(prefix="top_")
 open(f"{tmp}/prog.hex", "w").write("\n".join(f"{w:08x}" for w in PROG + [0] * (64 - len(PROG))) + "\n")
 open(f"{tmp}/drv.cc", "w").write(DRV)
-ys = (f"read_verilog {ROOT}/rtl/nulmini.v {ROOT}/rtl/nxd0_top.v; chparam -set XLEN {XLEN} nxd0_top; "
+ys = (f"read_verilog {ROOT}/rtl/nulmini.v {ROOT}/rtl/nxd0_soc.v {ROOT}/rtl/nxd0_top.v; chparam -set XLEN {XLEN} nxd0_top; "
       f"hierarchy -top nxd0_top; proc; flatten; write_cxxrtl -header nxd0.cc")
 r = subprocess.run(["yowasp-yosys", "-p", ys], cwd=tmp, capture_output=True, text=True)
 if r.returncode: sys.exit(r.stdout[-1200:] + r.stderr[-800:])

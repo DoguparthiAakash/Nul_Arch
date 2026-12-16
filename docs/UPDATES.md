@@ -9,6 +9,9 @@ merged or deleted by the owner.
 Evidence labels: Specified, Modeled, Implemented, Verified, Synthesized,
 Fabricated, Measured. Nothing here is Fabricated or Measured.
 
+## 2026-12-16
+- Full chip top `nxd0_chip` (SoC + ROM compiled to logic via `tools/gen_rom.py`), `chip_check.py` verifies the Fibonacci demo through GPIO at XLEN 8 and 32. Real SDC (`prototype/openlane/chip.sdc`, assumptions stated) and a CI sweep hardening the chip at 20/10/6/4 ns; results to be recorded after the run.
+
 ## 2026-12-12
 - **First real back-end result:** OpenLane 2.3.10 ran in GitHub Actions on the XLEN=8 core: DRC 0 (Magic and KLayout), LVS clean, antenna clean at 20/10/6 ns; typical-corner timing closes at 6 ns, slow corner at about 11 ns; 4 ns fails. Numbers and caveats in `NXD0_PROTOTYPE.md` section 6.
 - OpenLane via GitHub Actions (`.github/workflows/openlane.yml`) so no local Docker/PDK is needed; local Windows install failed on Python 3.14 (klayout/libparse have no wheels). Workflow is untested until its first run finishes.

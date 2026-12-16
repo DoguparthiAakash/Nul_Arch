@@ -6,7 +6,7 @@ name: openlane
 on:
   push:
     branches: [claude/transistor-level]
-    paths: ['rtl/**', 'prototype/openlane/**', '.github/workflows/openlane.yml']
+    paths: ['rtl/**', 'prototype/prog.hex', 'prototype/openlane/**', '.github/workflows/openlane.yml']
   workflow_dispatch:
 jobs:
   harden:
@@ -15,7 +15,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        period: [20, 10, 6, 4]
+        include:
+          - {tag: core, cfg: config.json, period: 20}
+          - {tag: core, cfg: config.json, period: 10}
+          - {tag: core, cfg: config.json, period: 6}
+          - {tag: chip, cfg: chip_config.json, period: 20}
+          - {tag: chip, cfg: chip_config.json, period: 10}
+          - {tag: chip, cfg: chip_config.json, period: 6}
+          - {tag: chip, cfg: chip_config.json, period: 4}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -28,20 +35,20 @@ jobs:
         run: |
           python - <<'PY'
           import json
-          c = json.load(open("config.json"))
+          c = json.load(open("${{ matrix.cfg }}"))
           c["CLOCK_PERIOD"] = ${{ matrix.period }}
           json.dump(c, open("config_run.json", "w"), indent=2)
           PY
-      - name: Run RTL to GDS (nulmini, XLEN=8)
+      - name: Run RTL to GDS (${{ matrix.tag }}, XLEN=8)
         working-directory: prototype/openlane
         # OpenLane starts its container with a TTY; CI has none, so provide one via `script`
         run: script -qec "openlane --dockerized config_run.json" /dev/null
-      - name: Headline metrics (period ${{ matrix.period }} ns)
+      - name: Headline metrics (${{ matrix.tag }}, period ${{ matrix.period }} ns)
         if: always()
         run: |
           f=$(ls -d prototype/openlane/runs/*/final/metrics.json 2>/dev/null | tail -1)
           if [ -z "$f" ]; then echo "no metrics.json produced"; exit 0; fi
-          echo "== period ${{ matrix.period }} ns =="
+          echo "== ${{ matrix.tag }} period ${{ matrix.period }} ns =="
           python - "$f" <<'PY'
           import json, sys
           m = json.load(open(sys.argv[1]))
@@ -56,5 +63,5 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: openlane-${{ matrix.period }}ns
+          name: openlane-${{ matrix.tag }}-${{ matrix.period }}ns
           path: prototype/openlane/runs
