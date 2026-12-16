@@ -20,7 +20,7 @@ re-checks it.
 | V0 QEMU model | Implemented; smoke tests pass |
 | NUL-X architecture specification | Written; no RTL or model |
 | Synthesizable chip top | Not implemented (NXD-1); NXD-0 prototype slice exists, see below |
-| NXD-0 prototype (RV-lite core + ROM + RAM) | RTL verified in simulation, gate-level and formal equivalence checked, synthesized to SKY130 pre-layout; no timing/layout yet |
+| NXD-0 prototype (RV-lite core + ROM + RAM) | RTL verified in simulation, gate-level and formal equivalence checked, synthesized to SKY130; core routed through OpenLane in CI with DRC/LVS clean (tool-reported), see NXD0_PROTOTYPE.md section 6; not fabricated |
 | GDSII, package, board, silicon | Not implemented |
 | Compiler, Linux, SDK | Not implemented |
 
