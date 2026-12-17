@@ -6,7 +6,7 @@
 **File**: `glacier_fusion_ultra_sim.py`
 
 Complete benchmark suite demonstrating:
-- ✅ 10-core CPU (4P + 6E) - 40K Geekbench
+- ✅ 10-core CPU (4P + 6E) - CPU perf not measured
 - ✅ 40-core GPU - 10 TFLOPS
 - ✅ 16-core NPU - 64 TOPS with 2:4 sparsity
 - ✅ 8-core TPU - 256 TOPS with TF32
@@ -102,7 +102,7 @@ python3 glacier_sdk.py
 ```
 ⚡ GLACIER FUSION ULTRA - BENCHMARK RESULTS ⚡
 
-🖥️  CPU:  40,000 Geekbench (2× Apple M1 Pro)
+🖥️  CPU:  performance not measured (simulator target)
 🎨 GPU:  10 TFLOPS (10,240 ALUs, 40 RT cores)
 🧠 NPU:  64 TOPS (2× speedup with sparsity)
 🔥 TPU:  256 TOPS (2× speedup with TF32)
@@ -116,7 +116,6 @@ python3 glacier_sdk.py
   ✅ MIG Support (multi-instance GPU)
   ✅ Ray Tracing (hardware accelerated)
 
-💰 Value: $999 (vs $30K NVIDIA H100!)
 ```
 
 ---

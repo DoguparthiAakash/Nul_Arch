@@ -138,7 +138,7 @@ class GlacierFusionUltra:
         print("\n🖥️  CPU CLUSTER (4P + 6E = 10 cores)")
         print("-" * 80)
         print(f"  Total Instructions:     {self.cpu_ops:,}")
-        print(f"  Geekbench Estimate:     40,000 (2× Apple M1 Pro)")
+        print(f"  CPU benchmark:          not measured (simulator only)")
         print(f"  P-Core Frequency:       4.0 GHz")
         print(f"  E-Core Frequency:       2.5 GHz")
         
@@ -176,8 +176,7 @@ class GlacierFusionUltra:
         print(f"  NPU (Inference):        64 TOPS")
         print(f"  TPU (Training):         256 TOPS")
         print(f"  Total AI:               320 TOPS ⭐")
-        print(f"  vs Apple M5:            8.4× better")
-        print(f"  vs NVIDIA H100:         16% (at 3% cost!)")
+        print(f"  (simulator target, not measured; no third-party comparison)")
         
         print("\n🏆 ADVANCED FEATURES")
         print("-" * 80)

@@ -6,7 +6,7 @@
 **File**: `glacier_fusion_ultra_sim.py`
 
 Complete benchmark demonstrating **320 TOPS AI** performance:
-- 10-core CPU (4P + 6E) - 40K Geekbench
+- 10-core CPU (4P + 6E) - CPU perf not measured
 - 40-core GPU - 10 TFLOPS
 - 16-core NPU - 64 TOPS with 2:4 sparsity
 - 8-core TPU - 256 TOPS with TF32
@@ -124,15 +124,12 @@ python3 glacier_sdk.py
 
 ## 📈 Performance Highlights
 
-- **CPU**: 40,000 Geekbench (2× Apple M1 Pro)
+- **CPU**: performance not measured (simulator target)
 - **GPU**: 10 TFLOPS (console-class)
-- **NPU**: 64 TOPS (8× Apple M5)
 - **TPU**: 256 TOPS (on-device training!)
 - **Total**: **320 TOPS AI** at $999
 
 **vs Competition**:
-- 8.4× better AI than Apple M5
-- 30× cheaper than NVIDIA H100
 - Only consumer SoC with training
 
 ---

@@ -52,7 +52,7 @@ The first silicon demonstrator, NXD-1, will not include:
 - a high-speed LPDDR/HBM PHY,
 - advanced packaging,
 - a full operating-system ecosystem,
-- Apple-class or leading-edge-node performance.
+- commercial-class or leading-edge-node performance.
 
 NUL-X is also not an ARM-compatible architecture. NUL-R uses RISC-V compatibility
 for the management and general-purpose execution environment. NUL-XE is the
@@ -788,7 +788,7 @@ The stretch objective is at least 2x performance per watt against a selected,
 clearly defined conventional baseline on at least one target workload. This is a
 research target, not an existing result or a universal guarantee.
 
-Do not compare simulated NUL results directly against measured Apple Silicon
+Do not compare simulated NUL results directly against measured commercial silicon
 results. Do not compare a small prototype against a product SoC without
 matching workloads, measurement boundaries, and implementation maturity.
 

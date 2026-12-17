@@ -143,7 +143,7 @@ this baseline.
 - A specification is not an implementation.
 - NXD-1 is a demonstrator, not a product SoC.
 - NXD-1 must not be described as secure, low-power, Linux-capable, or
-  Apple-class.
+  commercial-class.
 - No NUL-X performance, energy, area, or thermal claim is made in Phase 1.
 
 ## Next gate

@@ -2,7 +2,7 @@
 
 Updated 2026-12-02.
 
-Related: [Apple-class NUL SoC scoping study](APPLE_CLASS_SCOPING.md) and
+Related: [Commercial-class NUL SoC scoping study](COMMERCIAL_SOC_SCOPING.md) and
 [NUL-X architecture specification](NUL_X_SPEC.md). This document describes the
 recommended open-source de-risking path; it is not an advanced-node product
 plan.
@@ -12,11 +12,11 @@ plan.
 NUL V1 is RTL plus software simulation. There is no synthesis report, gate-level
 netlist, placed-and-routed database, GDSII, package, or fabricated chip yet.
 This document defines the first physical-design milestone and separates it from
-an Apple-class product program.
+an commercial-class product program.
 
-## What "like Apple" actually requires
+## What a commercial-class SoC actually requires
 
-Apple ships high-volume SoCs on advanced process nodes with custom CPU/GPU/NPU
+Commercial vendors ship high-volume SoCs on advanced process nodes with custom CPU/GPU/NPU
 blocks, custom standard-cell libraries and SRAMs, high-speed PHYs, advanced
 packaging, product validation, operating-system support, and very large
 engineering and manufacturing budgets. That is not a realistic next step for a
@@ -49,7 +49,7 @@ The recommended de-risking target is a test chip, not a phone-class SoC.
 
 SKY130 is chosen because it is open, documented, and supported by the
 open-source flow. It is not an advanced node and will not produce an
-Apple-class frequency, density, or energy result. It is the correct vehicle
+commercial-class frequency, density, or energy result. It is the correct vehicle
 for proving that NUL can become a physical chip.
 
 ## Deliverables
@@ -153,7 +153,7 @@ A physical layout is not "done" when it produces a GDSII. Each gate must pass:
   funded milestone, not a local build step.
 - **No analog/PHY work exists.** High-speed I/O, PLLs, DDR, and SerDes are not
   in scope for NUL-mini.
-- **Apple-class development is a product program.** It requires commercial
+- **commercial-class development is a product program.** It requires commercial
   PDKs, EDA licenses, IP agreements, custom libraries, packaging, validation,
   software, and a large team.
 

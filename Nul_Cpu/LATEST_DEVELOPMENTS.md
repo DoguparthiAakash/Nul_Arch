@@ -43,8 +43,6 @@
 
 **🏆 Key Achievements:**
 - Industry-leading 320 TOPS AI
-- 8× better than Apple M5
-- 30× cheaper than NVIDIA H100
 - Only consumer SoC with training
 - Complete development ecosystem
 

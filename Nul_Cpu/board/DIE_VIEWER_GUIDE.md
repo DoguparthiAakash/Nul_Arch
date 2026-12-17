@@ -30,8 +30,8 @@ xdg-open board/glacier_die_viewer.html
 - ✅ **4× HBM3 Stacks** (8GB each)
 - ✅ **System Fabric** (2048-bit ring bus)
 
-### Similar to NVIDIA GA100
-Just like the GA100 die shot shows all 128 SMs, this viewer shows all 74 compute units in Glacier Fusion Ultra with:
+### Die-view style
+Like a conventional die-shot illustration, this viewer shows all 74 compute units in Glacier Fusion Ultra with:
 - Individual core labels
 - Performance specifications
 - Interactive tooltips

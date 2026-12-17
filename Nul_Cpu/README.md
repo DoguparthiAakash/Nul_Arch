@@ -54,7 +54,7 @@
 
 ### 4. Glacier Fusion Ultra 🚀
 **Industry-Leading AI Performance**
-- **CPU**: 4P + 6E cores (40K Geekbench)
+- **CPU**: 4P + 6E cores (performance not measured)
 - **GPU**: 40 shader cores (10 TFLOPS)
 - **NPU**: 16 inference cores (64 TOPS)
 - **TPU**: 8 training cores (256 TOPS)
@@ -102,22 +102,11 @@
 
 ---
 
-## 🏆 Competitive Advantages
+## Design goals (not measured)
 
-### vs Apple
-- **Better AI**: 320 TOPS vs 38 TOPS (M5)
-- **On-Device Training**: TPU vs none
-- **Better Price**: $999 vs $2,999
-
-### vs NVIDIA
-- **Better Price/Perf**: $999 vs $30,000 (H100)
-- **Unified Platform**: CPU+GPU+NPU+TPU
-- **Consumer Friendly**: 250W vs 700W
-
-### vs AMD
-- **Better AI**: 320 TOPS vs 1300 TOPS (but $999 vs $15K!)
-- **Complete Platform**: Includes CPU
-- **On-Device Training**: Unique feature
+Figures in this project (TOPS, cores, power, price) are simulator or planning
+targets. They are not measured results and are not comparisons with any other
+company's product. See `docs/REFERENCES_AND_TRADEMARKS.md`.
 
 ---
 

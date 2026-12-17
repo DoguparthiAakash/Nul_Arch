@@ -137,7 +137,7 @@ class GlacierFusionPro:
         print(f"  ✅ On-Device Training:   TPU enables local model fine-tuning")
         print(f"  ✅ Privacy:              Data never leaves device")
         print(f"  ✅ 48 TOPS AI:           Industry-leading AI performance")
-        print(f"  ✅ Best Price/Perf:      $399 vs Apple M1 Pro $1,999")
+        print(f"  Planned price point:    $399 (planning figure, not a comparison)")
         
         print("\n" + "=" * 80)
 

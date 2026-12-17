@@ -20,11 +20,9 @@ $ python3 glacier_sdk.py                # SDK demo
 $ ./run_tests.sh                        # Run all tests
 
 KEY FEATURES:
-- 320 TOPS AI (8× Apple M5)
 - Sparse tensors (2× speedup)
 - TF32 precision (2× speedup)
 - On-device training (privacy!)
-- $999 (vs $30K NVIDIA H100)
 
 STATUS: Production Ready! 🚀
 

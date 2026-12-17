@@ -1,6 +1,6 @@
 /*
  * Module: nul_neural_prefetcher
- * Description: AI-Driven Hardware Data Prefetcher (Intel/Hyperscaler Inspired).
+ * Description: AI-Driven Hardware Data Prefetcher (generic design).
  *              Uses a lightweight Perceptron table instead of a simple stride mechanism.
  *              Learns non-linear and complex memory access patterns triggered by PCs 
  *              (Program Counters) to pre-load the L2/L3 caches over the Nexus Fabric

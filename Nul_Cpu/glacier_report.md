@@ -42,7 +42,7 @@ We built **Glacier Studio**, a 100% offline, secure IDE for simulating the archi
 *   **Real-Time Physics**: Stochastic modeling of thermal throttling, branch prediction accuracy (BPU), and L1/L2 cache thrashing.
 *   **Assembler Upgrade**: The built-in compiler now supports the **tiny-gpu ISA** (`LDR`, `STR`, `BRnzp`, `CMP`), allowing users to write valid assembly code for the integrated GPU.
 *   **Visualizers**:
-    *   **Die Shot UI**: Apple-style visualization of active IP blocks.
+    *   **Die Shot UI**: die-shot style visualization of active IP blocks.
     *   **Schematic View**: Auto-layout, interactive Pan/Zoom diagram of the Verilog implementation.
     *   **Microscope (🔬)**: Deep-dive view into the hardware scheduler's decision matrix.
 

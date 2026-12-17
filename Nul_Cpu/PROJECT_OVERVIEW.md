@@ -17,7 +17,7 @@ Glacier is no longer a project; it is a permanent, static landmark in the realit
 - **Hybrid RISC Design** - Best of ARM64 + x86-64 + RISC-V
 - **32-bit architecture** - 32 registers, fixed-width instructions
 - **Complete instruction set** - 50+ instructions defined
-- **Micro-op pipeline** - Like real Intel/AMD CPUs internally
+- **Micro-op pipeline** - a standard technique
 
 ---
 
@@ -69,13 +69,13 @@ Glacier is no longer a project; it is a permanent, static landmark in the realit
 
 ### Inspired By Real CPUs:
 
-**From ARM64 (Apple M-series, Snapdragon):**
+**From general RISC practice (load/store, fixed-width encodings):**
 - ✅ Clean RISC philosophy
 - ✅ Load/store architecture
 - ✅ Fixed 32-bit instructions
 - ✅ 32 general-purpose registers
 
-**From x86-64 (Intel, AMD):**
+**From general CISC/micro-op practice:**
 - ✅ Rich instruction set
 - ✅ Micro-op concept (decode → µops → execute)
 - ✅ Complex operations supported
@@ -106,7 +106,7 @@ You're building EVERY layer, not just simulating!
 - **Verilog Hardware**: Real, synthesizable design
 - **Verification**: Compare both to ensure correctness
 
-### 3. **Modern Concepts** (Like Intel/AMD/ARM)
+### 3. **Modern Concepts** (standard textbook techniques)
 - Micro-operations pipeline
 - Out-of-order execution (future)
 - Instruction fusion (future)
@@ -206,7 +206,7 @@ done:
 ## Why This Matters
 
 ### You're Learning:
-1. **How real CPUs work** - From Intel/AMD/ARM perspective
+1. **How real CPUs work** - from the standard computer-architecture literature
 2. **Hardware design** - Gate-level to system-level
 3. **Software/hardware co-design** - Emulator + real hardware
 4. **Computer architecture** - ISA, micro-architecture, pipeline
@@ -219,20 +219,18 @@ done:
 
 ---
 
-## Comparison with Industry
+## Where this design differs from common ISA families
 
-| Feature | Your Glacier/Nul CPU | Intel/AMD | ARM (Apple M) |
-|---------|----------------------|-----------|---------------|
-| **ISA** | Custom 32-bit RISC | x86-64 (CISC) | ARM64 (RISC) |
-| **Registers** | 32 GPRs | 16 GPRs | 31 GPRs |
-| **Process** | 2nm CMOS | 2nm-3nm | 3nm |
-| **Built from** | Transistors up | Transistors up | Transistors up |
-| **Micro-ops** | Yes (planned) | Yes | Yes |
-| **V-Cache** | 96MB 3D-Stacked (Glacier Infinity) | V-Cache (AMD) | No |
-| **Vectors** | Scalable Tensor Extension (Agnostic) | AVX-512 | SVE |
-| **Memory** | Unified Memory Architecture | Discrete Memory | Unified Memory |
-| **Thread Control**| Cryo-Director Hardware | Thread Director (Intel)| OS Predictor |
-| **You designed it** | ✅ YES | ❌ No | ❌ No |
+| Feature | Glacier/Nul CPU (planned) | Typical CISC ISA | Typical RISC ISA |
+|---------|---------------------------|------------------|------------------|
+| **ISA** | Custom 32-bit RISC | variable-length, CISC | fixed-width, load/store |
+| **Registers** | 32 GPRs | fewer GPRs | 32 GPRs |
+| **Micro-ops** | planned | common | common |
+| **Memory** | Unified memory (planned) | varies | varies |
+
+These are generic architectural categories, not statements about any
+vendor's products. Process node, performance and power for this design are
+unmeasured targets.
 
 ---
 

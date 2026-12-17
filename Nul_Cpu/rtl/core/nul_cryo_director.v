@@ -1,6 +1,6 @@
 /*
  * Module: nul_cryo_director
- * Description: Hardware Thread Director (Inspired by Intel Thread Director)
+ * Description: Hardware Thread Director (generic hardware thread-scheduling hint unit)
  *              Analyzes running thread behavior over 1ms (or defined cycle) windows.
  *              Emits a 4-bit Workload Class ID to guide the OS scheduler safely
  *              between P-Cores and E-Cores (or P-Mode and E-Mode within the same core).

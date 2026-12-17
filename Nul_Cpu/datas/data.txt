@@ -4,7 +4,7 @@
 
 PART 1: CONTEXT & LIMITATIONS
 ================================================================================
-Why You Cannot Access Commercial Silicon Layouts (Intel/AMD/ARM):
+Why You Cannot Access Commercial Silicon Layouts (commercial vendors):
 --------------------------------------------------------------------------------
 1. Trade Secrets:
    - Silicon Layouts (GDSII) and Transistor-level designs are strictly protected 

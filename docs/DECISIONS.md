@@ -468,17 +468,17 @@ invalidated by a Phase 1 change.
 ## 2026-12-02: Documentation truth reset
 
 - Legacy Glacier marketing pages, die viewers, board renderings, and conceptual RTL are historical artifacts, not evidence of a product, chip, layout, or performance result.
-- No document may claim production readiness, TOPS, process node, die area, Apple/NVIDIA competitiveness, or silicon results without a fabricated and measured device.
+- No document may claim production readiness, TOPS, process node, die area, competitiveness with commercial products, or silicon results without a fabricated and measured device.
 - The current evidence is limited to the V0/V1 functional tests and QEMU V0 smoke tests recorded in [NUL_BASELINE.md](NUL_BASELINE.md).
 - Update [STATUS.md](STATUS.md), [TODO.md](TODO.md), and the affected legacy pages when a claim is corrected.
 
-## 2026-12-02: Physical design is gated by an Apple-class scoping study
+## 2026-12-02: Physical design is gated by an commercial-class scoping study
 
-- Treat "Apple-like" as a long-term product ambition, not the next engineering step. Apple-class SoCs require advanced-node PDKs, commercial EDA, custom libraries, SRAM/PHY IP, packaging, validation, software, volume manufacturing, and a large team.
-- Make the active deliverable a scoping study: product requirements, funding case, foundry/PDK access, EDA and IP strategy, verification/DFT, packaging, software, staffing, and go/no-go gates. See [APPLE_CLASS_SCOPING.md](APPLE_CLASS_SCOPING.md).
-- Keep a small open SKY130 test chip as the recommended technical de-risking path, not as an Apple-class substitute. It would prove RTL-to-GDSII, pads, memory integration, packaging, and board bring-up with open tools. See [PHYSICAL_DESIGN.md](PHYSICAL_DESIGN.md).
+- Treat "commercial-class" as a long-term product ambition, not the next engineering step. commercial-class SoCs require advanced-node PDKs, commercial EDA, custom libraries, SRAM/PHY IP, packaging, validation, software, volume manufacturing, and a large team.
+- Make the active deliverable a scoping study: product requirements, funding case, foundry/PDK access, EDA and IP strategy, verification/DFT, packaging, software, staffing, and go/no-go gates. See [COMMERCIAL_SOC_SCOPING.md](COMMERCIAL_SOC_SCOPING.md).
+- Keep a small open SKY130 test chip as the recommended technical de-risking path, not as an commercial-class substitute. It would prove RTL-to-GDSII, pads, memory integration, packaging, and board bring-up with open tools. See [PHYSICAL_DESIGN.md](PHYSICAL_DESIGN.md).
 - Do not start advanced-node layout until commercial PDK/EDA/IP access, funding, team, and product requirements exist. A GDSII without those prerequisites is not a credible product milestone.
-- Do not describe simulation cycles, estimated area, or a test-chip result as Apple-class performance, power, or silicon evidence.
+- Do not describe simulation cycles, estimated area, or a test-chip result as commercial-class performance, power, or silicon evidence.
 
 ## 2026-12-02: Add NUL Hybrid V1 as a parallel prototype
 

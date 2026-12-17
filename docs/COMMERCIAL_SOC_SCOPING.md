@@ -1,10 +1,10 @@
-# Apple-class NUL SoC scoping study
+# Commercial-class NUL SoC scoping study
 
 Updated 2026-12-02.
 
 ## 1. Purpose
 
-This document scopes what it would take to develop an Apple-class physical chip
+This document scopes what it would take to develop an commercial-class physical chip
 program around NUL. It is a requirements and feasibility study, not a claim
 that the current repository can produce an advanced-node GDSII.
 
@@ -15,16 +15,16 @@ The short conclusion:
 
 - NUL V1 can become a real manufactured test chip using an open PDK and
   open-source EDA.
-- An Apple-class product SoC is a different category of program. It requires
+- An commercial-class product SoC is a different category of program. It requires
   commercial advanced-node PDK access, a complete EDA and IP stack, a large
   engineering organization, product software, packaging, validation, and
   volume-manufacturing relationships.
 - The current environment has none of the commercial advanced-node
   prerequisites. Advanced-node layout work cannot start here.
 
-## 2. What "Apple-class" means
+## 2. What "commercial-class" means
 
-Apple does not simply place and route a CPU core. An Apple-class product is a
+A commercial SoC vendor does not simply place and route a CPU core. A commercial-class product is a
 complete system on a leading-edge process, usually including:
 
 - high-performance and high-efficiency CPU cores,
@@ -40,7 +40,7 @@ complete system on a leading-edge process, usually including:
 - a compiler, operating system, drivers, frameworks, and developer tools,
 - a supply chain, test program, yield ramp, and product validation organization.
 
-The physical layout is only one deliverable in that chain. Apple's advantage is
+The physical layout is only one deliverable in that chain. A commercial vendor's advantage is
 the integration of all of these pieces at high volume, not a single routing
 step.
 
@@ -64,7 +64,7 @@ This is a useful architecture prototype. It is not a product SoC.
 
 ## 4. Gap analysis
 
-| Capability | NUL V1 | Apple-class requirement |
+| Capability | NUL V1 | commercial-class requirement |
 | --- | --- | --- |
 | Process | None; simulation only | Leading-edge foundry node under NDA |
 | PDK | None | Qualified PDK, corners, DRC/LVS decks, EM/IR models |
@@ -179,7 +179,7 @@ SKY130, with a real SRAM/ROM subsystem, pads, UART/GPIO, and a working board.
 This proves RTL-to-GDSII, packaging, and bring-up without advanced-node cost.
 See [PHYSICAL_DESIGN.md](PHYSICAL_DESIGN.md).
 
-This is not an Apple-class chip. It is a way to validate the team and flow.
+This is not an commercial-class chip. It is a way to validate the team and flow.
 
 ### Stage 3: Commercial-node test chip
 
@@ -237,7 +237,7 @@ Choose one of these tracks explicitly:
 
 - **Track A: De-risking test chip.** Build NUL-mini on SKY130 and take it through
   GDSII and board bring-up. This is executable with open tools.
-- **Track B: Apple-class program scoping.** Define the product, secure partners
+- **Track B: commercial-class program scoping.** Define the product, secure partners
   and funding, and build the organization before any advanced-node layout.
 - **Track C: Architecture-first research.** Improve NUL's CPU/SoC architecture
   and software stack while deferring physical design.
@@ -249,6 +249,6 @@ with layout; it starts with product definition and commercial access.
 ## 11. Evidence limits
 
 This is a planning document. It contains no area, frequency, power, thermal,
-yield, cost, schedule, or silicon result for an Apple-class NUL SoC. Any such
+yield, cost, schedule, or silicon result for an commercial-class NUL SoC. Any such
 claim requires a funded program, qualified PDK, commercial EDA, IP, fabrication,
 and measurement.

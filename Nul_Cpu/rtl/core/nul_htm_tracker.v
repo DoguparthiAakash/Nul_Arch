@@ -1,6 +1,6 @@
 /*
  * Module: nul_htm_tracker
- * Description: Hardware Transactional Memory (HTM) Subsystem (Intel TSX Inspired).
+ * Description: Hardware Transactional Memory (HTM) Subsystem (generic transactional-memory concept).
  *              - Tracks speculative Read and Write sets for a hardware thread.
  *              - Listens to the Nexus coherent bus for cache invalidations from other cores.
  *              - If another core writes to a cache line in our Read/Write set,

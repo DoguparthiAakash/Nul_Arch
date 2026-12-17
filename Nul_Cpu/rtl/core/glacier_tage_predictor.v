@@ -2,7 +2,7 @@
  * Module: glacier_tage_predictor
  * Description: TAGE (TAgged GEometric history) Branch Predictor
  *              5 history lengths for 99%+ prediction accuracy
- *              Matches Intel Skylake / AMD Zen class predictors
+ *              TAGE-style predictor (published academic technique); no performance claim
  */
 module glacier_tage_predictor #(
     parameter NUM_TABLES = 5,       // Base + 4 tagged tables

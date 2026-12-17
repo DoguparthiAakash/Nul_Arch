@@ -10,6 +10,7 @@ Evidence labels: Specified, Modeled, Implemented, Verified, Synthesized,
 Fabricated, Measured. Nothing here is Fabricated or Measured.
 
 ## 2026-12-17
+- Reference cleanup: removed named-vendor comparisons and benchmark claims, renamed the Apple-class scoping doc to `COMMERCIAL_SOC_SCOPING.md`, neutralized vendor mentions in RTL comments and docs, added `docs/REFERENCES_AND_TRADEMARKS.md`. `baselines/` untouched.
 - Consolidation: everything is now on `main`. Merged `claude/transistor-level`, `claude/spec-annex-review`, `claude/spec-revision` and `codex/rv32i-baseline` (history kept). Conflicts: annex and TODO took the annex-review versions; the second spec-revision draft is kept as `docs/reports/SPEC_REVISION_PROPOSAL_ALT.md`; the Codex RV32I core differs from `Nul_Cpu/` file by file, so its changed files are kept in `baselines/rv32i_codex/` (see `baselines/README.md`) and are not reconciled. Owner decision: `Nul_Cpu/` is the canonical core; `baselines/rv32i_codex/` is a reference archive. The old branches are left in place and can be deleted. The OpenLane workflow now triggers on `main`.
 
 ## 2026-12-17

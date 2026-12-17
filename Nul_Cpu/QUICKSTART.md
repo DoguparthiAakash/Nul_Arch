@@ -42,7 +42,7 @@ python3 glacier_sdk.py
 ## 🎯 Performance
 
 **Glacier Fusion Ultra**:
-- CPU: 40K Geekbench
+- CPU: CPU perf not measured
 - GPU: 10 TFLOPS
 - AI: **320 TOPS**
 - Memory: 32GB HBM3 (1 TB/s)

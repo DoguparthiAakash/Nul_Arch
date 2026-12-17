@@ -61,7 +61,7 @@ expected results.
 - [docs/NUL_V1_ARCHITECTURE.html](docs/NUL_V1_ARCHITECTURE.html) - visual V1
   block diagram.
 - [docs/PHYSICAL_DESIGN.md](docs/PHYSICAL_DESIGN.md) - SKY130 de-risking plan.
-- [docs/APPLE_CLASS_SCOPING.md](docs/APPLE_CLASS_SCOPING.md) - commercial
+- [docs/COMMERCIAL_SOC_SCOPING.md](docs/COMMERCIAL_SOC_SCOPING.md) - commercial
   advanced-node scoping study.
 
 ## Evidence rules

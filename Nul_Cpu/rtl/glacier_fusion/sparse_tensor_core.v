@@ -1,6 +1,6 @@
 // ============================================================================
 // Glacier Fusion Ultra - Sparse Tensor Core
-// 2:4 Structured Sparsity Support (NVIDIA Innovation)
+// 2:4 Structured Sparsity Support (published technique)
 // ============================================================================
 
 module sparse_tensor_core_64x64 #(

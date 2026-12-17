@@ -1,7 +1,7 @@
 /*
  * Module: nul_snn_coprocessor
  * Description: Spiking Neural Network (SNN) Neuromorphic Coprocessor.
- *              - Inspired by biological brains and Intel Loihi.
+ *              - Inspired by biological spiking neural networks.
  *              - Operates on asynchronous electronic "spikes" instead of rigid clocks.
  *              - Evaluates Leaky Integrate-and-Fire (LIF) neuron models.
  *              - Achieves absolute extreme power efficiency (microwatts) for AI 

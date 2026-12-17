@@ -1,4 +1,4 @@
-FULL CPU DESIGN TOOLCHAIN (APPLE / INTEL / AMD CLASS)
+FULL CPU DESIGN TOOLCHAIN (COMMERCIAL-CLASS FLOWS)
 
 This file lists the complete set of software tools used to design a full production-grade CPU, with official links.
 
@@ -139,5 +139,5 @@ https://www.intel.com/content/www/us/en/foundry-services.html
 END OF FILE
 ==============================
 
-Note: Apple, Intel, and AMD all use this same class of tools. Their advantage comes from internal simulators, massive verification teams, and CPU–OS co-design—not from secret software.
+Note: Commercial CPU vendors use this same class of tools. Their advantage comes from internal simulators, massive verification teams, and CPU–OS co-design—not from secret software.
 

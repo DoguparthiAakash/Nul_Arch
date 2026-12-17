@@ -208,7 +208,7 @@ Deliverables:
 
 Exit criteria:
 
-- the decision gates in [APPLE_CLASS_SCOPING.md](APPLE_CLASS_SCOPING.md) are
+- the decision gates in [COMMERCIAL_SOC_SCOPING.md](COMMERCIAL_SOC_SCOPING.md) are
   satisfied,
 - a commercial-node test chip is funded,
 - the organization can support the program.

@@ -179,7 +179,7 @@ Not reusable as evidence:
    be created before NUL-X development.
 2. **Legacy documentation makes unsupported product claims.** `Nul_Cpu/README.md`,
    `PROJECT_OVERVIEW.md`, `LATEST_DEVELOPMENTS.md`, and the board/die viewer
-   claim production readiness, 320 TOPS, 3 nm, 400 mm², and Apple/NVIDIA
+   claim production readiness, 320 TOPS, 3 nm, 400 mm², and commercial-product
    competitiveness. No such silicon, layout, measurement, or product exists.
    These files are now marked historical.
 

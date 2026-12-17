@@ -125,7 +125,7 @@ def create_enhanced_schematic(project_name):
     (date "2026-01-27")
     (rev "2.0")
     (company "Glacier Computing")
-    (comment 1 "320 TOPS AI | 10 TFLOPS GPU | 40K Geekbench")
+    (comment 1 "320 TOPS AI | 10 TFLOPS GPU | CPU perf not measured")
     (comment 2 "10-core CPU (4P+6E) | 40-core GPU | 16 NPU | 8 TPU")
     (comment 3 "32GB HBM3 | 1 TB/s | Sparse Tensors | TF32")
   )

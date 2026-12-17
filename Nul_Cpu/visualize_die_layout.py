@@ -2,7 +2,7 @@
 """
 Glacier Fusion Ultra - Die Layout Visualizer
 Interactive visualization of chip internal architecture
-Similar to NVIDIA GA100 die shot visualization
+Die-shot style visualization
 """
 
 import matplotlib.pyplot as plt
@@ -259,7 +259,7 @@ class GlacierDieVisualizer:
         TDP: 250W (350W burst)
         
         Performance:
-        • CPU: 40K Geekbench
+        • CPU: CPU perf not measured
         • GPU: 10 TFLOPS
         • AI: 320 TOPS
         • Memory: 1 TB/s
@@ -285,7 +285,7 @@ class GlacierDieVisualizer:
 
 if __name__ == "__main__":
     print("\n🔬 Generating Glacier Fusion Ultra Die Layout...")
-    print("   Similar to NVIDIA GA100 visualization\n")
+    print("   Die-shot style visualization\n")
     
     visualizer = GlacierDieVisualizer()
     visualizer.save_and_show('board/glacier_die_layout.png')

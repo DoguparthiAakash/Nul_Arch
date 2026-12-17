@@ -14,7 +14,7 @@
 - **Cryo-Cool Thermal Management**: Advanced thermal-aware scheduling and dark silicon utilization.
 
 **Performance Goals**:
-- **IPC**: +25% vs current gen (Zen 5/Raptor Lake).
+- **IPC**: target to be set against a measured in-house baseline (no third-party comparison).
 - **Efficiency**: 60% reduction in energy per instruction in E-Mode.
 - **Thermals**: 30% reduction in peak die temperature at iso-performance.
 

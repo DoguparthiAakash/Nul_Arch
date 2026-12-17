@@ -90,7 +90,7 @@ Updated 2026-12-04.
 25. Complete the NUL-mini SKY130 test chip: SRAM/ROM, pads, floorplan,
     placement, CTS, routing, DRC/LVS, GDSII.
 26. Build the package and board, then bring up silicon.
-27. Complete the Apple-class scoping study: product requirements, funding,
+27. Complete the commercial-class scoping study: product requirements, funding,
     PDK/EDA/IP access, staffing, and go/no-go gates.
 28. Do not start advanced-node layout until the commercial prerequisites and a
     de-risking test chip exist.
