@@ -5,7 +5,7 @@
 name: openlane
 on:
   push:
-    branches: [claude/transistor-level]
+    branches: [main]
     paths: ['rtl/**', 'prototype/prog.hex', 'prototype/openlane/**', '.github/workflows/openlane.yml']
   workflow_dispatch:
 jobs:
