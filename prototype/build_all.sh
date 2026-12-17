@@ -6,9 +6,9 @@ cd "$(dirname "$0")/.."
 LIB=${1:?usage: build_all.sh <sky130_fd_sc_hd__tt_025C_1v80.lib>}
 echo "== transistor-level tests"; python3 -m unittest discover -s circuits -p "test_*.py" 2>&1 | tail -3
 for X in 8 32; do
-  echo "== XLEN=$X: RTL vs reference";   for S in 1 2 3; do XLEN=$X python3 prototype/rtl_check.py $S 500 rtl | tail -1; done
+  echo "== XLEN=$X: RTL vs reference";   for S in 0 1 2 3; do XLEN=$X python3 prototype/rtl_check.py $S 500 rtl | tail -1; done
   echo "== XLEN=$X: synthesize";         ./prototype/synth_sky130.sh nulmini $X "$LIB" && grep "Chip area" prototype/synth_nulmini_$X.stat
-  echo "== XLEN=$X: gate-level sim";     XLEN=$X python3 prototype/rtl_check.py 1 500 gate "$LIB" | tail -1
+  echo "== XLEN=$X: gate-level sim";     for S in 0 1; do XLEN=$X python3 prototype/rtl_check.py $S 500 gate "$LIB" | tail -1; done
   echo "== XLEN=$X: formal equivalence"; sh prototype/equiv.sh "$LIB" $X | tail -1
 done
 echo "== top-level MMIO test"; for X in 8 32; do XLEN=$X python3 prototype/top_check.py | tail -1; done

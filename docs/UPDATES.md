@@ -9,6 +9,10 @@ merged or deleted by the owner.
 Evidence labels: Specified, Modeled, Implemented, Verified, Synthesized,
 Fabricated, Measured. Nothing here is Fabricated or Measured.
 
+## 2026-12-18
+- NUL-mini rev 3 (adds bne/blt/bge/bltu/bgeu and jalr): RTL vs reference (incl. directed branch seed 0 that kills four injected mutations), gate-level sim, formal equivalence at XLEN 8 and 32 all pass. Synthesized cell area (SKY130 HD): 5,497 um^2 (XLEN=8), 21,840 um^2 (XLEN=32) vs rev 2 5,172 / 20,844.
+- QEMU co-simulation (`qemu/`): 7 kernels (fib, checksum, bsort, gcd, mulloop, primes, calls) run on `qemu-system-riscv32 -M virt` and on the NUL RTL (and on the synthesized gate netlist); final RAM and registers match each other and an independent Python oracle; retired-instruction count from the QEMU trace equals RTL cycles (single-cycle core, CPI 1). A broken `bne` is caught. QEMU is functional only; it gives no timing and no CPU performance comparison.
+
 ## 2026-12-17
 - Reference cleanup: removed named-vendor comparisons and benchmark claims, renamed the Apple-class scoping doc to `COMMERCIAL_SOC_SCOPING.md`, neutralized vendor mentions in RTL comments and docs, added `docs/REFERENCES_AND_TRADEMARKS.md`. `baselines/` untouched.
 - Consolidation: everything is now on `main`. Merged `claude/transistor-level`, `claude/spec-annex-review`, `claude/spec-revision` and `codex/rv32i-baseline` (history kept). Conflicts: annex and TODO took the annex-review versions; the second spec-revision draft is kept as `docs/reports/SPEC_REVISION_PROPOSAL_ALT.md`; the Codex RV32I core differs from `Nul_Cpu/` file by file, so its changed files are kept in `baselines/rv32i_codex/` (see `baselines/README.md`) and are not reconciled. Owner decision: `Nul_Cpu/` is the canonical core; `baselines/rv32i_codex/` is a reference archive. The old branches are left in place and can be deleted. The OpenLane workflow now triggers on `main`.

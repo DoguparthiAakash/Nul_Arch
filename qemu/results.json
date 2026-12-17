@@ -1,0 +1,20 @@
+[
+ {
+  "kernel": "fib",
+  "static_insns": 14,
+  "dyn_insns_qemu": 147,
+  "rtl_cycles": 14,
+  "ram_match_rtl_qemu_oracle": false,
+  "regs_match_rtl_qemu": false,
+  "count_match": false
+ },
+ {
+  "kernel": "gcd",
+  "static_insns": 70,
+  "dyn_insns_qemu": 188,
+  "rtl_cycles": 188,
+  "ram_match_rtl_qemu_oracle": true,
+  "regs_match_rtl_qemu": true,
+  "count_match": true
+ }
+]

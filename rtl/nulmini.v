@@ -1,7 +1,8 @@
-// NUL-mini rev 2: RV-lite single-cycle core (Specified).
-// Subset: add sub and or xor, addi andi ori xori, beq, lw, sw, lui, jal.
+// NUL-mini rev 3: RV-lite single-cycle core (Specified).
+// Subset: add sub and or xor, addi andi ori xori, beq bne blt bge bltu bgeu,
+// lw, sw, lui, jal, jalr. (rev 3 added bne/blt/bge/bltu/bgeu and jalr.)
 // 8 registers (low 3 bits of each 5-bit field), x0 reads zero. Word-only data
-// access: address low 2 bits ignored. No jalr/CSR/traps/misalignment checks.
+// access: address low 2 bits ignored. No CSR/traps/misalignment checks.
 // Data memory is external and combinational-read, synchronous-write:
 //   dmem_addr = rs1 + imm (I-type for lw, S-type for sw); dmem_we pulses with sw.
 module nulmini #(parameter XLEN = 8) (
@@ -31,6 +32,7 @@ module nulmini #(parameter XLEN = 8) (
     wire is_sw  = (opc == 7'b0100011);
     wire is_lui = (opc == 7'b0110111);
     wire is_jal = (opc == 7'b1101111);
+    wire is_jalr = (opc == 7'b1100111) & (f3 == 3'b000);
 
     wire [31:0] imm_i = {{20{inst[31]}}, inst[31:20]};
     wire [31:0] imm_s = {{20{inst[31]}}, inst[31:25], inst[11:7]};
@@ -58,11 +60,26 @@ module nulmini #(parameter XLEN = 8) (
     wire [XLEN-1:0] pc4 = pc + {{(XLEN-3){1'b0}}, 3'd4};
     wire [XLEN-1:0] wb = is_lw  ? dmem_rdata :
                          is_lui ? imm_u[XLEN-1:0] :
-                         is_jal ? pc4 : y;
-    wire we    = (is_op | is_imm | is_lw | is_lui | is_jal) & (rd != 0);
-    wire taken = is_br & (f3 == 3'b000) & (r1 == r2);
-    wire [XLEN-1:0] pc_next = taken  ? pc + imm_b[XLEN-1:0] :
-                              is_jal ? pc + imm_j[XLEN-1:0] : pc4;
+                         (is_jal | is_jalr) ? pc4 : y;
+    wire we    = (is_op | is_imm | is_lw | is_lui | is_jal | is_jalr) & (rd != 0);
+    wire eq  = (r1 == r2);
+    wire ltu = (r1 < r2);
+    wire lts = ($signed(r1) < $signed(r2));
+    reg  cond;
+    always @* case (f3)
+        3'b000: cond = eq;
+        3'b001: cond = ~eq;
+        3'b100: cond = lts;
+        3'b101: cond = ~lts;
+        3'b110: cond = ltu;
+        3'b111: cond = ~ltu;
+        default: cond = 1'b0;
+    endcase
+    wire taken = is_br & cond;
+    wire [XLEN-1:0] jr_t = (r1 + imm_i[XLEN-1:0]) & ~{{(XLEN-1){1'b0}}, 1'b1};
+    wire [XLEN-1:0] pc_next = taken   ? pc + imm_b[XLEN-1:0] :
+                              is_jal  ? pc + imm_j[XLEN-1:0] :
+                              is_jalr ? jr_t : pc4;
 
     assign dmem_addr  = r1 + (is_sw ? imm_s[XLEN-1:0] : imm_i[XLEN-1:0]);
     assign dmem_wdata = r2;

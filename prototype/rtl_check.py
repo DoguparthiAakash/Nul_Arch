@@ -36,8 +36,19 @@ def jal(rd, off):
         ((o >> 12) & 0xFF) << 12 | rd << 7 | 0x6F
 
 
+def bcc(op, rs1, rs2, off):
+    f3 = {"beq": 0, "bne": 1, "blt": 4, "bge": 5, "bltu": 6, "bgeu": 7}[op]
+    o = off & 0x1FFF
+    return ((o >> 12) & 1) << 31 | ((o >> 5) & 0x3F) << 25 | rs2 << 20 | rs1 << 15 | f3 << 12 | \
+        ((o >> 1) & 0xF) << 8 | ((o >> 11) & 1) << 7 | 0x63
+
+
+def jalr(rd, rs1, imm):
+    return (imm & 0xFFF) << 20 | rs1 << 15 | rd << 7 | 0x67
+
+
 def ref_step(regs, pc, ins, mem):
-    """Reference semantics of NUL-mini rev 2 for the current XLEN."""
+    """Reference semantics of NUL-mini rev 3 for the current XLEN."""
     opc, rd, f3 = ins & 0x7F, (ins >> 7) & 7, (ins >> 12) & 7
     rs1, rs2 = (ins >> 15) & 7, (ins >> 20) & 7
     rv = lambda r: 0 if r == 0 else regs[r]
@@ -65,7 +76,16 @@ def ref_step(regs, pc, ins, mem):
                    ((ins >> 21) & 0x3FF) << 1, 21) & M
         wr(nxt)
         nxt = (pc + imm_j) & M
-    elif opc == 0x63 and f3 == 0 and rv(rs1) == rv(rs2):
+    elif opc == 0x67 and f3 == 0:
+        t = (rv(rs1) + imm_i) & M & ~1
+        wr(nxt)
+        nxt = t
+    elif opc == 0x63:
+        a, b = rv(rs1), rv(rs2)
+        c = {0: a == b, 1: a != b, 4: sx(a, XLEN) < sx(b, XLEN), 5: sx(a, XLEN) >= sx(b, XLEN),
+             6: a < b, 7: a >= b}.get(f3, False)
+        if not c:
+            return regs, nxt, mem
         imm_b = sx(((ins >> 31) & 1) << 12 | ((ins >> 7) & 1) << 11 | ((ins >> 25) & 0x3F) << 5 |
                    ((ins >> 8) & 0xF) << 1, 13) & M
         nxt = (pc + imm_b) & M
@@ -134,6 +154,21 @@ int main(int argc, char** argv) {
 '''
 
 
+def directed_branches():
+    """Seed 0: every branch op on operand pairs that separate signed/unsigned/eq/ne.
+    Each op adds a distinct power of two to x3 only when taken, so any op that
+    decides wrongly changes the signature."""
+    prog = []
+    for a, b in [(-1, 1), (1, -1), (5, 5), (1, 2)]:
+        prog += [i_type("addi", 1, 0, a), i_type("addi", 2, 0, b)]
+        for k, op in enumerate(["beq", "bne", "blt", "bge", "bltu", "bgeu"]):
+            prog += [bcc(op, 1, 2, 8), i_type("addi", 3, 3, 1 << k)]
+        prog.append(sw(3, 0, 4 * len(prog) % 256))
+    prog += [jalr(4, 0, 4 * len(prog) + 8), i_type("addi", 5, 0, 99)]   # jalr skips the addi
+    prog += [jal(0, 0)] * (64 - len(prog))
+    return prog
+
+
 def make_program(rng):
     prog = []
     for r in range(1, 8):          # seed registers (lui+addi gives full-width values at XLEN=32)
@@ -147,7 +182,7 @@ def make_program(rng):
         elif kind == 1:
             prog.append(i_type(rng.choice(["addi", "andi", "ori", "xori"]), rd, a, rng.randrange(-2048, 2048)))
         elif kind == 2:
-            prog.append(beq(a, b, rng.choice([4, 8, 12, 16, 60, -8])))
+            prog.append(bcc(rng.choice(["beq", "bne", "blt", "bge", "bltu", "bgeu"]), a, b, rng.choice([4, 8, 12, 16, 60, -8])))
         elif kind == 3:
             prog.append(sw(b, 0, 4 * rng.randrange(64)))
         elif kind == 4:
@@ -157,7 +192,9 @@ def make_program(rng):
         elif kind == 6:
             prog.append(lw(rd, a, rng.randrange(-2048, 2048)))
         else:
-            prog.append(jal(rd, rng.choice([4, 8, 12, 20, -8, -16, 40])) if rng.random() < .5
+            x = rng.random()
+            prog.append(jal(rd, rng.choice([4, 8, 12, 20, -8, -16, 40])) if x < .35
+                        else jalr(rd, a, rng.choice([0, 4, 8, 13, -4, 36])) if x < .6
                         else lui(rd, rng.getrandbits(20)))
     return prog
 
@@ -165,7 +202,7 @@ def make_program(rng):
 def main():
     seed = int(sys.argv[1]) if len(sys.argv) > 1 else 1
     cycles = int(sys.argv[2]) if len(sys.argv) > 2 else 300
-    prog = make_program(random.Random(seed))
+    prog = directed_branches() if seed == 0 else make_program(random.Random(seed))
     tmp = tempfile.mkdtemp(prefix="nxd0_")
     with open(f"{tmp}/prog.hex", "w") as f:
         f.write("\n".join(f"{w:08x}" for w in prog) + "\n")

@@ -2,8 +2,8 @@
 
 What this is: the synthesized core placed with the **real SKY130 HD standard-cell
 layouts** (GDS polygons), so you can see the design at mask-layer level. Cell
-area of the placed block equals the synthesis area exactly (5,172 um^2
-at XLEN=8, 20,844 um^2 at XLEN=32), which cross-checks the PDK geometry
+area of the placed block equals the synthesis area exactly (5,497 um^2
+at XLEN=8, 21,840 um^2 at XLEN=32), which cross-checks the PDK geometry
 against the liberty data.
 
 ## Floorplan, coloured by function
