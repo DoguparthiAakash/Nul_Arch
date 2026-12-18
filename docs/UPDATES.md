@@ -9,6 +9,9 @@ merged or deleted by the owner.
 Evidence labels: Specified, Modeled, Implemented, Verified, Synthesized,
 Fabricated, Measured. Nothing here is Fabricated or Measured.
 
+## 2026-12-18 (gds records)
+- Owner direction: target GHz-class speed, produce a GDSII on every improvement for record and rollback. CI now publishes a GitHub Release (GDS, metrics, final/ archive, SHA256SUMS) for each design that closes timing; ledger and rollback steps in `docs/GDS_LEDGER.md`. Honest GHz plan in `docs/architecture/GHZ_ROADMAP.md` (SKY130 will not reach GHz; pipeline for low hundreds of MHz, Model scaling on ASAP7). Owner is collecting public research data; I continue with the pipelined core NUL-P1.
+
 ## 2026-12-18 (flow)
 - Rev 3 hardened in OpenLane CI (run 50105697169, all jobs green): DRC/LVS/antenna clean; chip meets setup at all corners at 10 ns (+1.87 ns), core at 20 ns (+4.60 ns). Table in `NXD0_PROTOTYPE.md` 6c.
 - Staged flow written down in `docs/FLOW.md` (RTL sim, Yosys, formal, OpenLane P&R, DRC/LVS, GDSII, shuttle) with commands and pass criteria. Stage 1 now also runs on Icarus Verilog and Verilator: self-checking testbench `rtl/tb/tb_nxd0_chip.v` PASS at XLEN 8 and 32 on both, Verilator -Wall lint clean, a broken branch makes it FAIL.

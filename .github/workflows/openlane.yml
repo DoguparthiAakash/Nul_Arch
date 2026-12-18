@@ -8,6 +8,8 @@ on:
     branches: [main]
     paths: ['rtl/**', 'prototype/prog.hex', 'prototype/openlane/**', '.github/workflows/openlane.yml']
   workflow_dispatch:
+permissions:
+  contents: write      # lets the job publish GDS releases (rollback points)
 jobs:
   harden:
     runs-on: ubuntu-latest
@@ -16,11 +18,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {tag: core, cfg: config.json, period: 20}
+          - {tag: core, cfg: config.json, period: 20, publish: true}
           - {tag: core, cfg: config.json, period: 10}
           - {tag: core, cfg: config.json, period: 6}
           - {tag: chip, cfg: chip_config.json, period: 20}
-          - {tag: chip, cfg: chip_config.json, period: 10}
+          - {tag: chip, cfg: chip_config.json, period: 10, publish: true}
           - {tag: chip, cfg: chip_config.json, period: 6}
           - {tag: chip, cfg: chip_config.json, period: 4}
     steps:
@@ -65,3 +67,31 @@ jobs:
         with:
           name: openlane-${{ matrix.tag }}-${{ matrix.period }}ns
           path: prototype/openlane/runs
+      - name: Publish GDS release (rollback point)
+        # Only the configurations that close timing publish. The tag points at the exact commit whose RTL made the GDS,
+        # so `git checkout <tag>` reproduces the source for that GDS.
+        if: ${{ matrix.publish && github.event_name == 'push' && success() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          F=$(ls -d prototype/openlane/runs/*/final | tail -1)
+          T=gds-${{ matrix.tag }}-${{ matrix.period }}ns-$(git rev-parse --short HEAD)
+          mkdir -p pub
+          cp $F/gds/*.gds pub/
+          cp $F/metrics.json pub/
+          tar czf pub/final_$T.tar.gz -C $F .
+          (cd pub && sha256sum * > SHA256SUMS)
+          python - "$F/metrics.json" > notes.md <<'PY'
+          import json, sys
+          m = json.load(open(sys.argv[1]))
+          g = lambda k: m.get(k, "n/a")
+          print("Rollback point. Source commit: ${{ github.sha }}")
+          print()
+          print("Design: ${{ matrix.tag }}, clock ${{ matrix.period }} ns, SKY130A, OpenLane 2. Tool-reported, not measured.")
+          print()
+          for k in ["timing__setup__ws", "timing__hold__ws", "design__instance__area", "power__total",
+                    "magic__drc_error__count", "klayout__drc_error__count", "design__lvs_error__count", "antenna__violating__nets"]:
+              print(f"- {k}: {g(k)}")
+          PY
+          gh release create "$T" pub/* --title "$T" --notes-file notes.md --target ${{ github.sha }}
