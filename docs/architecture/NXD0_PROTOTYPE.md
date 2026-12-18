@@ -152,6 +152,23 @@ Compared with rev 2 (6b): the chip still closes setup at all corners at 10 ns (+
 synthesis growth. Same caveats as 6b (assumed SDC, vectorless power, tool-reported, GDS not inspected by me). The
 chip's ROM program does not use the new instructions, so it exercises less of the rev 3 logic than the core run.
 
+### 6d. NUL-P1 (5-stage pipeline) first hardening, CI run 50242464194, commit a8f23fd
+
+| Design | Period | Setup ws (all corners) | ss corner | tt corner | Hold ws | DRC / LVS | Antenna viol. | Instance area | Power (est.) |
+|---|---:|---:|---:|---:|---:|---|---:|---:|---:|
+| `nulp1` XLEN=32 | 10 ns | -3.15 | -2.87 | +3.24 | +0.08 | 0 / 0 | 1 | 52,336 um^2 | 10.4 mW |
+| `nulp1` XLEN=32 | 7 ns | -6.06 | -5.83 | +0.26 | +0.11 | 0 / 0 | 5 | 53,192 um^2 | 15.0 mW |
+| `nulp1` XLEN=8 | 5 ns | -3.96 | -3.85 | +0.28 | +0.12 | 0 / 0 | 0 | 17,126 um^2 | 5.9 mW |
+(XLEN=32 at 5 ns and XLEN=8 at 3 ns: the flow stopped on timing, no metrics.)
+
+Reading it: the first pipelined version does **not** run faster than the single-cycle core. XLEN=32 needs about
+13 ns at the slow corner (about 75 MHz) and XLEN=8 about 9 ns, versus the single-cycle chip closing at 10 ns for
+XLEN=8. Typical-corner numbers look better (XLEN=32 meets 10 ns at tt) but the slow corner is the one I quote. The
+critical path is not yet known: the probe workflow (`openlane_probe.yml`) prints it. The likely suspects are the
+EX stage (forwarding mux, 32-bit add, branch compare, redirect into the PC) and the combinational I/O to external
+memory, but that is a hypothesis until the path report is read. Power here is a vectorless estimate and grows with
+area and frequency. Antenna violations (1 and 5) are reported at XLEN=32 and still need a fix.
+
 ## 4. Path to silicon (plan, nothing here has been run)
 
 1. Gate-level check: done for function (see section 3). The formal

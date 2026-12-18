@@ -1,0 +1,36 @@
+# Manual single-design run that prints the worst timing paths (to find the critical path before redesigning).
+name: openlane-probe
+on:
+  workflow_dispatch:
+    inputs:
+      cfg: {description: "config file in prototype/openlane", default: "p1x32_config.json"}
+      period: {description: "clock period ns", default: "10"}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: python -m pip install openlane
+      - name: Config
+        working-directory: prototype/openlane
+        run: |
+          python - <<'PY'
+          import json
+          c = json.load(open("${{ inputs.cfg }}")); c["CLOCK_PERIOD"] = float("${{ inputs.period }}")
+          json.dump(c, open("config_run.json", "w"), indent=2)
+          PY
+      - name: Run
+        working-directory: prototype/openlane
+        run: script -qec "openlane --dockerized config_run.json" /dev/null || true
+      - name: Worst setup paths
+        if: always()
+        run: |
+          R=$(ls -d prototype/openlane/runs/*/ | tail -1)
+          echo "run dir: $R"
+          find $R -name '*.rpt' | head -60
+          for f in $(grep -rl "Startpoint" $R --include=*.rpt | grep -i "max\|setup" | head -4); do
+            echo "=================== $f"; sed -n '1,140p' "$f"
+          done

@@ -13,4 +13,5 @@ DRC/LVS/antenna still 0. Numbers are tool-reported with an assumed SDC; GDS is n
 
 | Date | Release tag | Design | What improved | Setup ws | DRC/LVS/antenna |
 |---|---|---|---|---|---|
-| 2026-12-18 | (first release pending CI) `gds-chip-10ns-<sha>` | nxd0_chip rev 3, XLEN=8 | baseline for the ledger | +1.87 ns (rev 3 run) | 0 / 0 / 0 |
+| 2026-12-18 | `gds-chip-10ns-a8f23fd` | nxd0_chip rev 3, XLEN=8 | baseline for the ledger | see release notes | 0 / 0 / 0 |
+| 2026-12-18 | `gds-core-20ns-a8f23fd` | nulmini rev 3, XLEN=8 | baseline | see release notes | 0 / 0 / 0 |
