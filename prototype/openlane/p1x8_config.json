@@ -1,0 +1,14 @@
+{
+  "DESIGN_NAME": "nulp1_x8",
+  "VERILOG_FILES": [
+    "dir::../../rtl/nulp1.v",
+    "dir::../../rtl/nulp1_x8.v"
+  ],
+  "CLOCK_PORT": "clk",
+  "CLOCK_PERIOD": 20,
+  "PNR_SDC_FILE": "dir::chip.sdc",
+  "SIGNOFF_SDC_FILE": "dir::chip.sdc",
+  "FP_SIZING": "relative",
+  "FP_CORE_UTIL": 40,
+  "RUN_LINTER": true
+}

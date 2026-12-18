@@ -1,0 +1,1496 @@
+
+ /----------------------------------------------------------------------------\
+ |  yosys -- Yosys Open SYnthesis Suite                                       |
+ |  Copyright (C) 2012 - 2026  Claire Xenia Wolf <claire@yosyshq.com>         |
+ |  Distributed under an ISC-like license, type "license" to see terms        |
+ \----------------------------------------------------------------------------/
+ Yosys 0.71 (git sha1 b4c586fd3, Release, Clang /workspace/YoWASP/yosys/wasi-sdk-33.0-x86_64-linux/share/cmake/../..//bin/clang++ 22.1.0)
+
+-- Running command `
+read_verilog -DXLEN=8 ../rtl/nulp1.v
+chparam -set XLEN 8 nulp1
+hierarchy -top nulp1
+synth -top nulp1 -flatten
+dfflibmap -liberty _lib.lib
+abc -liberty _lib.lib -dont_use *lpflow* -dont_use *probe* -dont_use *lapwr* -dont_use *clkdlybuf*
+opt_clean -purge
+tee -o synth_nulp1_8.stat stat -liberty _lib.lib
+write_verilog -noattr synth_nulp1_8.v
+' --
+
+1. Executing Verilog-2005 frontend: ../rtl/nulp1.v
+Parsing Verilog input from `../rtl/nulp1.v' to AST representation.
+Generating RTLIL representation for module `\nulp1'.
+Successfully finished Verilog frontend.
+Parameter \XLEN = 8
+
+2. Executing AST frontend in derive mode using pre-parsed AST for module `\nulp1'.
+Parameter \XLEN = 8
+Generating RTLIL representation for module `$paramod\nulp1\XLEN=s32'00000000000000000000000000001000'.
+
+3. Executing HIERARCHY pass (managing design hierarchy).
+
+3.1. Analyzing design hierarchy..
+Top module:  \nulp1
+
+3.2. Analyzing design hierarchy..
+Top module:  \nulp1
+Removed 0 unused modules.
+
+4. Executing SYNTH pass.
+
+4.1. Executing HIERARCHY pass (managing design hierarchy).
+
+4.1.1. Analyzing design hierarchy..
+Top module:  \nulp1
+
+4.1.2. Analyzing design hierarchy..
+Top module:  \nulp1
+Removed 0 unused modules.
+
+4.2. Executing PROC pass (convert processes to netlists).
+
+4.2.1. Executing PROC_CLEAN pass (remove empty switches from decision trees).
+Cleaned up 0 empty switches.
+
+4.2.2. Executing PROC_RMDEAD pass (remove dead branches from decision trees).
+Marked 4 switch rules as full_case in process $../rtl/nulp1.v:137$proc$246 in module nulp1.
+Marked 1 switch rules as full_case in process $../rtl/nulp1.v:112$proc$215 in module nulp1.
+Marked 1 switch rules as full_case in process $../rtl/nulp1.v:101$proc$208 in module nulp1.
+Removed a total of 0 dead cases.
+
+4.2.3. Executing PROC_PRUNE pass (remove redundant assignments in processes).
+Removed 3 redundant assignments.
+Promoted 5 assignments to connections.
+
+4.2.4. Executing PROC_INIT pass (extract init attributes).
+
+4.2.5. Executing PROC_ARST pass (detect async resets in processes).
+
+4.2.6. Executing PROC_ROM pass (convert switches to ROMs).
+Converted 0 switches.
+<suppressed ~6 debug messages>
+
+4.2.7. Executing PROC_MUX pass (convert decision trees to multiplexers).
+Creating decoders for process `\nulp1.$../rtl/nulp1.v:137$proc$246'.
+     1/28: $2$memwr$\rf$../rtl/nulp1.v:143$132_EN[7:0]$255
+     2/28: $2$memwr$\rf$../rtl/nulp1.v:143$132_DATA[7:0]$254
+     3/28: $2$memwr$\rf$../rtl/nulp1.v:143$132_ADDR[2:0]$253
+     4/28: $0\v_w[0:0]
+     5/28: $0\v_m[0:0]
+     6/28: $0\v_e[0:0]
+     7/28: $1$memwr$\rf$../rtl/nulp1.v:143$132_EN[7:0]$252
+     8/28: $1$memwr$\rf$../rtl/nulp1.v:143$132_DATA[7:0]$251
+     9/28: $1$memwr$\rf$../rtl/nulp1.v:143$132_ADDR[2:0]$250
+    10/28: $0\w_rd[2:0]
+    11/28: $0\w_val[7:0]
+    12/28: $0\pc_w[7:0]
+    13/28: $0\w_we[0:0]
+    14/28: $0\m_rd[2:0]
+    15/28: $0\m_sd[7:0]
+    16/28: $0\m_alu[7:0]
+    17/28: $0\pc_m[7:0]
+    18/28: $0\m_sw[0:0]
+    19/28: $0\m_lw[0:0]
+    20/28: $0\m_we[0:0]
+    21/28: $0\inst_e[31:0]
+    22/28: $0\r2_e[7:0]
+    23/28: $0\r1_e[7:0]
+    24/28: $0\pc_e[7:0]
+    25/28: $0\inst_d[31:0]
+    26/28: $0\pc_d[7:0]
+    27/28: $0\v_d[0:0]
+    28/28: $0\pc_f[7:0]
+Creating decoders for process `\nulp1.$../rtl/nulp1.v:112$proc$215'.
+     1/1: $1\cond[0:0]
+Creating decoders for process `\nulp1.$../rtl/nulp1.v:101$proc$208'.
+     1/1: $1\y[7:0]
+
+4.2.8. Executing PROC_DLATCH pass (convert process syncs to latches).
+No latch inferred for signal `\nulp1.\cond' from process `\nulp1.$../rtl/nulp1.v:112$proc$215'.
+No latch inferred for signal `\nulp1.\y' from process `\nulp1.$../rtl/nulp1.v:101$proc$208'.
+
+4.2.9. Executing PROC_DFF pass (convert process syncs to FFs).
+Creating register for signal `\nulp1.\pc_f' using process `\nulp1.$../rtl/nulp1.v:137$proc$246'.
+  created $dff cell `$procdff$423' with positive edge clock.
+Creating register for signal `\nulp1.\v_d' using process `\nulp1.$../rtl/nulp1.v:137$proc$246'.
+  created $dff cell `$procdff$424' with positive edge clock.
+Creating register for signal `\nulp1.\pc_d' using process `\nulp1.$../rtl/nulp1.v:137$proc$246'.
+  created $dff cell `$procdff$425' with positive edge clock.
+Creating register for signal `\nulp1.\inst_d' using process `\nulp1.$../rtl/nulp1.v:137$proc$246'.
+  created $dff cell `$procdff$426' with positive edge clock.
+Creating register for signal `\nulp1.\v_e' using process `\nulp1.$../rtl/nulp1.v:137$proc$246'.
+  created $dff cell `$procdff$427' with positive edge clock.
+Creating register for signal `\nulp1.\pc_e' using process `\nulp1.$../rtl/nulp1.v:137$proc$246'.
+  created $dff cell `$procdff$428' with positive edge clock.
+Creating register for signal `\nulp1.\r1_e' using process `\nulp1.$../rtl/nulp1.v:137$proc$246'.
+  created $dff cell `$procdff$429' with positive edge clock.
+Creating register for signal `\nulp1.\r2_e' using process `\nulp1.$../rtl/nulp1.v:137$proc$246'.
+  created $dff cell `$procdff$430' with positive edge clock.
+Creating register for signal `\nulp1.\inst_e' using process `\nulp1.$../rtl/nulp1.v:137$proc$246'.
+  created $dff cell `$procdff$431' with positive edge clock.
+Creating register for signal `\nulp1.\v_m' using process `\nulp1.$../rtl/nulp1.v:137$proc$246'.
+  created $dff cell `$procdff$432' with positive edge clock.
+Creating register for signal `\nulp1.\m_we' using process `\nulp1.$../rtl/nulp1.v:137$proc$246'.
+  created $dff cell `$procdff$433' with positive edge clock.
+Creating register for signal `\nulp1.\m_lw' using process `\nulp1.$../rtl/nulp1.v:137$proc$246'.
+  created $dff cell `$procdff$434' with positive edge clock.
+Creating register for signal `\nulp1.\m_sw' using process `\nulp1.$../rtl/nulp1.v:137$proc$246'.
+  created $dff cell `$procdff$435' with positive edge clock.
+Creating register for signal `\nulp1.\pc_m' using process `\nulp1.$../rtl/nulp1.v:137$proc$246'.
+  created $dff cell `$procdff$436' with positive edge clock.
+Creating register for signal `\nulp1.\m_alu' using process `\nulp1.$../rtl/nulp1.v:137$proc$246'.
+  created $dff cell `$procdff$437' with positive edge clock.
+Creating register for signal `\nulp1.\m_sd' using process `\nulp1.$../rtl/nulp1.v:137$proc$246'.
+  created $dff cell `$procdff$438' with positive edge clock.
+Creating register for signal `\nulp1.\m_rd' using process `\nulp1.$../rtl/nulp1.v:137$proc$246'.
+  created $dff cell `$procdff$439' with positive edge clock.
+Creating register for signal `\nulp1.\v_w' using process `\nulp1.$../rtl/nulp1.v:137$proc$246'.
+  created $dff cell `$procdff$440' with positive edge clock.
+Creating register for signal `\nulp1.\w_we' using process `\nulp1.$../rtl/nulp1.v:137$proc$246'.
+  created $dff cell `$procdff$441' with positive edge clock.
+Creating register for signal `\nulp1.\pc_w' using process `\nulp1.$../rtl/nulp1.v:137$proc$246'.
+  created $dff cell `$procdff$442' with positive edge clock.
+Creating register for signal `\nulp1.\w_val' using process `\nulp1.$../rtl/nulp1.v:137$proc$246'.
+  created $dff cell `$procdff$443' with positive edge clock.
+Creating register for signal `\nulp1.\w_rd' using process `\nulp1.$../rtl/nulp1.v:137$proc$246'.
+  created $dff cell `$procdff$444' with positive edge clock.
+Creating register for signal `\nulp1.$memwr$\rf$../rtl/nulp1.v:143$132_ADDR' using process `\nulp1.$../rtl/nulp1.v:137$proc$246'.
+  created $dff cell `$procdff$445' with positive edge clock.
+Creating register for signal `\nulp1.$memwr$\rf$../rtl/nulp1.v:143$132_DATA' using process `\nulp1.$../rtl/nulp1.v:137$proc$246'.
+  created $dff cell `$procdff$446' with positive edge clock.
+Creating register for signal `\nulp1.$memwr$\rf$../rtl/nulp1.v:143$132_EN' using process `\nulp1.$../rtl/nulp1.v:137$proc$246'.
+  created $dff cell `$procdff$447' with positive edge clock.
+
+4.2.10. Executing PROC_MEMWR pass (convert process memory writes to cells).
+
+4.2.11. Executing PROC_CLEAN pass (remove empty switches from decision trees).
+Found and cleaned up 4 empty switches in `\nulp1.$../rtl/nulp1.v:137$proc$246'.
+Removing empty process `nulp1.$../rtl/nulp1.v:137$proc$246'.
+Found and cleaned up 1 empty switch in `\nulp1.$../rtl/nulp1.v:112$proc$215'.
+Removing empty process `nulp1.$../rtl/nulp1.v:112$proc$215'.
+Found and cleaned up 1 empty switch in `\nulp1.$../rtl/nulp1.v:101$proc$208'.
+Removing empty process `nulp1.$../rtl/nulp1.v:101$proc$208'.
+Cleaned up 6 empty switches.
+
+4.2.12. Executing OPT_EXPR pass (perform const folding).
+Optimizing module nulp1.
+<suppressed ~12 debug messages>
+
+4.3. Executing CHECK pass (checking for obvious problems).
+Checking module nulp1...
+Found and reported 0 problems.
+
+4.4. Executing FLATTEN pass (flatten design).
+
+4.5. Executing OPT_EXPR pass (perform const folding).
+Optimizing module nulp1.
+
+4.6. Executing CHECK pass (checking for obvious problems).
+Checking module nulp1...
+Found and reported 0 problems.
+
+4.7. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \nulp1..
+Removed 3 unused cells and 131 unused wires.
+<suppressed ~4 debug messages>
+
+4.8. Executing OPT pass (performing simple optimizations).
+
+4.8.1. Executing OPT_EXPR pass (perform const folding).
+Optimizing module nulp1.
+
+4.8.2. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\nulp1'.
+Computing hashes of 200 cells of `\nulp1'.
+Finding duplicate cells in `\nulp1'.
+Computing hashes of 195 cells of `\nulp1'.
+Finding duplicate cells in `\nulp1'.
+<suppressed ~15 debug messages>
+Removed a total of 5 cells.
+
+4.8.3. Executing OPT_MUXTREE pass (detect dead branches in mux trees).
+Running muxtree optimizer on module \nulp1..
+  Creating internal representation of mux trees.
+  Evaluating internal representation of mux trees.
+  Analyzing evaluation results.
+    dead port 1/2 on $mux $procmux$279.
+    dead port 1/2 on $mux $procmux$273.
+    dead port 1/2 on $mux $procmux$267.
+Removed 3 multiplexer ports.
+<suppressed ~101 debug messages>
+
+4.8.4. Executing OPT_REDUCE pass (consolidate $*mux and $reduce_* inputs).
+  Optimizing cells in module \nulp1.
+    Consolidated identical input bits for $mux cell $procmux$264:
+      Old ports: A=8'00000000, B=8'11111111, Y=$procmux$264_Y
+      New ports: A=1'0, B=1'1, Y=$procmux$264_Y [0]
+      New connections: $procmux$264_Y [7:1] = { $procmux$264_Y [0] $procmux$264_Y [0] $procmux$264_Y [0] $procmux$264_Y [0] $procmux$264_Y [0] $procmux$264_Y [0] $procmux$264_Y [0] }
+  Optimizing cells in module \nulp1.
+    Consolidated identical input bits for $mux cell $procmux$297:
+      Old ports: A=$2$memwr$\rf$../rtl/nulp1.v:143$132_EN[7:0]$255, B=8'00000000, Y=$0$memwr$\rf$../rtl/nulp1.v:143$132_EN[7:0]$249
+      New ports: A=$procmux$264_Y [0], B=1'0, Y=$0$memwr$\rf$../rtl/nulp1.v:143$132_EN[7:0]$249 [0]
+      New connections: $0$memwr$\rf$../rtl/nulp1.v:143$132_EN[7:0]$249 [7:1] = { $0$memwr$\rf$../rtl/nulp1.v:143$132_EN[7:0]$249 [0] $0$memwr$\rf$../rtl/nulp1.v:143$132_EN[7:0]$249 [0] $0$memwr$\rf$../rtl/nulp1.v:143$132_EN[7:0]$249 [0] $0$memwr$\rf$../rtl/nulp1.v:143$132_EN[7:0]$249 [0] $0$memwr$\rf$../rtl/nulp1.v:143$132_EN[7:0]$249 [0] $0$memwr$\rf$../rtl/nulp1.v:143$132_EN[7:0]$249 [0] $0$memwr$\rf$../rtl/nulp1.v:143$132_EN[7:0]$249 [0] }
+  Optimizing cells in module \nulp1.
+Performed a total of 2 changes.
+
+4.8.5. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\nulp1'.
+Computing hashes of 192 cells of `\nulp1'.
+Finding duplicate cells in `\nulp1'.
+Removed a total of 0 cells.
+
+4.8.6. Executing OPT_DFF pass (perform DFF optimizations).
+
+4.8.7. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \nulp1..
+Removed 0 unused cells and 7 unused wires.
+<suppressed ~1 debug messages>
+
+4.8.8. Executing OPT_EXPR pass (perform const folding).
+Optimizing module nulp1.
+
+4.8.9. Rerunning OPT passes. (Maybe there is more to do..)
+
+4.8.10. Executing OPT_MUXTREE pass (detect dead branches in mux trees).
+Running muxtree optimizer on module \nulp1..
+  Creating internal representation of mux trees.
+  Evaluating internal representation of mux trees.
+  Analyzing evaluation results.
+Removed 0 multiplexer ports.
+<suppressed ~98 debug messages>
+
+4.8.11. Executing OPT_REDUCE pass (consolidate $*mux and $reduce_* inputs).
+  Optimizing cells in module \nulp1.
+Performed a total of 0 changes.
+
+4.8.12. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\nulp1'.
+Computing hashes of 192 cells of `\nulp1'.
+Finding duplicate cells in `\nulp1'.
+Removed a total of 0 cells.
+
+4.8.13. Executing OPT_DFF pass (perform DFF optimizations).
+
+4.8.14. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \nulp1..
+
+4.8.15. Executing OPT_EXPR pass (perform const folding).
+Optimizing module nulp1.
+
+4.8.16. Finished fast OPT passes. (There is nothing left to do.)
+
+4.9. Executing FSM pass (extract and optimize FSM).
+
+4.9.1. Executing FSM_DETECT pass (finding FSMs in design).
+
+4.9.2. Executing FSM_EXTRACT pass (extracting FSM from design).
+
+4.9.3. Executing FSM_OPT pass (simple optimizations of FSMs).
+
+4.9.4. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \nulp1..
+
+4.9.5. Executing FSM_OPT pass (simple optimizations of FSMs).
+
+4.9.6. Executing FSM_RECODE pass (re-assigning FSM state encoding).
+
+4.9.7. Executing FSM_INFO pass (dumping all available information on FSM cells).
+
+4.9.8. Executing FSM_MAP pass (mapping FSMs to basic logic).
+
+4.10. Executing OPT pass (performing simple optimizations).
+
+4.10.1. Executing OPT_EXPR pass (perform const folding).
+Optimizing module nulp1.
+
+4.10.2. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\nulp1'.
+Computing hashes of 192 cells of `\nulp1'.
+Finding duplicate cells in `\nulp1'.
+Removed a total of 0 cells.
+
+4.10.3. Executing OPT_MUXTREE pass (detect dead branches in mux trees).
+Running muxtree optimizer on module \nulp1..
+  Creating internal representation of mux trees.
+  Evaluating internal representation of mux trees.
+  Analyzing evaluation results.
+Removed 0 multiplexer ports.
+<suppressed ~98 debug messages>
+
+4.10.4. Executing OPT_REDUCE pass (consolidate $*mux and $reduce_* inputs).
+  Optimizing cells in module \nulp1.
+Performed a total of 0 changes.
+
+4.10.5. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\nulp1'.
+Computing hashes of 192 cells of `\nulp1'.
+Finding duplicate cells in `\nulp1'.
+Removed a total of 0 cells.
+
+4.10.6. Executing OPT_DFF pass (perform DFF optimizations).
+Adding SRST signal on $procdff$440 ($dff) from module nulp1 (D = \v_m, Q = \v_w, rval = 1'0).
+Adding EN signal on $procdff$441 ($dff) from module nulp1 (D = \m_we, Q = \w_we).
+Adding EN signal on $procdff$442 ($dff) from module nulp1 (D = \pc_m, Q = \pc_w).
+Adding EN signal on $procdff$443 ($dff) from module nulp1 (D = $../rtl/nulp1.v:146$ternary$256_Y, Q = \w_val).
+Adding EN signal on $procdff$444 ($dff) from module nulp1 (D = \m_rd, Q = \w_rd).
+Adding EN signal on $procdff$437 ($dff) from module nulp1 (D = $../rtl/nulp1.v:149$ternary$258_Y, Q = \m_alu).
+Adding EN signal on $procdff$438 ($dff) from module nulp1 (D = \fb, Q = \m_sd).
+Adding EN signal on $procdff$439 ($dff) from module nulp1 (D = \inst_e [9:7], Q = \m_rd).
+Adding SRST signal on $procdff$423 ($dff) from module nulp1 (D = $procmux$405_Y, Q = \pc_f, rval = 8'00000000).
+Adding EN signal on $auto$ff.cc:337:slice$457 ($sdff) from module nulp1 (D = $procmux$405_Y, Q = \pc_f).
+Adding SRST signal on $procdff$424 ($dff) from module nulp1 (D = $procmux$393_Y, Q = \v_d, rval = 1'0).
+Adding EN signal on $auto$ff.cc:337:slice$461 ($sdff) from module nulp1 (D = 1'1, Q = \v_d).
+Adding EN signal on $procdff$425 ($dff) from module nulp1 (D = \pc_f, Q = \pc_d).
+Adding EN signal on $procdff$426 ($dff) from module nulp1 (D = \inst_f, Q = \inst_d).
+Adding SRST signal on $procdff$427 ($dff) from module nulp1 (D = \v_d, Q = \v_e, rval = 1'0).
+Adding EN signal on $procdff$428 ($dff) from module nulp1 (D = \pc_d, Q = \pc_e).
+Adding EN signal on $procdff$429 ($dff) from module nulp1 (D = \rd1, Q = \r1_e).
+Adding SRST signal on $auto$ff.cc:337:slice$495 ($dffe) from module nulp1 (D = $../rtl/nulp1.v:76$ternary$168_Y, Q = \r1_e, rval = 8'00000000).
+Adding EN signal on $procdff$430 ($dff) from module nulp1 (D = \rd2, Q = \r2_e).
+Adding SRST signal on $auto$ff.cc:337:slice$505 ($dffe) from module nulp1 (D = $../rtl/nulp1.v:77$ternary$174_Y, Q = \r2_e, rval = 8'00000000).
+Adding EN signal on $procdff$431 ($dff) from module nulp1 (D = \inst_d, Q = \inst_e).
+Adding SRST signal on $procdff$432 ($dff) from module nulp1 (D = \v_e, Q = \v_m, rval = 1'0).
+Adding EN signal on $procdff$433 ($dff) from module nulp1 (D = \x_we, Q = \m_we).
+Adding EN signal on $procdff$434 ($dff) from module nulp1 (D = \is_lw, Q = \m_lw).
+Adding EN signal on $procdff$435 ($dff) from module nulp1 (D = \is_sw, Q = \m_sw).
+Adding EN signal on $procdff$436 ($dff) from module nulp1 (D = \pc_e, Q = \pc_m).
+
+4.10.7. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \nulp1..
+Removed 40 unused cells and 40 unused wires.
+<suppressed ~43 debug messages>
+
+4.10.8. Executing OPT_EXPR pass (perform const folding).
+Optimizing module nulp1.
+
+4.10.9. Rerunning OPT passes. (Maybe there is more to do..)
+
+4.10.10. Executing OPT_MUXTREE pass (detect dead branches in mux trees).
+Running muxtree optimizer on module \nulp1..
+  Creating internal representation of mux trees.
+  Evaluating internal representation of mux trees.
+  Analyzing evaluation results.
+Removed 0 multiplexer ports.
+<suppressed ~41 debug messages>
+
+4.10.11. Executing OPT_REDUCE pass (consolidate $*mux and $reduce_* inputs).
+  Optimizing cells in module \nulp1.
+Performed a total of 0 changes.
+
+4.10.12. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\nulp1'.
+Computing hashes of 179 cells of `\nulp1'.
+Finding duplicate cells in `\nulp1'.
+Computing hashes of 163 cells of `\nulp1'.
+Finding duplicate cells in `\nulp1'.
+Computing hashes of 158 cells of `\nulp1'.
+Finding duplicate cells in `\nulp1'.
+<suppressed ~63 debug messages>
+Removed a total of 21 cells.
+
+4.10.13. Executing OPT_DFF pass (perform DFF optimizations).
+
+4.10.14. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \nulp1..
+Removed 0 unused cells and 21 unused wires.
+<suppressed ~1 debug messages>
+
+4.10.15. Executing OPT_EXPR pass (perform const folding).
+Optimizing module nulp1.
+
+4.10.16. Rerunning OPT passes. (Maybe there is more to do..)
+
+4.10.17. Executing OPT_MUXTREE pass (detect dead branches in mux trees).
+Running muxtree optimizer on module \nulp1..
+  Creating internal representation of mux trees.
+  Evaluating internal representation of mux trees.
+  Analyzing evaluation results.
+Removed 0 multiplexer ports.
+<suppressed ~41 debug messages>
+
+4.10.18. Executing OPT_REDUCE pass (consolidate $*mux and $reduce_* inputs).
+  Optimizing cells in module \nulp1.
+Performed a total of 0 changes.
+
+4.10.19. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\nulp1'.
+Computing hashes of 158 cells of `\nulp1'.
+Finding duplicate cells in `\nulp1'.
+Removed a total of 0 cells.
+
+4.10.20. Executing OPT_DFF pass (perform DFF optimizations).
+
+4.10.21. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \nulp1..
+
+4.10.22. Executing OPT_EXPR pass (perform const folding).
+Optimizing module nulp1.
+
+4.10.23. Finished fast OPT passes. (There is nothing left to do.)
+
+4.11. Executing WREDUCE pass (reducing word size of cells).
+Removed top 1 bits (of 2) from port B of cell nulp1.$auto$simple.cc:214:make_patterns_logic$460 ($ne).
+Removed top 1 bits (of 32) from FF cell nulp1.$auto$ff.cc:337:slice$515 ($dffe).
+Removed top 1 bits (of 7) from port B of cell nulp1.$../rtl/nulp1.v:53$eq$135 ($eq).
+Removed top 1 bits (of 7) from port B of cell nulp1.$../rtl/nulp1.v:54$eq$137 ($eq).
+Removed top 1 bits (of 7) from port B of cell nulp1.$../rtl/nulp1.v:54$eq$139 ($eq).
+Removed top 1 bits (of 7) from port B of cell nulp1.$../rtl/nulp1.v:64$eq$144 ($eq).
+Removed top 2 bits (of 7) from port B of cell nulp1.$../rtl/nulp1.v:65$eq$145 ($eq).
+Removed top 5 bits (of 7) from port B of cell nulp1.$../rtl/nulp1.v:67$eq$147 ($eq).
+Removed top 1 bits (of 7) from port B of cell nulp1.$../rtl/nulp1.v:68$eq$148 ($eq).
+Removed top 1 bits (of 7) from port B of cell nulp1.$../rtl/nulp1.v:69$eq$149 ($eq).
+Removed top 7 bits (of 8) from port B of cell nulp1.$../rtl/nulp1.v:99$add$207 ($add).
+Removed top 5 bits (of 8) from port B of cell nulp1.$../rtl/nulp1.v:122$add$221 ($add).
+Removed top 3 bits (of 8) from mux cell nulp1.$../rtl/nulp1.v:128$ternary$234 ($mux).
+Removed top 5 bits (of 8) from port B of cell nulp1.$../rtl/nulp1.v:158$add$259 ($add).
+Removed top 2 bits (of 3) from port B of cell nulp1.$procmux$416_CMP0 ($eq).
+Removed top 1 bits (of 2) from port B of cell nulp1.$procmux$421_CMP0 ($eq).
+Removed top 1 bits (of 32) from FF cell nulp1.$auto$ff.cc:337:slice$474 ($dffe).
+Removed top 12 bits (of 32) from wire nulp1.imm_j.
+Removed top 1 bits (of 32) from wire nulp1.imm_u.
+Removed top 20 bits (of 32) from wire nulp1.imm_b.
+Removed top 21 bits (of 32) from wire nulp1.imm_s.
+Removed top 21 bits (of 32) from wire nulp1.imm_i.
+Removed top 1 bits (of 32) from wire nulp1.inst_e.
+Removed top 1 bits (of 32) from wire nulp1.inst_d.
+
+4.12. Executing PEEPOPT pass (run peephole optimizers).
+
+4.13. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \nulp1..
+Removed 0 unused cells and 7 unused wires.
+<suppressed ~1 debug messages>
+
+4.14. Executing ALUMACC pass (create $alu and $macc cells).
+Extracting $alu and $macc cells in module nulp1:
+  creating $macc model for $../rtl/nulp1.v:158$add$259 ($add).
+  creating $macc model for $../rtl/nulp1.v:128$add$235 ($add).
+  creating $macc model for $../rtl/nulp1.v:126$add$228 ($add).
+  creating $macc model for $../rtl/nulp1.v:125$add$227 ($add).
+  creating $macc model for $../rtl/nulp1.v:123$add$222 ($add).
+  creating $macc model for $../rtl/nulp1.v:122$add$221 ($add).
+  creating $macc model for $../rtl/nulp1.v:99$add$207 ($add).
+  creating $macc model for $../rtl/nulp1.v:99$add$206 ($add).
+  merging $macc model for $../rtl/nulp1.v:99$add$206 into $../rtl/nulp1.v:99$add$207.
+  creating $alu model for $macc $../rtl/nulp1.v:99$add$207.
+  creating $alu model for $macc $../rtl/nulp1.v:122$add$221.
+  creating $alu model for $macc $../rtl/nulp1.v:123$add$222.
+  creating $alu model for $macc $../rtl/nulp1.v:125$add$227.
+  creating $alu model for $macc $../rtl/nulp1.v:126$add$228.
+  creating $alu model for $macc $../rtl/nulp1.v:128$add$235.
+  creating $alu model for $macc $../rtl/nulp1.v:158$add$259.
+  creating $alu model for $../rtl/nulp1.v:110$lt$214 ($lt): new $alu
+  creating $alu model for $../rtl/nulp1.v:109$lt$213 ($lt): merged with $../rtl/nulp1.v:110$lt$214.
+  creating $alu model for $../rtl/nulp1.v:108$eq$212 ($eq): merged with $../rtl/nulp1.v:110$lt$214.
+  creating $alu cell for $../rtl/nulp1.v:110$lt$214, $../rtl/nulp1.v:109$lt$213, $../rtl/nulp1.v:108$eq$212: $auto$alumacc.cc:578:replace_alu$537
+  creating $alu cell for $../rtl/nulp1.v:158$add$259: $auto$alumacc.cc:578:replace_alu$548
+  creating $alu cell for $../rtl/nulp1.v:128$add$235: $auto$alumacc.cc:578:replace_alu$551
+  creating $alu cell for $../rtl/nulp1.v:126$add$228: $auto$alumacc.cc:578:replace_alu$554
+  creating $alu cell for $../rtl/nulp1.v:125$add$227: $auto$alumacc.cc:578:replace_alu$557
+  creating $alu cell for $../rtl/nulp1.v:123$add$222: $auto$alumacc.cc:578:replace_alu$560
+  creating $alu cell for $../rtl/nulp1.v:122$add$221: $auto$alumacc.cc:578:replace_alu$563
+  creating $alu cell for $../rtl/nulp1.v:99$add$207: $auto$alumacc.cc:578:replace_alu$566
+  created 8 $alu and 0 $macc cells.
+
+4.15. Executing SHARE pass (SAT-based resource sharing).
+Found 3 cells in module nulp1 that may be considered for resource sharing.
+  Analyzing resource sharing options for $../rtl/nulp1.v:76$memrd$167$\rf ($memrd):
+    Found 1 activation_patterns using ctrl signal $../rtl/nulp1.v:76$and$166_Y.
+    Found 2 candidates: $../rtl/nulp1.v:77$memrd$173$\rf $../rtl/nulp1.v:163$memrd$261$\rf
+    Analyzing resource sharing with $../rtl/nulp1.v:77$memrd$173$\rf ($memrd):
+      Found 1 activation_patterns using ctrl signal $../rtl/nulp1.v:77$and$172_Y.
+      Activation pattern for cell $../rtl/nulp1.v:76$memrd$167$\rf: $../rtl/nulp1.v:76$and$166_Y = 1'0
+      Activation pattern for cell $../rtl/nulp1.v:77$memrd$173$\rf: $../rtl/nulp1.v:77$and$172_Y = 1'0
+      Size of SAT problem: 5 cells, 64 variables, 148 clauses
+      According to the SAT solver this pair of cells can not be shared.
+      Model from SAT solver: { $../rtl/nulp1.v:77$and$172_Y $../rtl/nulp1.v:76$and$166_Y } = 2'00
+    Analyzing resource sharing with $../rtl/nulp1.v:163$memrd$261$\rf ($memrd):
+      Found 1 activation_patterns using ctrl signal $../rtl/nulp1.v:163$eq$260_Y.
+      Activation pattern for cell $../rtl/nulp1.v:76$memrd$167$\rf: $../rtl/nulp1.v:76$and$166_Y = 1'0
+      Activation pattern for cell $../rtl/nulp1.v:163$memrd$261$\rf: $../rtl/nulp1.v:163$eq$260_Y = 1'0
+      Size of SAT problem: 4 cells, 50 variables, 108 clauses
+      According to the SAT solver this pair of cells can not be shared.
+      Model from SAT solver: { $../rtl/nulp1.v:163$eq$260_Y $../rtl/nulp1.v:76$and$166_Y } = 2'00
+  Analyzing resource sharing options for $../rtl/nulp1.v:77$memrd$173$\rf ($memrd):
+    Found 1 activation_patterns using ctrl signal $../rtl/nulp1.v:77$and$172_Y.
+    Found 1 candidates: $../rtl/nulp1.v:163$memrd$261$\rf
+    Analyzing resource sharing with $../rtl/nulp1.v:163$memrd$261$\rf ($memrd):
+      Found 1 activation_patterns using ctrl signal $../rtl/nulp1.v:163$eq$260_Y.
+      Activation pattern for cell $../rtl/nulp1.v:77$memrd$173$\rf: $../rtl/nulp1.v:77$and$172_Y = 1'0
+      Activation pattern for cell $../rtl/nulp1.v:163$memrd$261$\rf: $../rtl/nulp1.v:163$eq$260_Y = 1'0
+      Size of SAT problem: 4 cells, 50 variables, 108 clauses
+      According to the SAT solver this pair of cells can not be shared.
+      Model from SAT solver: { $../rtl/nulp1.v:163$eq$260_Y $../rtl/nulp1.v:77$and$172_Y } = 2'00
+  Analyzing resource sharing options for $../rtl/nulp1.v:163$memrd$261$\rf ($memrd):
+    Found 1 activation_patterns using ctrl signal $../rtl/nulp1.v:163$eq$260_Y.
+    No candidates found.
+
+4.16. Executing OPT pass (performing simple optimizations).
+
+4.16.1. Executing OPT_EXPR pass (perform const folding).
+Optimizing module nulp1.
+<suppressed ~1 debug messages>
+
+4.16.2. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\nulp1'.
+Computing hashes of 159 cells of `\nulp1'.
+Finding duplicate cells in `\nulp1'.
+Removed a total of 0 cells.
+
+4.16.3. Executing OPT_MUXTREE pass (detect dead branches in mux trees).
+Running muxtree optimizer on module \nulp1..
+  Creating internal representation of mux trees.
+  Evaluating internal representation of mux trees.
+  Analyzing evaluation results.
+Removed 0 multiplexer ports.
+<suppressed ~41 debug messages>
+
+4.16.4. Executing OPT_REDUCE pass (consolidate $*mux and $reduce_* inputs).
+  Optimizing cells in module \nulp1.
+Performed a total of 0 changes.
+
+4.16.5. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\nulp1'.
+Computing hashes of 159 cells of `\nulp1'.
+Finding duplicate cells in `\nulp1'.
+Removed a total of 0 cells.
+
+4.16.6. Executing OPT_DFF pass (perform DFF optimizations).
+
+4.16.7. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \nulp1..
+Removed 1 unused cells and 4 unused wires.
+<suppressed ~2 debug messages>
+
+4.16.8. Executing OPT_EXPR pass (perform const folding).
+Optimizing module nulp1.
+
+4.16.9. Rerunning OPT passes. (Maybe there is more to do..)
+
+4.16.10. Executing OPT_MUXTREE pass (detect dead branches in mux trees).
+Running muxtree optimizer on module \nulp1..
+  Creating internal representation of mux trees.
+  Evaluating internal representation of mux trees.
+  Analyzing evaluation results.
+Removed 0 multiplexer ports.
+<suppressed ~41 debug messages>
+
+4.16.11. Executing OPT_REDUCE pass (consolidate $*mux and $reduce_* inputs).
+  Optimizing cells in module \nulp1.
+Performed a total of 0 changes.
+
+4.16.12. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\nulp1'.
+Computing hashes of 158 cells of `\nulp1'.
+Finding duplicate cells in `\nulp1'.
+Removed a total of 0 cells.
+
+4.16.13. Executing OPT_DFF pass (perform DFF optimizations).
+
+4.16.14. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \nulp1..
+
+4.16.15. Executing OPT_EXPR pass (perform const folding).
+Optimizing module nulp1.
+
+4.16.16. Finished fast OPT passes. (There is nothing left to do.)
+
+4.17. Executing MEMORY pass.
+
+4.17.1. Executing OPT_MEM pass (optimize memories).
+Performed a total of 0 transformations.
+
+4.17.2. Executing OPT_MEM_PRIORITY pass (removing unnecessary memory write priority relations).
+Performed a total of 0 transformations.
+
+4.17.3. Executing OPT_MEM_FEEDBACK pass (finding memory read-to-write feedback paths).
+  Analyzing nulp1.rf write port 0.
+
+4.17.4. Executing MEMORY_BMUX2ROM pass (converting muxes to ROMs).
+
+4.17.5. Executing MEMORY_DFF pass (merging $dff cells to $memrd).
+Checking read port `\rf'[0] in module `\nulp1':
+    merging output FF to cell.
+    Write port 0: transparent.
+Checking read port `\rf'[1] in module `\nulp1':
+    merging output FF to cell.
+    Write port 0: transparent.
+Checking read port `\rf'[2] in module `\nulp1':
+    no output FF found.
+Checking read port address `\rf'[2] in module `\nulp1':
+    no address FF found.
+
+4.17.6. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \nulp1..
+Removed 8 unused cells and 24 unused wires.
+<suppressed ~9 debug messages>
+
+4.17.7. Executing MEMORY_SHARE pass (consolidating $memrd/$memwr cells).
+Consolidating read ports of memory nulp1.rf by address:
+
+4.17.8. Executing OPT_MEM_WIDEN pass (optimize memories where all ports are wide).
+Performed a total of 0 transformations.
+
+4.17.9. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \nulp1..
+
+4.17.10. Executing MEMORY_COLLECT pass (generating $mem cells).
+
+4.18. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \nulp1..
+
+4.19. Executing OPT pass (performing simple optimizations).
+
+4.19.1. Executing OPT_EXPR pass (perform const folding).
+Optimizing module nulp1.
+<suppressed ~10 debug messages>
+
+4.19.2. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\nulp1'.
+Computing hashes of 141 cells of `\nulp1'.
+Finding duplicate cells in `\nulp1'.
+Removed a total of 0 cells.
+
+4.19.3. Executing OPT_DFF pass (perform DFF optimizations).
+Adding EN signal on $auto$ff.cc:337:slice$458 ($sdffe) from module nulp1 (D = $procmux$405_Y [1:0], Q = \pc_f [1:0]).
+
+4.19.4. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \nulp1..
+Removed 0 unused cells and 6 unused wires.
+<suppressed ~1 debug messages>
+
+4.19.5. Rerunning OPT passes. (Removed registers in this run.)
+
+4.19.6. Executing OPT_EXPR pass (perform const folding).
+Optimizing module nulp1.
+<suppressed ~1 debug messages>
+
+4.19.7. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\nulp1'.
+Computing hashes of 143 cells of `\nulp1'.
+Finding duplicate cells in `\nulp1'.
+Removed a total of 0 cells.
+
+4.19.8. Executing OPT_DFF pass (perform DFF optimizations).
+
+4.19.9. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \nulp1..
+Removed 0 unused cells and 1 unused wires.
+<suppressed ~1 debug messages>
+
+4.19.10. Finished fast OPT passes.
+
+4.20. Executing MEMORY_MAP pass (converting memories to logic and flip-flops).
+Mapping memory \rf in module \nulp1:
+  created 8 $dff cells and 0 static cells of width 8.
+Extracted data FF from read port 0 of nulp1.rf: $\rf$rdreg[0]
+Extracted data FF from read port 1 of nulp1.rf: $\rf$rdreg[1]
+  read interface: 2 $dff and 21 $mux cells.
+  write interface: 8 write mux blocks.
+
+4.21. Executing OPT pass (performing simple optimizations).
+
+4.21.1. Executing OPT_EXPR pass (perform const folding).
+Optimizing module nulp1.
+<suppressed ~6 debug messages>
+
+4.21.2. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\nulp1'.
+Computing hashes of 210 cells of `\nulp1'.
+Finding duplicate cells in `\nulp1'.
+Removed a total of 0 cells.
+
+4.21.3. Executing OPT_MUXTREE pass (detect dead branches in mux trees).
+Running muxtree optimizer on module \nulp1..
+  Creating internal representation of mux trees.
+  Evaluating internal representation of mux trees.
+  Analyzing evaluation results.
+Removed 0 multiplexer ports.
+<suppressed ~70 debug messages>
+
+4.21.4. Executing OPT_REDUCE pass (consolidate $*mux and $reduce_* inputs).
+  Optimizing cells in module \nulp1.
+Performed a total of 0 changes.
+
+4.21.5. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\nulp1'.
+Computing hashes of 210 cells of `\nulp1'.
+Finding duplicate cells in `\nulp1'.
+Removed a total of 0 cells.
+
+4.21.6. Executing OPT_SHARE pass.
+
+4.21.7. Executing OPT_DFF pass (perform DFF optimizations).
+
+4.21.8. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \nulp1..
+Removed 0 unused cells and 35 unused wires.
+<suppressed ~1 debug messages>
+
+4.21.9. Executing OPT_EXPR pass (perform const folding).
+Optimizing module nulp1.
+
+4.21.10. Rerunning OPT passes. (Maybe there is more to do..)
+
+4.21.11. Executing OPT_MUXTREE pass (detect dead branches in mux trees).
+Running muxtree optimizer on module \nulp1..
+  Creating internal representation of mux trees.
+  Evaluating internal representation of mux trees.
+  Analyzing evaluation results.
+Removed 0 multiplexer ports.
+<suppressed ~70 debug messages>
+
+4.21.12. Executing OPT_REDUCE pass (consolidate $*mux and $reduce_* inputs).
+  Optimizing cells in module \nulp1.
+Performed a total of 0 changes.
+
+4.21.13. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\nulp1'.
+Computing hashes of 210 cells of `\nulp1'.
+Finding duplicate cells in `\nulp1'.
+Removed a total of 0 cells.
+
+4.21.14. Executing OPT_SHARE pass.
+
+4.21.15. Executing OPT_DFF pass (perform DFF optimizations).
+Adding EN signal on $memory\rf[0]$595 ($dff) from module nulp1 (D = \w_val, Q = \rf[0]).
+Adding EN signal on $memory\rf[1]$597 ($dff) from module nulp1 (D = \w_val, Q = \rf[1]).
+Adding EN signal on $memory\rf[2]$599 ($dff) from module nulp1 (D = \w_val, Q = \rf[2]).
+Adding EN signal on $memory\rf[3]$601 ($dff) from module nulp1 (D = \w_val, Q = \rf[3]).
+Adding EN signal on $memory\rf[4]$603 ($dff) from module nulp1 (D = \w_val, Q = \rf[4]).
+Adding EN signal on $memory\rf[5]$605 ($dff) from module nulp1 (D = \w_val, Q = \rf[5]).
+Adding EN signal on $memory\rf[6]$607 ($dff) from module nulp1 (D = \w_val, Q = \rf[6]).
+Adding EN signal on $memory\rf[7]$609 ($dff) from module nulp1 (D = \w_val, Q = \rf[7]).
+
+4.21.16. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \nulp1..
+Removed 8 unused cells and 8 unused wires.
+<suppressed ~9 debug messages>
+
+4.21.17. Executing OPT_EXPR pass (perform const folding).
+Optimizing module nulp1.
+
+4.21.18. Rerunning OPT passes. (Maybe there is more to do..)
+
+4.21.19. Executing OPT_MUXTREE pass (detect dead branches in mux trees).
+Running muxtree optimizer on module \nulp1..
+  Creating internal representation of mux trees.
+  Evaluating internal representation of mux trees.
+  Analyzing evaluation results.
+Removed 0 multiplexer ports.
+<suppressed ~54 debug messages>
+
+4.21.20. Executing OPT_REDUCE pass (consolidate $*mux and $reduce_* inputs).
+  Optimizing cells in module \nulp1.
+Performed a total of 0 changes.
+
+4.21.21. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\nulp1'.
+Computing hashes of 202 cells of `\nulp1'.
+Finding duplicate cells in `\nulp1'.
+Removed a total of 0 cells.
+
+4.21.22. Executing OPT_SHARE pass.
+
+4.21.23. Executing OPT_DFF pass (perform DFF optimizations).
+
+4.21.24. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \nulp1..
+
+4.21.25. Executing OPT_EXPR pass (perform const folding).
+Optimizing module nulp1.
+
+4.21.26. Finished fast OPT passes. (There is nothing left to do.)
+
+4.22. Executing TECHMAP pass (map to technology primitives).
+
+4.22.1. Executing Verilog-2005 frontend: /share/techmap.v
+Parsing Verilog input from `/share/techmap.v' to AST representation.
+Generating RTLIL representation for module `\_90_simplemap_bool_ops'.
+Generating RTLIL representation for module `\_90_simplemap_reduce_ops'.
+Generating RTLIL representation for module `\_90_simplemap_logic_ops'.
+Generating RTLIL representation for module `\_90_simplemap_compare_ops'.
+Generating RTLIL representation for module `\_90_simplemap_various'.
+Generating RTLIL representation for module `\_90_simplemap_registers'.
+Generating RTLIL representation for module `\_90_shift_ops_shr_shl_sshl_sshr'.
+Generating RTLIL representation for module `\_90_shift_shiftx'.
+Generating RTLIL representation for module `\_90_fa'.
+Generating RTLIL representation for module `\_90_lcu_brent_kung'.
+Generating RTLIL representation for module `\_90_alu'.
+Generating RTLIL representation for module `\_90_macc'.
+Generating RTLIL representation for module `\_90_alumacc'.
+Generating RTLIL representation for module `$__div_mod_u'.
+Generating RTLIL representation for module `$__div_mod_trunc'.
+Generating RTLIL representation for module `\_90_div'.
+Generating RTLIL representation for module `\_90_mod'.
+Generating RTLIL representation for module `$__div_mod_floor'.
+Generating RTLIL representation for module `\_90_divfloor'.
+Generating RTLIL representation for module `\_90_modfloor'.
+Generating RTLIL representation for module `\_90_pow'.
+Generating RTLIL representation for module `\_90_demux'.
+Generating RTLIL representation for module `\_90_lut'.
+Generating RTLIL representation for module `$connect'.
+Generating RTLIL representation for module `$input_port'.
+Successfully finished Verilog frontend.
+
+4.22.2. Continuing TECHMAP pass.
+Using extmapper simplemap for cells of type $sdff.
+Using extmapper simplemap for cells of type $dffe.
+Using extmapper simplemap for cells of type $ne.
+Using extmapper simplemap for cells of type $reduce_or.
+Using extmapper simplemap for cells of type $sdffe.
+Using extmapper simplemap for cells of type $not.
+Using template $paramod$08c2d337fba0d8fba53e35b89be96dd105931d9e\_90_alu for cells of type $alu.
+Using extmapper simplemap for cells of type $reduce_and.
+Using extmapper simplemap for cells of type $xor.
+Using template $paramod$32efbfac1c4dc57230cf86180788fdfd12e3b511\_90_alu for cells of type $alu.
+Using template $paramod$a1bc51c02ce12ac21eb18988e83292af48ed7d72\_90_alu for cells of type $alu.
+Using template $paramod$dbcdc7e8aa1a4080cea2deda6fdc8772064f4d90\_90_alu for cells of type $alu.
+Using extmapper simplemap for cells of type $eq.
+Using extmapper simplemap for cells of type $and.
+Using extmapper simplemap for cells of type $mux.
+Using extmapper simplemap for cells of type $sdffce.
+Using extmapper simplemap for cells of type $or.
+Using extmapper simplemap for cells of type $logic_not.
+Using extmapper simplemap for cells of type $reduce_bool.
+Using extmapper simplemap for cells of type $pmux.
+Using template $paramod\_90_fa\WIDTH=32'00000000000000000000000000001000 for cells of type $fa.
+Using template $paramod\_90_lcu_brent_kung\WIDTH=32'00000000000000000000000000001000 for cells of type $lcu.
+Using extmapper simplemap for cells of type $pos.
+Using template $paramod\_90_fa\WIDTH=32'00000000000000000000000000000110 for cells of type $fa.
+Using template $paramod\_90_lcu_brent_kung\WIDTH=32'00000000000000000000000000000110 for cells of type $lcu.
+Using template $paramod\_90_fa\WIDTH=32'00000000000000000000000000000111 for cells of type $fa.
+Using template $paramod\_90_lcu_brent_kung\WIDTH=32'00000000000000000000000000000111 for cells of type $lcu.
+No more expansions possible.
+<suppressed ~937 debug messages>
+
+4.23. Executing OPT pass (performing simple optimizations).
+
+4.23.1. Executing OPT_EXPR pass (perform const folding).
+Optimizing module nulp1.
+<suppressed ~468 debug messages>
+
+4.23.2. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\nulp1'.
+Computing hashes of 1324 cells of `\nulp1'.
+Finding duplicate cells in `\nulp1'.
+Computing hashes of 1222 cells of `\nulp1'.
+Finding duplicate cells in `\nulp1'.
+Computing hashes of 1197 cells of `\nulp1'.
+Finding duplicate cells in `\nulp1'.
+Computing hashes of 1183 cells of `\nulp1'.
+Finding duplicate cells in `\nulp1'.
+<suppressed ~423 debug messages>
+Removed a total of 141 cells.
+
+4.23.3. Executing OPT_DFF pass (perform DFF optimizations).
+
+4.23.4. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \nulp1..
+Removed 89 unused cells and 489 unused wires.
+<suppressed ~90 debug messages>
+
+4.23.5. Finished fast OPT passes.
+
+4.24. Executing ABC pass (technology mapping using ABC).
+
+4.24.1. Summary of detected clock domains:
+  3 cells in clk=\clk, en={ }, arst={ }, srst=\rst
+  34 cells in clk=\clk, en=!\load_use, arst={ }, srst=$auto$simple.cc:254:combine_resets$462
+  8 cells in clk=\clk, en={ }, arst={ }, srst=$auto$simple.cc:254:combine_resets$484
+  8 cells in clk=\clk, en=$auto$simple.cc:230:make_patterns_logic$592, arst={ }, srst=\rst
+  438 cells in clk=\clk, en=$auto$simple.cc:230:make_patterns_logic$472, arst={ }, srst={ }
+  103 cells in clk=\clk, en=$auto$simple.cc:213:make_patterns_logic$459, arst={ }, srst=\rst
+  331 cells in clk=\clk, en=!\rst, arst={ }, srst={ }
+  9 cells in clk=\clk, en=$auto$simple.cc:230:make_patterns_logic$472, arst={ }, srst=$../rtl/nulp1.v:76$eq$164_Y
+  9 cells in clk=\clk, en=$auto$simple.cc:230:make_patterns_logic$472, arst={ }, srst=$../rtl/nulp1.v:77$eq$170_Y
+  20 cells in clk=\clk, en=$memory\rf$wren[0][0][0]$y$691, arst={ }, srst={ }
+  9 cells in clk=\clk, en=$memory\rf$wren[1][0][0]$y$699, arst={ }, srst={ }
+  36 cells in clk=\clk, en=$memory\rf$wren[2][0][0]$y$709, arst={ }, srst={ }
+  9 cells in clk=\clk, en=$memory\rf$wren[3][0][0]$y$715, arst={ }, srst={ }
+  20 cells in clk=\clk, en=$memory\rf$wren[4][0][0]$y$725, arst={ }, srst={ }
+  9 cells in clk=\clk, en=$memory\rf$wren[5][0][0]$y$731, arst={ }, srst={ }
+  38 cells in clk=\clk, en=$memory\rf$wren[6][0][0]$y$739, arst={ }, srst={ }
+  10 cells in clk=\clk, en=$memory\rf$wren[7][0][0]$y$745, arst={ }, srst={ }
+
+4.24.2. Extracting gate netlist of module `\nulp1' to `<abc-temp-dir>/input.blif'..
+Found matching posedge clock domain: \clk, synchronously reset by \rst
+
+4.24.2.1. Executed ABC.
+Extracted 1 gates and 3 wires to a netlist network with 2 inputs and 1 outputs.
+Running ABC script: <abc-temp-dir>/abc.script
+
+4.24.2.2. Re-integrating ABC results.
+ABC RESULTS:               AND cells:        1
+ABC RESULTS:        internal signals:        0
+ABC RESULTS:           input signals:        2
+ABC RESULTS:          output signals:        1
+Removing temp directory.
+
+4.24.3. Extracting gate netlist of module `\nulp1' to `<abc-temp-dir>/input.blif'..
+Found matching posedge clock domain: \clk, enabled by !\load_use, synchronously reset by $auto$simple.cc:254:combine_resets$462
+
+4.24.3.1. Executed ABC.
+Extracted 33 gates and 54 wires to a netlist network with 21 inputs and 2 outputs.
+Running ABC script: <abc-temp-dir>/abc.script
+
+4.24.3.2. Re-integrating ABC results.
+ABC RESULTS:               AND cells:        5
+ABC RESULTS:            ANDNOT cells:        1
+ABC RESULTS:              NAND cells:        7
+ABC RESULTS:               NOR cells:        6
+ABC RESULTS:                OR cells:        3
+ABC RESULTS:        internal signals:       31
+ABC RESULTS:           input signals:       21
+ABC RESULTS:          output signals:        2
+Removing temp directory.
+
+4.24.4. Extracting gate netlist of module `\nulp1' to `<abc-temp-dir>/input.blif'..
+Found matching posedge clock domain: \clk, synchronously reset by $auto$simple.cc:254:combine_resets$484
+
+4.24.4.1. Executed ABC.
+Extracted 7 gates and 15 wires to a netlist network with 8 inputs and 4 outputs.
+Running ABC script: <abc-temp-dir>/abc.script
+
+4.24.4.2. Re-integrating ABC results.
+ABC RESULTS:               AND cells:        2
+ABC RESULTS:            ANDNOT cells:        2
+ABC RESULTS:                OR cells:        2
+ABC RESULTS:        internal signals:        3
+ABC RESULTS:           input signals:        8
+ABC RESULTS:          output signals:        4
+Removing temp directory.
+
+4.24.5. Extracting gate netlist of module `\nulp1' to `<abc-temp-dir>/input.blif'..
+Found matching posedge clock domain: \clk, enabled by $auto$simple.cc:230:make_patterns_logic$592, synchronously reset by \rst
+Replacing 2 occurrences of constant undef bits with constant zero bits
+
+4.24.5.1. Executed ABC.
+Extracted 6 gates and 16 wires to a netlist network with 9 inputs and 3 outputs.
+Running ABC script: <abc-temp-dir>/abc.script
+
+4.24.5.2. Re-integrating ABC results.
+ABC RESULTS:               AND cells:        4
+ABC RESULTS:            ANDNOT cells:        1
+ABC RESULTS:              NAND cells:        2
+ABC RESULTS:               NOR cells:        1
+ABC RESULTS:             ORNOT cells:        1
+ABC RESULTS:               XOR cells:        1
+ABC RESULTS:        internal signals:        4
+ABC RESULTS:           input signals:        9
+ABC RESULTS:          output signals:        3
+Removing temp directory.
+
+4.24.6. Extracting gate netlist of module `\nulp1' to `<abc-temp-dir>/input.blif'..
+Found matching posedge clock domain: \clk, enabled by $auto$simple.cc:230:make_patterns_logic$472
+
+4.24.6.1. Executed ABC.
+Extracted 368 gates and 505 wires to a netlist network with 136 inputs and 123 outputs.
+Running ABC script: <abc-temp-dir>/abc.script
+
+4.24.6.2. Re-integrating ABC results.
+ABC RESULTS:               AND cells:       59
+ABC RESULTS:            ANDNOT cells:       15
+ABC RESULTS:               BUF cells:        1
+ABC RESULTS:               MUX cells:      113
+ABC RESULTS:              NAND cells:       53
+ABC RESULTS:               NOR cells:        8
+ABC RESULTS:               NOT cells:       17
+ABC RESULTS:                OR cells:       27
+ABC RESULTS:             ORNOT cells:       16
+ABC RESULTS:              XNOR cells:        8
+ABC RESULTS:               XOR cells:       25
+ABC RESULTS:        internal signals:      246
+ABC RESULTS:           input signals:      136
+ABC RESULTS:          output signals:      123
+Removing temp directory.
+
+4.24.7. Extracting gate netlist of module `\nulp1' to `<abc-temp-dir>/input.blif'..
+Found matching posedge clock domain: \clk, enabled by $auto$simple.cc:213:make_patterns_logic$459, synchronously reset by \rst
+
+4.24.7.1. Executed ABC.
+Extracted 97 gates and 140 wires to a netlist network with 43 inputs and 9 outputs.
+Running ABC script: <abc-temp-dir>/abc.script
+
+4.24.7.2. Re-integrating ABC results.
+ABC RESULTS:               AND cells:       31
+ABC RESULTS:            ANDNOT cells:        1
+ABC RESULTS:               MUX cells:        5
+ABC RESULTS:              NAND cells:       25
+ABC RESULTS:               NOR cells:        5
+ABC RESULTS:               NOT cells:        2
+ABC RESULTS:                OR cells:       21
+ABC RESULTS:              XNOR cells:       11
+ABC RESULTS:               XOR cells:       10
+ABC RESULTS:        internal signals:       88
+ABC RESULTS:           input signals:       43
+ABC RESULTS:          output signals:        9
+Removing temp directory.
+
+4.24.8. Extracting gate netlist of module `\nulp1' to `<abc-temp-dir>/input.blif'..
+Found matching posedge clock domain: \clk, enabled by !\rst
+
+4.24.8.1. Executed ABC.
+Extracted 281 gates and 416 wires to a netlist network with 134 inputs and 64 outputs.
+Running ABC script: <abc-temp-dir>/abc.script
+
+4.24.8.2. Re-integrating ABC results.
+ABC RESULTS:               AND cells:       77
+ABC RESULTS:            ANDNOT cells:        7
+ABC RESULTS:               MUX cells:       52
+ABC RESULTS:              NAND cells:       81
+ABC RESULTS:               NOR cells:        6
+ABC RESULTS:               NOT cells:        7
+ABC RESULTS:                OR cells:       36
+ABC RESULTS:             ORNOT cells:       23
+ABC RESULTS:              XNOR cells:       18
+ABC RESULTS:               XOR cells:       14
+ABC RESULTS:        internal signals:      218
+ABC RESULTS:           input signals:      134
+ABC RESULTS:          output signals:       64
+Removing temp directory.
+
+4.24.9. Extracting gate netlist of module `\nulp1' to `<abc-temp-dir>/input.blif'..
+Found matching posedge clock domain: \clk, enabled by $auto$simple.cc:230:make_patterns_logic$472, synchronously reset by $../rtl/nulp1.v:76$eq$164_Y
+
+4.24.9.1. Executed ABC.
+Extracted 1 gates and 2 wires to a netlist network with 1 inputs and 1 outputs.
+Running ABC script: <abc-temp-dir>/abc.script
+
+4.24.9.2. Re-integrating ABC results.
+ABC RESULTS:               NOT cells:        1
+ABC RESULTS:        internal signals:        0
+ABC RESULTS:           input signals:        1
+ABC RESULTS:          output signals:        1
+Removing temp directory.
+
+4.24.10. Extracting gate netlist of module `\nulp1' to `<abc-temp-dir>/input.blif'..
+Found matching posedge clock domain: \clk, enabled by $auto$simple.cc:230:make_patterns_logic$472, synchronously reset by $../rtl/nulp1.v:77$eq$170_Y
+
+4.24.10.1. Executed ABC.
+Extracted 1 gates and 2 wires to a netlist network with 1 inputs and 1 outputs.
+Running ABC script: <abc-temp-dir>/abc.script
+
+4.24.10.2. Re-integrating ABC results.
+ABC RESULTS:               NOT cells:        1
+ABC RESULTS:        internal signals:        0
+ABC RESULTS:           input signals:        1
+ABC RESULTS:          output signals:        1
+Removing temp directory.
+
+4.24.11. Extracting gate netlist of module `\nulp1' to `<abc-temp-dir>/input.blif'..
+Found matching posedge clock domain: \clk, enabled by $memory\rf$wren[0][0][0]$y$691
+
+4.24.11.1. Executed ABC.
+Extracted 12 gates and 34 wires to a netlist network with 22 inputs and 11 outputs.
+Running ABC script: <abc-temp-dir>/abc.script
+
+4.24.11.2. Re-integrating ABC results.
+ABC RESULTS:               AND cells:        2
+ABC RESULTS:               MUX cells:       10
+ABC RESULTS:        internal signals:        1
+ABC RESULTS:           input signals:       22
+ABC RESULTS:          output signals:       11
+Removing temp directory.
+
+4.24.12. Extracting gate netlist of module `\nulp1' to `<abc-temp-dir>/input.blif'..
+Found matching posedge clock domain: \clk, enabled by $memory\rf$wren[1][0][0]$y$699
+
+4.24.12.1. Executed ABC.
+Extracted 1 gates and 3 wires to a netlist network with 2 inputs and 1 outputs.
+Running ABC script: <abc-temp-dir>/abc.script
+
+4.24.12.2. Re-integrating ABC results.
+ABC RESULTS:               AND cells:        1
+ABC RESULTS:        internal signals:        0
+ABC RESULTS:           input signals:        2
+ABC RESULTS:          output signals:        1
+Removing temp directory.
+
+4.24.13. Extracting gate netlist of module `\nulp1' to `<abc-temp-dir>/input.blif'..
+Found matching posedge clock domain: \clk, enabled by $memory\rf$wren[2][0][0]$y$709
+
+4.24.13.1. Executed ABC.
+Extracted 28 gates and 68 wires to a netlist network with 40 inputs and 11 outputs.
+Running ABC script: <abc-temp-dir>/abc.script
+
+4.24.13.2. Re-integrating ABC results.
+ABC RESULTS:               AND cells:       10
+ABC RESULTS:            ANDNOT cells:        8
+ABC RESULTS:               MUX cells:       10
+ABC RESULTS:              NAND cells:       16
+ABC RESULTS:               NOR cells:        8
+ABC RESULTS:             ORNOT cells:        8
+ABC RESULTS:        internal signals:       17
+ABC RESULTS:           input signals:       40
+ABC RESULTS:          output signals:       11
+Removing temp directory.
+
+4.24.14. Extracting gate netlist of module `\nulp1' to `<abc-temp-dir>/input.blif'..
+Found matching posedge clock domain: \clk, enabled by $memory\rf$wren[3][0][0]$y$715
+
+4.24.14.1. Executed ABC.
+Extracted 1 gates and 3 wires to a netlist network with 2 inputs and 1 outputs.
+Running ABC script: <abc-temp-dir>/abc.script
+
+4.24.14.2. Re-integrating ABC results.
+ABC RESULTS:               AND cells:        1
+ABC RESULTS:        internal signals:        0
+ABC RESULTS:           input signals:        2
+ABC RESULTS:          output signals:        1
+Removing temp directory.
+
+4.24.15. Extracting gate netlist of module `\nulp1' to `<abc-temp-dir>/input.blif'..
+Found matching posedge clock domain: \clk, enabled by $memory\rf$wren[4][0][0]$y$725
+
+4.24.15.1. Executed ABC.
+Extracted 12 gates and 34 wires to a netlist network with 22 inputs and 11 outputs.
+Running ABC script: <abc-temp-dir>/abc.script
+
+4.24.15.2. Re-integrating ABC results.
+ABC RESULTS:               AND cells:        2
+ABC RESULTS:               MUX cells:       10
+ABC RESULTS:        internal signals:        1
+ABC RESULTS:           input signals:       22
+ABC RESULTS:          output signals:       11
+Removing temp directory.
+
+4.24.16. Extracting gate netlist of module `\nulp1' to `<abc-temp-dir>/input.blif'..
+Found matching posedge clock domain: \clk, enabled by $memory\rf$wren[5][0][0]$y$731
+
+4.24.16.1. Executed ABC.
+Extracted 1 gates and 3 wires to a netlist network with 2 inputs and 1 outputs.
+Running ABC script: <abc-temp-dir>/abc.script
+
+4.24.16.2. Re-integrating ABC results.
+ABC RESULTS:               AND cells:        1
+ABC RESULTS:        internal signals:        0
+ABC RESULTS:           input signals:        2
+ABC RESULTS:          output signals:        1
+Removing temp directory.
+
+4.24.17. Extracting gate netlist of module `\nulp1' to `<abc-temp-dir>/input.blif'..
+Found matching posedge clock domain: \clk, enabled by $memory\rf$wren[6][0][0]$y$739
+
+4.24.17.1. Executed ABC.
+Extracted 30 gates and 71 wires to a netlist network with 40 inputs and 19 outputs.
+Running ABC script: <abc-temp-dir>/abc.script
+
+4.24.17.2. Re-integrating ABC results.
+ABC RESULTS:               AND cells:       10
+ABC RESULTS:               MUX cells:       18
+ABC RESULTS:                OR cells:        2
+ABC RESULTS:        internal signals:       12
+ABC RESULTS:           input signals:       40
+ABC RESULTS:          output signals:       19
+Removing temp directory.
+
+4.24.18. Extracting gate netlist of module `\nulp1' to `<abc-temp-dir>/input.blif'..
+Found matching posedge clock domain: \clk, enabled by $memory\rf$wren[7][0][0]$y$745
+
+4.24.18.1. Executed ABC.
+Extracted 2 gates and 6 wires to a netlist network with 3 inputs and 2 outputs.
+Running ABC script: <abc-temp-dir>/abc.script
+
+4.24.18.2. Re-integrating ABC results.
+ABC RESULTS:               AND cells:        1
+ABC RESULTS:            ANDNOT cells:        1
+ABC RESULTS:        internal signals:        1
+ABC RESULTS:           input signals:        3
+ABC RESULTS:          output signals:        2
+Removing temp directory.
+Removing global temp directory.
+
+4.25. Executing OPT pass (performing simple optimizations).
+
+4.25.1. Executing OPT_EXPR pass (perform const folding).
+Optimizing module nulp1.
+<suppressed ~4 debug messages>
+
+4.25.2. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\nulp1'.
+Computing hashes of 1144 cells of `\nulp1'.
+Finding duplicate cells in `\nulp1'.
+Computing hashes of 1140 cells of `\nulp1'.
+Finding duplicate cells in `\nulp1'.
+<suppressed ~12 debug messages>
+Removed a total of 4 cells.
+
+4.25.3. Executing OPT_DFF pass (perform DFF optimizations).
+
+4.25.4. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \nulp1..
+Removed 0 unused cells and 1009 unused wires.
+<suppressed ~23 debug messages>
+
+4.25.5. Finished fast OPT passes.
+
+4.26. Executing HIERARCHY pass (managing design hierarchy).
+Attribute `top' found on module `nulp1'. Setting top module to nulp1.
+
+4.26.1. Analyzing design hierarchy..
+Top module:  \nulp1
+
+4.26.2. Analyzing design hierarchy..
+Top module:  \nulp1
+Removed 0 unused modules.
+
+4.27. Printing statistics.
+
+=== nulp1 ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      882 wires
+     1450 wire bits
+       74 public wires
+      487 public wire bits
+       15 ports
+       99 port bits
+     1140 cells
+       36   $_ANDNOT_
+      204   $_AND_
+       50   $_DFFE_PN_
+      134   $_DFFE_PP_
+      218   $_MUX_
+      184   $_NAND_
+       34   $_NOR_
+       27   $_NOT_
+       48   $_ORNOT_
+       90   $_OR_
+       16   $_SDFFCE_PP0P_
+        1   $_SDFFE_PP0N_
+        8   $_SDFFE_PP0P_
+        3   $_SDFF_PP0_
+       37   $_XNOR_
+       50   $_XOR_
+
+4.28. Executing CHECK pass (checking for obvious problems).
+Checking module nulp1...
+Found and reported 0 problems.
+
+5. Executing DFFLIBMAP pass (mapping DFF/DLATCH cells to sequential cells from liberty file).
+  cell sky130_fd_sc_hd__dfxtp_1 (noninv, pins=3, area=20.02) is a direct match for cell type $_DFF_P_.
+  cell sky130_fd_sc_hd__dfrtn_1 (noninv, pins=4, area=25.02) is a direct match for cell type $_DFF_NN0_.
+  cell sky130_fd_sc_hd__dfrtp_1 (noninv, pins=4, area=25.02) is a direct match for cell type $_DFF_PN0_.
+  cell sky130_fd_sc_hd__dfstp_1 (noninv, pins=4, area=26.28) is a direct match for cell type $_DFF_PN1_.
+  cell sky130_fd_sc_hd__edfxtp_1 (noninv, pins=4, area=30.03) is a direct match for cell type $_DFFE_PP_.
+  cell sky130_fd_sc_hd__dfbbn_1 (noninv, pins=6, area=32.53) is a direct match for cell type $_DFFSR_NNN_.
+  cell sky130_fd_sc_hd__dfbbp_1 (noninv, pins=6, area=32.53) is a direct match for cell type $_DFFSR_PNN_.
+  cell sky130_fd_sc_hd__dlxtn_1 (noninv, pins=3, area=15.01) is a direct match for cell type $_DLATCH_N_.
+  cell sky130_fd_sc_hd__lpflow_inputisolatch_1 (noninv, pins=3, area=13.76) is a direct match for cell type $_DLATCH_P_.
+  cell sky130_fd_sc_hd__dlrtn_1 (noninv, pins=4, area=17.52) is a direct match for cell type $_DLATCH_NN0_.
+  cell sky130_fd_sc_hd__dlrtp_1 (noninv, pins=4, area=16.27) is a direct match for cell type $_DLATCH_PN0_.
+  final dff/dlatch cell mappings:
+    unmapped dff/dlatch cell: $_DFF_N_
+    \sky130_fd_sc_hd__dfxtp_1 _DFF_P_ (.CLK( C), .D( D), .Q( Q));
+    \sky130_fd_sc_hd__dfrtn_1 _DFF_NN0_ (.CLK_N( C), .D( D), .Q( Q), .RESET_B( R));
+    unmapped dff/dlatch cell: $_DFF_NN1_
+    unmapped dff/dlatch cell: $_DFF_NP0_
+    unmapped dff/dlatch cell: $_DFF_NP1_
+    \sky130_fd_sc_hd__dfrtp_1 _DFF_PN0_ (.CLK( C), .D( D), .Q( Q), .RESET_B( R));
+    \sky130_fd_sc_hd__dfstp_1 _DFF_PN1_ (.CLK( C), .D( D), .Q( Q), .SET_B( R));
+    unmapped dff/dlatch cell: $_DFF_PP0_
+    unmapped dff/dlatch cell: $_DFF_PP1_
+    unmapped dff/dlatch cell: $_DFFE_NN_
+    unmapped dff/dlatch cell: $_DFFE_NP_
+    unmapped dff/dlatch cell: $_DFFE_PN_
+    \sky130_fd_sc_hd__edfxtp_1 _DFFE_PP_ (.CLK( C), .D( D), .DE( E), .Q( Q));
+    \sky130_fd_sc_hd__dfbbn_1 _DFFSR_NNN_ (.CLK_N( C), .D( D), .Q( Q), .Q_N(~Q), .RESET_B( R), .SET_B( S));
+    unmapped dff/dlatch cell: $_DFFSR_NNP_
+    unmapped dff/dlatch cell: $_DFFSR_NPN_
+    unmapped dff/dlatch cell: $_DFFSR_NPP_
+    \sky130_fd_sc_hd__dfbbp_1 _DFFSR_PNN_ (.CLK( C), .D( D), .Q( Q), .Q_N(~Q), .RESET_B( R), .SET_B( S));
+    unmapped dff/dlatch cell: $_DFFSR_PNP_
+    unmapped dff/dlatch cell: $_DFFSR_PPN_
+    unmapped dff/dlatch cell: $_DFFSR_PPP_
+    \sky130_fd_sc_hd__dlxtn_1 _DLATCH_N_ (.D( D), .GATE_N( E), .Q( Q));
+    \sky130_fd_sc_hd__lpflow_inputisolatch_1 _DLATCH_P_ (.D( D), .Q( Q), .SLEEP_B( E));
+    \sky130_fd_sc_hd__dlrtn_1 _DLATCH_NN0_ (.D( D), .GATE_N( E), .Q( Q), .RESET_B( R));
+    unmapped dff/dlatch cell: $_DLATCH_NN1_
+    unmapped dff/dlatch cell: $_DLATCH_NP0_
+    unmapped dff/dlatch cell: $_DLATCH_NP1_
+    \sky130_fd_sc_hd__dlrtp_1 _DLATCH_PN0_ (.D( D), .GATE( E), .Q( Q), .RESET_B( R));
+    unmapped dff/dlatch cell: $_DLATCH_PN1_
+    unmapped dff/dlatch cell: $_DLATCH_PP0_
+    unmapped dff/dlatch cell: $_DLATCH_PP1_
+    unmapped dff/dlatch cell: $_DLATCHSR_NNN_
+    unmapped dff/dlatch cell: $_DLATCHSR_NNP_
+    unmapped dff/dlatch cell: $_DLATCHSR_NPN_
+    unmapped dff/dlatch cell: $_DLATCHSR_NPP_
+    unmapped dff/dlatch cell: $_DLATCHSR_PNN_
+    unmapped dff/dlatch cell: $_DLATCHSR_PNP_
+    unmapped dff/dlatch cell: $_DLATCHSR_PPN_
+    unmapped dff/dlatch cell: $_DLATCHSR_PPP_
+
+5.1. Executing DFFLEGALIZE pass (convert FFs and LATCHes to types supported by the target).
+<suppressed ~24 debug messages>
+Mapping DFF/DLATCH cells in module `\nulp1':
+  mapped 200 $_DFFE_PP_ cells to \sky130_fd_sc_hd__edfxtp_1 cells.
+  mapped 12 $_DFF_P_ cells to \sky130_fd_sc_hd__dfxtp_1 cells.
+
+6. Executing ABC pass (technology mapping using ABC).
+
+6.1. Summary of detected clock domains:
+  1227 cells in clk={ }, en={ }, arst={ }, srst={ }
+
+6.2. Extracting gate netlist of module `\nulp1' to `<abc-temp-dir>/input.blif'..
+No matching clock domain found. Not extracting any FF cells.
+
+6.2.1. Executed ABC.
+Extracted 1015 gates and 1195 wires to a netlist network with 178 inputs and 124 outputs.
+Running ABC script: <abc-temp-dir>/abc.script
+
+6.2.2. Re-integrating ABC results.
+ABC RESULTS:   sky130_fd_sc_hd__a2111oi_0 cells:        3
+ABC RESULTS:   sky130_fd_sc_hd__a211o_1 cells:        2
+ABC RESULTS:   sky130_fd_sc_hd__a211oi_1 cells:        5
+ABC RESULTS:   sky130_fd_sc_hd__a21boi_0 cells:        1
+ABC RESULTS:   sky130_fd_sc_hd__a21o_1 cells:       12
+ABC RESULTS:   sky130_fd_sc_hd__a21oi_1 cells:       67
+ABC RESULTS:   sky130_fd_sc_hd__a221oi_1 cells:        2
+ABC RESULTS:   sky130_fd_sc_hd__a22o_1 cells:        8
+ABC RESULTS:   sky130_fd_sc_hd__a22oi_1 cells:        5
+ABC RESULTS:   sky130_fd_sc_hd__a311oi_1 cells:        4
+ABC RESULTS:   sky130_fd_sc_hd__a31o_1 cells:        2
+ABC RESULTS:   sky130_fd_sc_hd__a31oi_1 cells:       16
+ABC RESULTS:   sky130_fd_sc_hd__a32o_1 cells:        2
+ABC RESULTS:   sky130_fd_sc_hd__and2_0 cells:        7
+ABC RESULTS:   sky130_fd_sc_hd__and3_1 cells:        9
+ABC RESULTS:   sky130_fd_sc_hd__and3b_1 cells:        1
+ABC RESULTS:   sky130_fd_sc_hd__and4_1 cells:        2
+ABC RESULTS:   sky130_fd_sc_hd__clkinv_1 cells:       73
+ABC RESULTS:   sky130_fd_sc_hd__maj3_1 cells:        4
+ABC RESULTS:   sky130_fd_sc_hd__mux2_1 cells:        8
+ABC RESULTS:   sky130_fd_sc_hd__mux2i_1 cells:       43
+ABC RESULTS:   sky130_fd_sc_hd__mux4_2 cells:       31
+ABC RESULTS:   sky130_fd_sc_hd__nand2_1 cells:       54
+ABC RESULTS:   sky130_fd_sc_hd__nand2b_1 cells:       23
+ABC RESULTS:   sky130_fd_sc_hd__nand3_1 cells:       30
+ABC RESULTS:   sky130_fd_sc_hd__nand3b_1 cells:        2
+ABC RESULTS:   sky130_fd_sc_hd__nand4_1 cells:        5
+ABC RESULTS:   sky130_fd_sc_hd__nand4b_1 cells:        1
+ABC RESULTS:   sky130_fd_sc_hd__nand4bb_1 cells:        1
+ABC RESULTS:   sky130_fd_sc_hd__nor2_1 cells:       50
+ABC RESULTS:   sky130_fd_sc_hd__nor2b_1 cells:       13
+ABC RESULTS:   sky130_fd_sc_hd__nor3_1 cells:       14
+ABC RESULTS:   sky130_fd_sc_hd__nor4_1 cells:        3
+ABC RESULTS:   sky130_fd_sc_hd__nor4b_1 cells:        2
+ABC RESULTS:   sky130_fd_sc_hd__o211a_1 cells:        1
+ABC RESULTS:   sky130_fd_sc_hd__o211ai_1 cells:        5
+ABC RESULTS:   sky130_fd_sc_hd__o21a_1 cells:        6
+ABC RESULTS:   sky130_fd_sc_hd__o21ai_0 cells:       74
+ABC RESULTS:   sky130_fd_sc_hd__o21bai_1 cells:        1
+ABC RESULTS:   sky130_fd_sc_hd__o221a_1 cells:        1
+ABC RESULTS:   sky130_fd_sc_hd__o221ai_1 cells:        3
+ABC RESULTS:   sky130_fd_sc_hd__o22a_1 cells:        1
+ABC RESULTS:   sky130_fd_sc_hd__o22ai_1 cells:       18
+ABC RESULTS:   sky130_fd_sc_hd__o2bb2ai_1 cells:        1
+ABC RESULTS:   sky130_fd_sc_hd__o311a_1 cells:        2
+ABC RESULTS:   sky130_fd_sc_hd__o311ai_0 cells:        2
+ABC RESULTS:   sky130_fd_sc_hd__o31a_1 cells:        4
+ABC RESULTS:   sky130_fd_sc_hd__o31ai_1 cells:        3
+ABC RESULTS:   sky130_fd_sc_hd__o32ai_1 cells:        1
+ABC RESULTS:   sky130_fd_sc_hd__o41ai_1 cells:        1
+ABC RESULTS:   sky130_fd_sc_hd__or2_0 cells:        7
+ABC RESULTS:   sky130_fd_sc_hd__or3_1 cells:        7
+ABC RESULTS:   sky130_fd_sc_hd__or4_1 cells:        1
+ABC RESULTS:   sky130_fd_sc_hd__xnor2_1 cells:       44
+ABC RESULTS:   sky130_fd_sc_hd__xor2_1 cells:       25
+ABC RESULTS:        internal signals:      893
+ABC RESULTS:           input signals:      178
+ABC RESULTS:          output signals:      124
+Removing temp directory.
+Removing global temp directory.
+
+7. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \nulp1..
+Removed 0 unused cells and 1135 unused wires.
+<suppressed ~28 debug messages>
+
+8. Printing statistics.
+
+=== nulp1 ===
+
+        +----------Local Count, excluding submodules.
+        |        +-Local Area, excluding submodules.
+        |        | 
+      725        - wires
+     1032        - wire bits
+       47        - public wires
+      340        - public wire bits
+       15        - ports
+       99        - port bits
+      925 1.11E+04 cells
+        3   26.275   sky130_fd_sc_hd__a2111oi_0
+        2   17.517   sky130_fd_sc_hd__a211o_1
+        5   37.536   sky130_fd_sc_hd__a211oi_1
+        1    7.507   sky130_fd_sc_hd__a21boi_0
+       12   90.086   sky130_fd_sc_hd__a21o_1
+       67  335.322   sky130_fd_sc_hd__a21oi_1
+        2   17.517   sky130_fd_sc_hd__a221oi_1
+        8   70.067   sky130_fd_sc_hd__a22o_1
+        5   37.536   sky130_fd_sc_hd__a22oi_1
+        4   35.034   sky130_fd_sc_hd__a311oi_1
+        2   17.517   sky130_fd_sc_hd__a31o_1
+       16  100.096   sky130_fd_sc_hd__a31oi_1
+        2   20.019   sky130_fd_sc_hd__a32o_1
+        7   43.792   sky130_fd_sc_hd__and2_0
+        9   56.304   sky130_fd_sc_hd__and3_1
+        1    8.758   sky130_fd_sc_hd__and3b_1
+        2   17.517   sky130_fd_sc_hd__and4_1
+       73  274.013   sky130_fd_sc_hd__clkinv_1
+       12   240.23   sky130_fd_sc_hd__dfxtp_1
+      200  6005.76   sky130_fd_sc_hd__edfxtp_1
+        4   40.038   sky130_fd_sc_hd__maj3_1
+        8   90.086   sky130_fd_sc_hd__mux2_1
+       43  430.413   sky130_fd_sc_hd__mux2i_1
+       31   698.17   sky130_fd_sc_hd__mux4_2
+       54  202.694   sky130_fd_sc_hd__nand2_1
+       23  143.888   sky130_fd_sc_hd__nand2b_1
+       30  150.144   sky130_fd_sc_hd__nand3_1
+        2   15.014   sky130_fd_sc_hd__nand3b_1
+        5    31.28   sky130_fd_sc_hd__nand4_1
+        1    8.758   sky130_fd_sc_hd__nand4b_1
+        1   11.261   sky130_fd_sc_hd__nand4bb_1
+       50   187.68   sky130_fd_sc_hd__nor2_1
+       13   81.328   sky130_fd_sc_hd__nor2b_1
+       14   70.067   sky130_fd_sc_hd__nor3_1
+        3   18.768   sky130_fd_sc_hd__nor4_1
+        2   17.517   sky130_fd_sc_hd__nor4b_1
+        1    10.01   sky130_fd_sc_hd__o211a_1
+        5   37.536   sky130_fd_sc_hd__o211ai_1
+        6   45.043   sky130_fd_sc_hd__o21a_1
+       74  370.355   sky130_fd_sc_hd__o21ai_0
+        1    7.507   sky130_fd_sc_hd__o21bai_1
+        1   11.261   sky130_fd_sc_hd__o221a_1
+        3   26.275   sky130_fd_sc_hd__o221ai_1
+        1    8.758   sky130_fd_sc_hd__o22a_1
+       18  112.608   sky130_fd_sc_hd__o22ai_1
+        1    8.758   sky130_fd_sc_hd__o2bb2ai_1
+        2   20.019   sky130_fd_sc_hd__o311a_1
+        2   17.517   sky130_fd_sc_hd__o311ai_0
+        4   35.034   sky130_fd_sc_hd__o31a_1
+        3   22.522   sky130_fd_sc_hd__o31ai_1
+        1    8.758   sky130_fd_sc_hd__o32ai_1
+        1    8.758   sky130_fd_sc_hd__o41ai_1
+        7   43.792   sky130_fd_sc_hd__or2_0
+        7   43.792   sky130_fd_sc_hd__or3_1
+        1    7.507   sky130_fd_sc_hd__or4_1
+       44   385.37   sky130_fd_sc_hd__xnor2_1
+       25   218.96   sky130_fd_sc_hd__xor2_1
+
+   Chip area for module '\nulp1': 11105.651200
+     of which used for sequential elements: 6245.990400 (56.24%)
+
+9. Executing Verilog backend.
+
+9.1. Executing BMUXMAP pass.
+
+9.2. Executing DEMUXMAP pass.
+Dumping module `\nulp1'.
+
+End of script. Logfile hash: 286f835619, time: 2.72s, user: 2.72s, system: 0.00s
+Yosys 0.71 (git sha1 b4c586fd3, Release, Clang /workspace/YoWASP/yosys/wasi-sdk-33.0-x86_64-linux/share/cmake/../..//bin/clang++ 22.1.0)
+Time spent: 78% 2x abc (2 sec), 7% 1x dfflibmap (0 sec), ...

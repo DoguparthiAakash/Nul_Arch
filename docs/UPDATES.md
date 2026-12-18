@@ -9,6 +9,10 @@ merged or deleted by the owner.
 Evidence labels: Specified, Modeled, Implemented, Verified, Synthesized,
 Fabricated, Measured. Nothing here is Fabricated or Measured.
 
+## 2026-12-18 (NUL-P1 pipeline)
+- NUL-P1 (`rtl/nulp1.v`): 5-stage in-order pipeline (IF ID EX MEM WB), same ISA subset as NUL-mini rev 3, MEM/WB forwarding into EX, WB bypass in ID, one-cycle load-use stall, branches and jumps resolved in EX (2 bubbles). `prototype/pipe_check.py` compares every committed instruction and the store sequence with the sequential reference at XLEN 8 and 32, directed seed plus 5 random seeds, 500 commits each: 0 mismatches. Four injected hazard bugs (no MEM forward, no load-use stall, one-stage flush, no WB bypass) are all caught. CPI on the random programs 1.26 to 2.86 (branch-heavy random code, not a benchmark).
+- Synthesized area (SKY130 HD, cells only): XLEN=32 36,693 um^2 vs 21,840 single-cycle (1.7x); XLEN=8 11,106 um^2. Not yet formally checked or gate-simulated. Timing is not known until CI hardens it (jobs p1x32 at 10/7/5 ns and p1x8 at 5/3 ns added); I do not yet know the achievable clock.
+
 ## 2026-12-18 (gds records)
 - Owner direction: target GHz-class speed, produce a GDSII on every improvement for record and rollback. CI now publishes a GitHub Release (GDS, metrics, final/ archive, SHA256SUMS) for each design that closes timing; ledger and rollback steps in `docs/GDS_LEDGER.md`. Honest GHz plan in `docs/architecture/GHZ_ROADMAP.md` (SKY130 will not reach GHz; pipeline for low hundreds of MHz, Model scaling on ASAP7). Owner is collecting public research data; I continue with the pipelined core NUL-P1.
 

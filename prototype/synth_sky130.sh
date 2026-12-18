@@ -5,8 +5,8 @@ TOP=${1:-nxd0_top}; XLEN=${2:-8}; LIB=${3:-sky130_hd_tt.lib}
 cd "$(dirname "$0")" || exit 1
 cp "$LIB" ./_lib.lib 2>/dev/null || true
 yowasp-yosys -q -l synth_${TOP}_${XLEN}.log -p "
-read_verilog -DXLEN=$XLEN ../rtl/nulmini.v ../rtl/nxd0_top.v
-chparam -set XLEN $XLEN nulmini
+read_verilog -DXLEN=$XLEN ${SRC:-../rtl/nulmini.v ../rtl/nxd0_top.v}
+chparam -set XLEN $XLEN ${CHP:-nulmini}
 hierarchy -top $TOP
 synth -top $TOP -flatten
 dfflibmap -liberty _lib.lib

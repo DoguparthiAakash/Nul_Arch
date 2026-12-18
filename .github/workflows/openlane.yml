@@ -25,6 +25,11 @@ jobs:
           - {tag: chip, cfg: chip_config.json, period: 10, publish: true}
           - {tag: chip, cfg: chip_config.json, period: 6}
           - {tag: chip, cfg: chip_config.json, period: 4}
+          - {tag: p1x32, cfg: p1x32_config.json, period: 10}
+          - {tag: p1x32, cfg: p1x32_config.json, period: 7}
+          - {tag: p1x32, cfg: p1x32_config.json, period: 5}
+          - {tag: p1x8, cfg: p1x8_config.json, period: 5}
+          - {tag: p1x8, cfg: p1x8_config.json, period: 3}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -41,7 +46,7 @@ jobs:
           c["CLOCK_PERIOD"] = ${{ matrix.period }}
           json.dump(c, open("config_run.json", "w"), indent=2)
           PY
-      - name: Run RTL to GDS (${{ matrix.tag }}, XLEN=8)
+      - name: Run RTL to GDS (${{ matrix.tag }})
         working-directory: prototype/openlane
         # OpenLane starts its container with a TTY; CI has none, so provide one via `script`
         run: script -qec "openlane --dockerized config_run.json" /dev/null
