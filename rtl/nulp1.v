@@ -29,6 +29,7 @@ module nulp1 #(parameter XLEN = 32) (
     reg            v_e;
     reg [XLEN-1:0] pc_e, r1_e, r2_e;
     reg [31:0]     inst_e;
+    reg            sm1_e, sw1_e, sm2_e, sw2_e;   // forwarding selects precomputed in ID (MEM / WB source)
     // ---------------- EX/MEM
     reg            v_m, m_we, m_lw, m_sw;
     reg [XLEN-1:0] pc_m, m_alu, m_sd;
@@ -83,13 +84,8 @@ module nulp1 #(parameter XLEN = 32) (
     wire [31:0] imm_u = {inst_e[31:12], 12'b0};
     wire [31:0] imm_j = {{11{inst_e[31]}}, inst_e[31], inst_e[19:12], inst_e[20], inst_e[30:21], 1'b0};
 
-    wire m_fwd_ok = v_m & m_we & ~m_lw;
-    wire [XLEN-1:0] fa = (rs1 == 0) ? {XLEN{1'b0}} :
-                         (m_fwd_ok & (m_rd == rs1)) ? m_alu :
-                         (wb_wr    & (w_rd == rs1)) ? w_val : r1_e;
-    wire [XLEN-1:0] fb = (rs2 == 0) ? {XLEN{1'b0}} :
-                         (m_fwd_ok & (m_rd == rs2)) ? m_alu :
-                         (wb_wr    & (w_rd == rs2)) ? w_val : r2_e;
+    wire [XLEN-1:0] fa = sm1_e ? m_alu : sw1_e ? w_val : r1_e;
+    wire [XLEN-1:0] fb = sm2_e ? m_alu : sw2_e ? w_val : r2_e;
     wire [XLEN-1:0] opb = is_imm ? imm_i[XLEN-1:0] : fb;
 
     wire s1 = ~(f3[2] & f3[1]);
@@ -127,6 +123,11 @@ module nulp1 #(parameter XLEN = 32) (
     wire [XLEN-1:0] x_res = is_lui ? imm_u[XLEN-1:0] : (is_jal | is_jalr) ? pc4_e : y;
     wire [XLEN-1:0] x_addr = fa + (is_sw ? imm_s[XLEN-1:0] : imm_i[XLEN-1:0]);
     wire x_we = (is_op | is_imm | is_lw | is_lui | is_jal | is_jalr) & (rd != 0);
+    // forwarding selects for the instruction now in ID (computed one stage early, registered into ID/EX)
+    wire sm1_d = v_e & x_we & (rd == rs1_d) & (rs1_d != 0);
+    wire sw1_d = v_m & m_we & (m_rd == rs1_d) & (rs1_d != 0);
+    wire sm2_d = v_e & x_we & (rd == rs2_d) & (rs2_d != 0);
+    wire sw2_d = v_m & m_we & (m_rd == rs2_d) & (rs2_d != 0);
 
     // ================= MEM
     assign dmem_addr  = m_alu;
@@ -148,13 +149,19 @@ module nulp1 #(parameter XLEN = 32) (
             v_m <= v_e; pc_m <= pc_e; m_we <= x_we; m_rd <= rd; m_lw <= is_lw; m_sw <= is_sw;
             m_alu <= (is_lw | is_sw) ? x_addr : x_res; m_sd <= fb;
             // ID -> EX, IF -> ID, PC
+            // wide data registers depend only on the (early) load-use stall, never on the late redirect
+            if (!load_use) begin
+                pc_e <= pc_d; inst_e <= inst_d; r1_e <= rd1; r2_e <= rd2;
+                sm1_e <= sm1_d; sw1_e <= sw1_d; sm2_e <= sm2_d; sw2_e <= sw2_d;
+                pc_d <= pc_f; inst_d <= inst_f;
+            end
+            // valid bits and PC: redirect (from EX) flushes IF/ID and ID/EX
             if (redirect) begin
                 v_d <= 0; v_e <= 0; pc_f <= target;
             end else if (load_use) begin
                 v_e <= 0;                       // bubble; IF/ID and pc hold
             end else begin
-                v_e <= v_d; pc_e <= pc_d; inst_e <= inst_d; r1_e <= rd1; r2_e <= rd2;
-                v_d <= 1; pc_d <= pc_f; inst_d <= inst_f;
+                v_e <= v_d; v_d <= 1;
                 pc_f <= pc_f + {{(XLEN-3){1'b0}}, 3'd4};
             end
         end
