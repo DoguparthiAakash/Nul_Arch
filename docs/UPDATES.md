@@ -9,6 +9,9 @@ merged or deleted by the owner.
 Evidence labels: Specified, Modeled, Implemented, Verified, Synthesized,
 Fabricated, Measured. Nothing here is Fabricated or Measured.
 
+## 2026-12-18 (NUL-P1 v3)
+- NUL-P1 v3: `jal` resolved in ID (1 bubble) and a static predictor (backward branches predicted taken, resolved in EX; mispredict 2 bubbles). 0 mismatches at XLEN 8 and 32 over 12 runs, 3 injected predictor/recovery bugs caught. CPI on the random programs falls from up to 2.86 to 1.96 (directed branch seed) and 1.26 to 1.64 elsewhere (random code, not a benchmark). Frequency is not expected to change; CI re-measures it.
+
 ## 2026-12-18 (layout readability)
 - Owner saw the GDS: random look, can't tell units apart. Explained in `docs/architecture/CHIP_MAP.md`: auto-placed standard cells always look like that; stripes are tap cells/power. NUL-P1 refactored into `nulp1_rf` / `nulp1_exu` / control top (still 0 mismatches, 8 and 32 bit), hierarchical synthesis (`prototype/synth_hier.sh`) gives block areas: control + pipeline regs 16,517 um^2 (44%), register file 13,240 (35%), execute unit 7,601 (20%). Labelled block picture and an honest chip map: only a CPU is in any GDS; NPU/TPU/GPU are not built.
 

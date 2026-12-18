@@ -17,7 +17,7 @@ endmodule
 
 // ---------------------------------------------------------------- execute unit (ALU, compare, branch, targets)
 module nulp1_exu #(parameter XLEN = 32) (
-    input [31:0] inst_e, input [XLEN-1:0] pc_e, input [XLEN-1:0] fa, input [XLEN-1:0] fb,
+    input [31:0] inst_e, input [XLEN-1:0] pc_e, input [XLEN-1:0] fa, input [XLEN-1:0] fb, input pred_e,
     output [XLEN-1:0] x_res, output [XLEN-1:0] x_addr, output redirect_raw, output [XLEN-1:0] target
 );
     wire [6:0] opc = inst_e[6:0];
@@ -60,11 +60,11 @@ module nulp1_exu #(parameter XLEN = 32) (
         3'b111: cond = ~ltu;
         default: cond = 1'b0;
     endcase
-    wire taken = is_br & cond;
     wire [XLEN-1:0] pc4_e = pc_e + {{(XLEN-3){1'b0}}, 3'd4};
     wire [XLEN-1:0] jr_t  = (fa + imm_i[XLEN-1:0]) & ~{{(XLEN-1){1'b0}}, 1'b1};
-    assign redirect_raw = taken | is_jal | is_jalr;
-    assign target = taken ? pc_e + imm_b[XLEN-1:0] : is_jal ? pc_e + imm_j[XLEN-1:0] : jr_t;
+    // branches: redirect only on a misprediction (static predictor in ID); jal is resolved in ID; jalr always redirects
+    assign redirect_raw = (is_br & (cond ^ pred_e)) | is_jalr;
+    assign target = is_br ? (cond ? pc_e + imm_b[XLEN-1:0] : pc4_e) : jr_t;
     assign x_res  = is_lui ? imm_u[XLEN-1:0] : (is_jal | is_jalr) ? pc4_e : y;
     assign x_addr = fa + (is_sw ? imm_s[XLEN-1:0] : imm_i[XLEN-1:0]);
 endmodule
@@ -97,6 +97,7 @@ module nulp1 #(parameter XLEN = 32) (
     reg            v_e;
     reg [XLEN-1:0] pc_e, r1_e, r2_e;
     reg [31:0]     inst_e;
+    reg            pred_e;
     reg            sm1_e, sw1_e, sm2_e, sw2_e;   // forwarding selects precomputed in ID (MEM / WB source)
     // ---------------- EX/MEM
     reg            v_m, m_we, m_lw, m_sw;
@@ -121,6 +122,11 @@ module nulp1 #(parameter XLEN = 32) (
     wire [2:0] rs2_d = inst_d[22:20];
     wire d_lui = (opc_d == 7'b0110111), d_jal = (opc_d == 7'b1101111);
     wire d_op  = (opc_d == 7'b0110011), d_br  = (opc_d == 7'b1100011), d_sw = (opc_d == 7'b0100011);
+    // ID-stage control flow: jal always, conditional branches predicted taken when backward (static predictor)
+    wire [31:0] imm_j_d = {{11{inst_d[31]}}, inst_d[31], inst_d[19:12], inst_d[20], inst_d[30:21], 1'b0};
+    wire [31:0] imm_b_d = {{19{inst_d[31]}}, inst_d[31], inst_d[7], inst_d[30:25], inst_d[11:8], 1'b0};
+    wire pred_d = d_br & inst_d[31];
+    wire [XLEN-1:0] id_target = pc_d + (d_jal ? imm_j_d[XLEN-1:0] : imm_b_d[XLEN-1:0]);
     wire uses1_d = ~(d_lui | d_jal);
     wire uses2_d = d_op | d_br | d_sw;
 
@@ -150,7 +156,7 @@ module nulp1 #(parameter XLEN = 32) (
     wire [XLEN-1:0] fb = sm2_e ? m_alu : sw2_e ? w_val : r2_e;
     wire [XLEN-1:0] x_res, x_addr, target;
     wire redirect_raw;
-    nulp1_exu #(.XLEN(XLEN)) exu (.inst_e(inst_e), .pc_e(pc_e), .fa(fa), .fb(fb),
+    nulp1_exu #(.XLEN(XLEN)) exu (.inst_e(inst_e), .pc_e(pc_e), .fa(fa), .fb(fb), .pred_e(pred_e),
                                   .x_res(x_res), .x_addr(x_addr), .redirect_raw(redirect_raw), .target(target));
     wire redirect = v_e & redirect_raw;
     wire x_we = (is_op | is_imm | is_lw | is_lui | is_jal | is_jalr) & (rd != 0);
@@ -181,7 +187,7 @@ module nulp1 #(parameter XLEN = 32) (
             // ID -> EX, IF -> ID, PC
             // wide data registers depend only on the (early) load-use stall, never on the late redirect
             if (!load_use) begin
-                pc_e <= pc_d; inst_e <= inst_d; r1_e <= rd1; r2_e <= rd2;
+                pred_e <= pred_d; pc_e <= pc_d; inst_e <= inst_d; r1_e <= rd1; r2_e <= rd2;
                 sm1_e <= sm1_d; sw1_e <= sw1_d; sm2_e <= sm2_d; sw2_e <= sw2_d;
                 pc_d <= pc_f; inst_d <= inst_f;
             end
@@ -190,6 +196,8 @@ module nulp1 #(parameter XLEN = 32) (
                 v_d <= 0; v_e <= 0; pc_f <= target;
             end else if (load_use) begin
                 v_e <= 0;                       // bubble; IF/ID and pc hold
+            end else if (v_d & (d_jal | pred_d)) begin
+                v_e <= v_d; v_d <= 0; pc_f <= id_target;     // one bubble; the fetched wrong-path word is dropped
             end else begin
                 v_e <= v_d; v_d <= 1;
                 pc_f <= pc_f + {{(XLEN-3){1'b0}}, 3'd4};
