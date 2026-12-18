@@ -10,6 +10,7 @@ Evidence labels: Specified, Modeled, Implemented, Verified, Synthesized,
 Fabricated, Measured. Nothing here is Fabricated or Measured.
 
 ## 2026-12-18 (flow)
+- Rev 3 hardened in OpenLane CI (run 50105697169, all jobs green): DRC/LVS/antenna clean; chip meets setup at all corners at 10 ns (+1.87 ns), core at 20 ns (+4.60 ns). Table in `NXD0_PROTOTYPE.md` 6c.
 - Staged flow written down in `docs/FLOW.md` (RTL sim, Yosys, formal, OpenLane P&R, DRC/LVS, GDSII, shuttle) with commands and pass criteria. Stage 1 now also runs on Icarus Verilog and Verilator: self-checking testbench `rtl/tb/tb_nxd0_chip.v` PASS at XLEN 8 and 32 on both, Verilator -Wall lint clean, a broken branch makes it FAIL.
 - PDK note: no open manufacturable PDK exists below 130 nm; SKY130/IHP130 are the real-silicon path, ASAP7/Nangate45 only for a Modeled scaling study. Next: re-harden rev 3 in CI, add the scaling jobs, then the NUL-ISA RTL core.
 

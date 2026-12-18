@@ -135,6 +135,23 @@ confirmed why; the likely cause is synthesis pruning of logic that the fixed
 compiled ROM program can never exercise, so do not treat this as the area of
 a general 8-bit core. I have not opened the GDS.
 
+### 6c. Rev 3 re-run (adds bne/blt/bge/bltu/bgeu/jalr), XLEN=8, CI run 50105697169, commit c248298
+
+| Design | Period | Setup ws (all corners) | ss corner | tt corner | Hold ws | DRC / LVS / antenna | Instance area | Power (est.) |
+|---|---:|---:|---:|---:|---:|---|---:|---:|
+| core `nulmini` | 20 ns | +4.60 | +4.65 | +8.29 | +0.23 | 0 / 0 / 0 | 7,614 um^2 | 0.45 mW |
+| core | 10 ns | -0.62 | -0.59 | +2.50 | +0.23 | 0 / 0 / 0 | 7,691 um^2 | 0.90 mW |
+| core | 6 ns | -2.58 | -2.51 | +0.50 | +0.24 | 0 / 0 / 0 | 8,549 um^2 | 1.62 mW |
+| chip `nxd0_chip` | 20 ns | +9.31 | +9.33 | +10.59 | +0.11 | 0 / 0 / 0 | 3,291 um^2 | 0.36 mW |
+| chip | 10 ns | +1.87 | +1.92 | +4.58 | +0.11 | 0 / 0 / 0 | 3,264 um^2 | 0.69 mW |
+| chip | 6 ns | -0.88 | -0.82 | +2.21 | +0.11 | 0 / 0 / 0 | 3,461 um^2 | 1.20 mW |
+| chip | 4 ns | -2.64 | -2.61 | +0.48 | +0.11 | 0 / 0 / 0 | 3,660 um^2 | 1.81 mW |
+
+Compared with rev 2 (6b): the chip still closes setup at all corners at 10 ns (+1.87 vs +1.16 ns); the core's
+20 ns slack is +4.60 (was +4.34). Core instance area grew about 6% (7,214 to 7,614 um^2 at 20 ns), in line with the
+synthesis growth. Same caveats as 6b (assumed SDC, vectorless power, tool-reported, GDS not inspected by me). The
+chip's ROM program does not use the new instructions, so it exercises less of the rev 3 logic than the core run.
+
 ## 4. Path to silicon (plan, nothing here has been run)
 
 1. Gate-level check: done for function (see section 3). The formal
