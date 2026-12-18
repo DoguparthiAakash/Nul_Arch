@@ -9,6 +9,9 @@ merged or deleted by the owner.
 Evidence labels: Specified, Modeled, Implemented, Verified, Synthesized,
 Fabricated, Measured. Nothing here is Fabricated or Measured.
 
+## 2026-12-18 (layout readability)
+- Owner saw the GDS: random look, can't tell units apart. Explained in `docs/architecture/CHIP_MAP.md`: auto-placed standard cells always look like that; stripes are tap cells/power. NUL-P1 refactored into `nulp1_rf` / `nulp1_exu` / control top (still 0 mismatches, 8 and 32 bit), hierarchical synthesis (`prototype/synth_hier.sh`) gives block areas: control + pipeline regs 16,517 um^2 (44%), register file 13,240 (35%), execute unit 7,601 (20%). Labelled block picture and an honest chip map: only a CPU is in any GDS; NPU/TPU/GPU are not built.
+
 ## 2026-12-18 (NUL-P1 pipeline)
 - NUL-P1 v2 hardened (run 50285615425): XLEN=32 slow-corner slack at 10 ns improved from -2.87 to -0.94 ns (about 11 ns achievable, about 90 MHz), XLEN=8 at 5 ns from -3.85 to -2.77. DRC/LVS 0. Table in `NXD0_PROTOTYPE.md` 6e. Not a GDS-release candidate yet (does not close timing at the slow corner). Next: read the new critical path and shorten it again.
 - NUL-P1 retime (v2): the probe showed the critical path m_lw -> forwarding compare -> ALU/branch compare -> redirect -> select of ~60 pipeline-register muxes. Changes: forwarding selects are computed in ID and registered (EX only has a 2-level mux), and the wide data registers no longer depend on the late redirect (only valid bits and PC do). Still 0 mismatches at XLEN 8 and 32 (6 seeds x 500 commits), same CPI, four injected hazard bugs still caught. Timing re-measured by CI next.
