@@ -1,0 +1,257 @@
+"""NUL-ISA v0.1: assembler, encoder/decoder and reference instruction-set simulator.
+A clean-sheet 32-bit fixed-width load/store ISA with its own encoding (not RISC-V, not ARM compatible).
+Spec: docs/architecture/NUL_ISA.md.
+"""
+import re
+
+M32 = 0xFFFFFFFF
+BASE = 0x80000000          # program load address; data window convention: 0x80010000
+RAM_SIZE = 0x40000
+ALIAS = {"lr": 30, "sp": 31}
+
+# mnemonic -> (format, opcode, fn)
+ISA = {}
+for i, m in enumerate("add sub and or xor andn orn slt sltu mul".split()): ISA[m] = ("R", 0x00, i)
+for i, m in enumerate("lslv lsrv asrv rorv".split()): ISA[m] = ("RV", 0x01, i)
+for i, m in enumerate("csel madd sdot4".split()): ISA[m] = ("R4", 0x02, i)
+for i, m in enumerate("clz ctz popcnt bswap sextb sexth".split()): ISA[m] = ("U", 0x03, i)
+ISA["ubfx"] = ("BF", 0x04, 0); ISA["sbfx"] = ("BF", 0x05, 0)
+for i, m in enumerate("addi slti sltiu andi ori xori".split()): ISA[m] = ("I", 0x08 + i, 0)
+ISA["movhi"] = ("MOVHI", 0x0E, 0)
+for i, m in enumerate("lw lh lhu lb lbu".split()): ISA[m] = ("LD", 0x10 + i, 0)
+for i, m in enumerate("sw sh sb".split()): ISA[m] = ("ST", 0x15 + i, 0)
+ISA["lwx"] = ("LDX", 0x18, 0); ISA["swx"] = ("STX", 0x19, 0)
+ISA["lwp"] = ("LDP", 0x1A, 0); ISA["swp"] = ("STP", 0x1B, 0)
+for i, m in enumerate("beq bne blt bge bltu bgeu".split()): ISA[m] = ("B", 0x20 + i, 0)
+ISA["cbz"] = ("CB", 0x26, 0); ISA["cbnz"] = ("CB", 0x27, 0)
+ISA["b"] = ("J", 0x28, 0); ISA["bl"] = ("J", 0x29, 0)
+ISA["jr"] = ("JR", 0x2A, 0); ISA["blr"] = ("JR", 0x2B, 0)
+ISA["hlt"] = ("SYS", 0x3F, 0)
+BY_KEY = {(f if f in ("R", "RV", "R4", "U") else None, op, fn if f in ("R", "RV", "R4", "U") else 0): m
+          for m, (f, op, fn) in ISA.items()}
+ST = {"lsl": 0, "lsr": 1, "asr": 2, "ror": 3}
+SIGNED_IMM = {"addi", "slti", "sltiu"}
+
+
+def reg(t):
+    t = t.strip().lower()
+    if t in ALIAS: return ALIAS[t]
+    m = re.fullmatch(r"r(\d+)", t)
+    if not m or int(m[1]) > 31: raise ValueError(f"bad register {t!r}")
+    return int(m[1])
+
+
+def num(t):
+    return int(t.strip().lstrip("#"), 0)
+
+
+def parse(text):
+    """-> list of dict(mn, args, label_refs...) with labels resolved later. Pseudo-ops expanded here."""
+    items, labels = [], {}
+    for ln, raw in enumerate(text.splitlines(), 1):
+        line = raw.split(";")[0].split("//")[0].strip()
+        while True:
+            m = re.match(r"([A-Za-z_.][\w.]*):\s*(.*)", line)
+            if not m: break
+            labels[m[1]] = len(items); line = m[2]
+        if not line: continue
+        mn, _, rest = line.partition(" ")
+        mn = mn.lower(); rest = rest.strip()
+        ops = [o.strip() for o in re.split(r",\s*(?![^\[]*\])", rest)] if rest else []
+        try:
+            items += expand(mn, ops, ln)
+        except Exception as e:
+            raise ValueError(f"line {ln}: {raw.strip()!r}: {e}")
+    return items, labels
+
+
+def expand(mn, ops, ln):
+    I = lambda mn, **k: dict(mn=mn, ln=ln, **k)
+    if mn == "nop": return [I("add", rd=0, rs1=0, rs2=0, st=0, sh=0)]
+    if mn == "mov": return [I("or", rd=reg(ops[0]), rs1=0, rs2=reg(ops[1]), st=0, sh=0)]
+    if mn == "ret": return [I("jr", rs1=30)]
+    if mn == "li":
+        rd, v = reg(ops[0]), num(ops[1]) & M32
+        sv = v - (1 << 32) if v >> 31 else v
+        if -32768 <= sv < 32768: return [I("addi", rd=rd, rs1=0, imm=sv)]
+        out = [I("movhi", rd=rd, imm=v >> 16)]
+        if v & 0xFFFF: out.append(I("ori", rd=rd, rs1=rd, imm=v & 0xFFFF))
+        return out
+    f = ISA[mn][0] if mn in ISA else None
+    if f is None: raise ValueError(f"unknown mnemonic {mn}")
+    if f == "R":
+        st, sh = 0, 0
+        if len(ops) == 4:
+            t, _, n = ops[3].partition(" "); st, sh = ST[t.lower()], num(n)
+        assert 0 <= sh < 32
+        return [I(mn, rd=reg(ops[0]), rs1=reg(ops[1]), rs2=reg(ops[2]), st=st, sh=sh)]
+    if f == "RV": return [I(mn, rd=reg(ops[0]), rs1=reg(ops[1]), rs2=reg(ops[2]))]
+    if f == "R4": return [I(mn, rd=reg(ops[0]), rs1=reg(ops[1]), rs2=reg(ops[2]), rc=reg(ops[3]))]
+    if f == "U": return [I(mn, rd=reg(ops[0]), rs1=reg(ops[1]))]
+    if f == "BF":
+        lsb, w = num(ops[2]), num(ops[3]); assert w >= 1 and lsb + w <= 32
+        return [I(mn, rd=reg(ops[0]), rs1=reg(ops[1]), lsb=lsb, w=w)]
+    if f == "I": return [I(mn, rd=reg(ops[0]), rs1=reg(ops[1]), imm=chk_imm(mn, num(ops[2])))]
+    if f == "MOVHI": return [I(mn, rd=reg(ops[0]), imm=num(ops[1]) & 0xFFFF)]
+    if f in ("LD", "ST"):
+        m = re.fullmatch(r"\[\s*(\w+)\s*(?:,\s*#?(-?\w+))?\s*\]", ops[1]); assert m, "bad address"
+        return [I(mn, rd=reg(ops[0]), rs1=reg(m[1]), imm=chk_imm("addi", num(m[2]) if m[2] else 0))]
+    if f in ("LDX", "STX"):
+        m = re.fullmatch(r"\[\s*(\w+)\s*,\s*(\w+)\s*(?:,\s*lsl\s*#?(\d+))?\s*\]", ops[1], re.I); assert m, "bad address"
+        return [I(mn, rd=reg(ops[0]), rs1=reg(m[1]), rs2=reg(m[2]), sh=int(m[3] or 0))]
+    if f in ("LDP", "STP"):
+        m = re.fullmatch(r"\[\s*(\w+)\s*\]", ops[1]); assert m and len(ops) == 3, "bad address"
+        d, b = reg(ops[0]), reg(m[1]); assert d != b, "rd == base is reserved"
+        return [I(mn, rd=d, rs1=b, imm=chk_imm("addi", num(ops[2])))]
+    if f == "B": return [I(mn, rs1=reg(ops[0]), rs2=reg(ops[1]), target=ops[2])]
+    if f == "CB": return [I(mn, rs1=reg(ops[0]), target=ops[1])]
+    if f == "J": return [I(mn, target=ops[0])]
+    if f == "JR": return [I(mn, rs1=reg(ops[0]))]
+    if f == "SYS": return [I(mn)]
+
+
+def chk_imm(mn, v):
+    if mn in SIGNED_IMM or mn == "addi":
+        assert -32768 <= v < 32768, "imm16 out of range"; return v
+    assert 0 <= v < 65536, "imm16 out of range"; return v
+
+
+def encode(it, pc, labels):
+    mn = it["mn"]; f, op, fn = ISA[mn]
+    w = op << 26
+    def off(bits):
+        t = labels[it["target"]] * 4 - pc; assert t % 4 == 0
+        o = t // 4; assert -(1 << (bits - 1)) <= o < (1 << (bits - 1)), "branch out of range"
+        return o & ((1 << bits) - 1)
+    if f == "R": w |= it["rd"] << 21 | it["rs1"] << 16 | it["rs2"] << 11 | it["st"] << 9 | it["sh"] << 4 | fn
+    elif f == "RV": w |= it["rd"] << 21 | it["rs1"] << 16 | it["rs2"] << 11 | fn
+    elif f == "R4": w |= it["rd"] << 21 | it["rs1"] << 16 | it["rs2"] << 11 | it["rc"] << 6 | fn
+    elif f == "U": w |= it["rd"] << 21 | it["rs1"] << 16 | fn
+    elif f == "BF": w |= it["rd"] << 21 | it["rs1"] << 16 | (it["w"] - 1) << 5 | it["lsb"]
+    elif f in ("I", "LD", "ST", "LDP", "STP"): w |= it["rd"] << 21 | it["rs1"] << 16 | (it["imm"] & 0xFFFF)
+    elif f == "MOVHI": w |= it["rd"] << 21 | it["imm"]
+    elif f in ("LDX", "STX"): w |= it["rd"] << 21 | it["rs1"] << 16 | it["rs2"] << 11 | it["sh"] << 4
+    elif f == "B": w |= it["rs1"] << 21 | it["rs2"] << 16 | off(16)
+    elif f == "CB": w |= it["rs1"] << 21 | off(16)
+    elif f == "J": w |= off(26)
+    elif f == "JR": w |= it["rs1"] << 16
+    return w
+
+
+def assemble(text):
+    items, labels = parse(text)
+    return [encode(it, 4 * i, labels) for i, it in enumerate(items)], items, labels
+
+
+def sx(v, b):
+    return v - (1 << b) if v >> (b - 1) & 1 else v
+
+
+def decode(w):
+    op = w >> 26
+    d = dict(op=op, rd=w >> 21 & 31, rs1=w >> 16 & 31, rs2=w >> 11 & 31)
+    f = None
+    for m, (fm, o, fn) in ISA.items():
+        if o != op: continue
+        if fm in ("R", "RV"): 
+            if fn == (w & 15 if fm == "R" else w & 3): f = m
+        elif fm == "R4": 
+            if fn == (w & 63): f = m
+        elif fm == "U":
+            if fn == (w & 15): f = m
+        else: f = m
+        if f: break
+    if f is None: raise ValueError(f"illegal instruction {w:08x}")
+    d["mn"] = f
+    d.update(st=w >> 9 & 3, sh=w >> 4 & 31, rc=w >> 6 & 31, imm=w & 0xFFFF, lsb=w & 31, w_=(w >> 5 & 31) + 1)
+    d["rb1"] = w >> 21 & 31     # B/CB first source
+    d["off16"] = sx(w & 0xFFFF, 16); d["off26"] = sx(w & 0x3FFFFFF, 26)
+    return d
+
+
+def s32(v): return v - (1 << 32) if v >> 31 else v
+def ror(v, n): n &= 31; return ((v >> n) | (v << (32 - n))) & M32 if n else v
+
+
+def shifted(v, st, sh):
+    if st == 0: return (v << sh) & M32
+    if st == 1: return v >> sh
+    if st == 2: return (s32(v) >> sh) & M32
+    return ror(v, sh)
+
+
+class Core:
+    """Reference ISS. Misaligned or out-of-range accesses raise (reserved in v0.1)."""
+    def __init__(self, words):
+        self.mem = bytearray(RAM_SIZE)
+        for i, w in enumerate(words): self.mem[4 * i:4 * i + 4] = w.to_bytes(4, "little")
+        self.r = [0] * 32; self.pc = BASE; self.n = 0; self.halted = False
+        self.prog_end = BASE + 4 * len(words)
+
+    def ld(self, a, size, signed):
+        o = a - BASE; assert 0 <= o <= RAM_SIZE - size and a % size == 0, f"bad access {a:#x}"
+        v = int.from_bytes(self.mem[o:o + size], "little")
+        return (sx(v, 8 * size) & M32) if signed else v
+
+    def st(self, a, v, size):
+        o = a - BASE; assert 0 <= o <= RAM_SIZE - size and a % size == 0, f"bad access {a:#x}"
+        assert not (o < 4 * ((self.prog_end - BASE) // 4)), "store into code"
+        self.mem[o:o + size] = (v & ((1 << 8 * size) - 1)).to_bytes(size, "little")
+
+    def step(self):
+        w = self.ld(self.pc, 4, False); d = decode(w); mn = d["mn"]; R = self.r
+        rd, a, b = d["rd"], R[d["rs1"]], R[d["rs2"]]; nxt = (self.pc + 4) & M32; wr = None
+        if mn in ("add", "sub", "and", "or", "xor", "andn", "orn", "slt", "sltu", "mul"):
+            x = shifted(b, d["st"], d["sh"])
+            wr = {"add": a + x, "sub": a - x, "and": a & x, "or": a | x, "xor": a ^ x, "andn": a & ~x, "orn": a | ~x,
+                  "slt": int(s32(a) < s32(x)), "sltu": int(a < x), "mul": a * x}[mn] & M32
+        elif mn in ("lslv", "lsrv", "asrv", "rorv"):
+            n = b & 31; wr = {"lslv": a << n, "lsrv": a >> n, "asrv": s32(a) >> n, "rorv": ror(a, n)}[mn] & M32
+        elif mn == "csel": wr = a if R[d["rc"]] else b
+        elif mn == "madd": wr = (R[d["rc"]] + a * b) & M32
+        elif mn == "sdot4":
+            acc = R[d["rc"]]
+            for i in range(4): acc += sx(a >> 8 * i & 255, 8) * sx(b >> 8 * i & 255, 8)
+            wr = acc & M32
+        elif mn == "clz": wr = 32 - a.bit_length()
+        elif mn == "ctz": wr = 32 if a == 0 else (a & -a).bit_length() - 1
+        elif mn == "popcnt": wr = bin(a).count("1")
+        elif mn == "bswap": wr = int.from_bytes(a.to_bytes(4, "little"), "big")
+        elif mn == "sextb": wr = sx(a & 255, 8) & M32
+        elif mn == "sexth": wr = sx(a & 65535, 16) & M32
+        elif mn in ("ubfx", "sbfx"):
+            v = (a >> d["lsb"]) & ((1 << d["w_"]) - 1); wr = (sx(v, d["w_"]) & M32) if mn == "sbfx" else v
+        elif mn in ("addi", "slti", "sltiu", "andi", "ori", "xori"):
+            i = d["imm"]; si = sx(i, 16) & M32
+            wr = {"addi": a + si, "slti": int(s32(a) < s32(si)), "sltiu": int(a < si), "andi": a & i, "ori": a | i, "xori": a ^ i}[mn] & M32
+        elif mn == "movhi": wr = d["imm"] << 16
+        elif mn in ("lw", "lh", "lhu", "lb", "lbu"):
+            sz = {"lw": 4, "lh": 2, "lhu": 2, "lb": 1, "lbu": 1}[mn]
+            wr = self.ld((a + sx(d["imm"], 16)) & M32, sz, mn in ("lh", "lb"))
+        elif mn in ("sw", "sh", "sb"):
+            self.st((a + sx(d["imm"], 16)) & M32, R[rd], {"sw": 4, "sh": 2, "sb": 1}[mn])
+        elif mn == "lwx": wr = self.ld((a + (b << d["sh"])) & M32, 4, False)
+        elif mn == "swx": self.st((a + (b << d["sh"])) & M32, R[rd], 4)
+        elif mn == "lwp":
+            v = self.ld(a, 4, False); R[d["rs1"]] = (a + sx(d["imm"], 16)) & M32; wr = v
+        elif mn == "swp":
+            self.st(a, R[rd], 4); R[d["rs1"]] = (a + sx(d["imm"], 16)) & M32
+        elif mn in ("beq", "bne", "blt", "bge", "bltu", "bgeu", "cbz", "cbnz"):
+            x, y = R[d["rb1"]], R[d["rs1"]] if mn not in ("cbz", "cbnz") else 0
+            x, y = R[d["rb1"]], (R[d["rs1"]] if mn not in ("cbz", "cbnz") else 0)
+            # B format: first source in [25:21], second in [20:16] (decode names it rs1)
+            c = {"beq": x == y, "bne": x != y, "blt": s32(x) < s32(y), "bge": s32(x) >= s32(y), "bltu": x < y, "bgeu": x >= y,
+                 "cbz": x == 0, "cbnz": x != 0}[mn]
+            if c: nxt = (self.pc + 4 * d["off16"]) & M32
+        elif mn == "b": nxt = (self.pc + 4 * d["off26"]) & M32
+        elif mn == "bl": R[30] = nxt; nxt = (self.pc + 4 * d["off26"]) & M32
+        elif mn == "jr": nxt = R[d["rs1"]]
+        elif mn == "blr": t = R[d["rs1"]]; R[30] = nxt; nxt = t
+        elif mn == "hlt": self.halted = True
+        if wr is not None and rd: R[rd] = wr & M32
+        R[0] = 0; self.pc = nxt; self.n += 1
+
+    def run(self, limit=5_000_000):
+        while not self.halted and self.n < limit: self.step()
+        assert self.halted, "step limit"
+        return self.n

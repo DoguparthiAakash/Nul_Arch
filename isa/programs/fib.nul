@@ -1,0 +1,13 @@
+; first 20 Fibonacci numbers using post-increment stores
+li r1, 0x80010000
+li r2, 0
+li r3, 1
+li r4, 20
+loop:
+swp r2, [r1], 4
+add r5, r2, r3
+mov r2, r3
+mov r3, r5
+addi r4, r4, -1
+cbnz r4, loop
+hlt

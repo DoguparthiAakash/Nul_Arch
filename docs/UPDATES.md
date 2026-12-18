@@ -9,6 +9,10 @@ merged or deleted by the owner.
 Evidence labels: Specified, Modeled, Implemented, Verified, Synthesized,
 Fabricated, Measured. Nothing here is Fabricated or Measured.
 
+## 2026-12-18 (later)
+- Direction change (owner): own ISA instead of plain RISC-V. NUL-ISA v0.1 drafted (`docs/architecture/NUL_ISA.md`, `isa/`): 32-bit fixed width, shifted-operand ALU, scaled/post-increment addressing, csel, madd, sdot4, bit ops, cbz/cbnz, own encoding. Assembler + reference simulator running the real encodings; 6 programs match a Python oracle and QEMU (translated to RV32). Negative control caught.
+- Honest result: instruction counts vs clang -O2 RV32IM+Zbb are equal or worse on scalar kernels (fib 125/125, bsort 2622/1531, matmul 788/748) and 3.9x better only on int8 dot (190/735, sdot4). No RTL, no performance claim yet.
+
 ## 2026-12-18
 - NUL-mini rev 3 (adds bne/blt/bge/bltu/bgeu and jalr): RTL vs reference (incl. directed branch seed 0 that kills four injected mutations), gate-level sim, formal equivalence at XLEN 8 and 32 all pass. Synthesized cell area (SKY130 HD): 5,497 um^2 (XLEN=8), 21,840 um^2 (XLEN=32) vs rev 2 5,172 / 20,844.
 - QEMU co-simulation (`qemu/`): 7 kernels (fib, checksum, bsort, gcd, mulloop, primes, calls) run on `qemu-system-riscv32 -M virt` and on the NUL RTL (and on the synthesized gate netlist); final RAM and registers match each other and an independent Python oracle; retired-instruction count from the QEMU trace equals RTL cycles (single-cycle core, CPI 1). A broken `bne` is caught. QEMU is functional only; it gives no timing and no CPU performance comparison.

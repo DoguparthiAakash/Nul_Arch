@@ -1,0 +1,40 @@
+; 4x4 integer matrix multiply with madd and scaled-index addressing
+li r1, 0x80010000
+li r2, 0
+li r3, 16
+li r10, 3
+li r11, 5
+fill:
+mul r4, r2, r10
+addi r4, r4, -7
+swx r4, [r1, r2, lsl 2]
+mul r5, r2, r11
+xori r5, r5, 9
+addi r6, r2, 16
+swx r5, [r1, r6, lsl 2]
+addi r2, r2, 1
+bne r2, r3, fill
+li r2, 0
+li r12, 4
+loop_i:
+li r3, 0
+loop_j:
+li r7, 0
+li r4, 0
+loop_k:
+add r5, r4, r2, lsl 2
+lwx r8, [r1, r5, lsl 2]
+add r6, r3, r4, lsl 2
+addi r6, r6, 16
+lwx r9, [r1, r6, lsl 2]
+madd r7, r8, r9, r7
+addi r4, r4, 1
+bne r4, r12, loop_k
+add r5, r3, r2, lsl 2
+addi r5, r5, 32
+swx r7, [r1, r5, lsl 2]
+addi r3, r3, 1
+bne r3, r12, loop_j
+addi r2, r2, 1
+bne r2, r12, loop_i
+hlt

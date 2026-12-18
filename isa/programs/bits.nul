@@ -1,0 +1,139 @@
+; bit-manipulation ops over 8 constants: clz ctz popcnt bswap ubfx sbfx sextb sexth
+li r1, 0x80010000
+li r2, 0x0
+clz r3, r2
+sw r3, [r1, 0]
+ctz r3, r2
+sw r3, [r1, 4]
+popcnt r3, r2
+sw r3, [r1, 8]
+bswap r3, r2
+sw r3, [r1, 12]
+ubfx r3, r2, 4, 8
+sw r3, [r1, 16]
+sbfx r3, r2, 8, 12
+sw r3, [r1, 20]
+sextb r3, r2
+sw r3, [r1, 24]
+sexth r3, r2
+sw r3, [r1, 28]
+li r2, 0x1
+clz r3, r2
+sw r3, [r1, 32]
+ctz r3, r2
+sw r3, [r1, 36]
+popcnt r3, r2
+sw r3, [r1, 40]
+bswap r3, r2
+sw r3, [r1, 44]
+ubfx r3, r2, 4, 8
+sw r3, [r1, 48]
+sbfx r3, r2, 8, 12
+sw r3, [r1, 52]
+sextb r3, r2
+sw r3, [r1, 56]
+sexth r3, r2
+sw r3, [r1, 60]
+li r2, 0x80000000
+clz r3, r2
+sw r3, [r1, 64]
+ctz r3, r2
+sw r3, [r1, 68]
+popcnt r3, r2
+sw r3, [r1, 72]
+bswap r3, r2
+sw r3, [r1, 76]
+ubfx r3, r2, 4, 8
+sw r3, [r1, 80]
+sbfx r3, r2, 8, 12
+sw r3, [r1, 84]
+sextb r3, r2
+sw r3, [r1, 88]
+sexth r3, r2
+sw r3, [r1, 92]
+li r2, 0xf0f0f0f0
+clz r3, r2
+sw r3, [r1, 96]
+ctz r3, r2
+sw r3, [r1, 100]
+popcnt r3, r2
+sw r3, [r1, 104]
+bswap r3, r2
+sw r3, [r1, 108]
+ubfx r3, r2, 4, 8
+sw r3, [r1, 112]
+sbfx r3, r2, 8, 12
+sw r3, [r1, 116]
+sextb r3, r2
+sw r3, [r1, 120]
+sexth r3, r2
+sw r3, [r1, 124]
+li r2, 0xff00ff
+clz r3, r2
+sw r3, [r1, 128]
+ctz r3, r2
+sw r3, [r1, 132]
+popcnt r3, r2
+sw r3, [r1, 136]
+bswap r3, r2
+sw r3, [r1, 140]
+ubfx r3, r2, 4, 8
+sw r3, [r1, 144]
+sbfx r3, r2, 8, 12
+sw r3, [r1, 148]
+sextb r3, r2
+sw r3, [r1, 152]
+sexth r3, r2
+sw r3, [r1, 156]
+li r2, 0x12345678
+clz r3, r2
+sw r3, [r1, 160]
+ctz r3, r2
+sw r3, [r1, 164]
+popcnt r3, r2
+sw r3, [r1, 168]
+bswap r3, r2
+sw r3, [r1, 172]
+ubfx r3, r2, 4, 8
+sw r3, [r1, 176]
+sbfx r3, r2, 8, 12
+sw r3, [r1, 180]
+sextb r3, r2
+sw r3, [r1, 184]
+sexth r3, r2
+sw r3, [r1, 188]
+li r2, 0xffffffff
+clz r3, r2
+sw r3, [r1, 192]
+ctz r3, r2
+sw r3, [r1, 196]
+popcnt r3, r2
+sw r3, [r1, 200]
+bswap r3, r2
+sw r3, [r1, 204]
+ubfx r3, r2, 4, 8
+sw r3, [r1, 208]
+sbfx r3, r2, 8, 12
+sw r3, [r1, 212]
+sextb r3, r2
+sw r3, [r1, 216]
+sexth r3, r2
+sw r3, [r1, 220]
+li r2, 0xa500
+clz r3, r2
+sw r3, [r1, 224]
+ctz r3, r2
+sw r3, [r1, 228]
+popcnt r3, r2
+sw r3, [r1, 232]
+bswap r3, r2
+sw r3, [r1, 236]
+ubfx r3, r2, 4, 8
+sw r3, [r1, 240]
+sbfx r3, r2, 8, 12
+sw r3, [r1, 244]
+sextb r3, r2
+sw r3, [r1, 248]
+sexth r3, r2
+sw r3, [r1, 252]
+hlt

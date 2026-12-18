@@ -1,0 +1,30 @@
+; bubble sort of 16 bytes using scaled-index loads/stores and branchless compare-exchange (csel)
+li r1, 0x80010000
+li r2, 1
+li r3, 16
+mov r4, r1
+init:
+addi r2, r2, 37
+xori r2, r2, 0x55
+andi r2, r2, 0xFF
+swp r2, [r4], 4
+addi r3, r3, -1
+cbnz r3, init
+li r6, 15
+outer:
+li r3, 0
+inner:
+lwx r8, [r1, r3, lsl 2]
+addi r9, r3, 1
+lwx r10, [r1, r9, lsl 2]
+slt r11, r10, r8
+csel r12, r10, r8, r11
+csel r13, r8, r10, r11
+swx r12, [r1, r3, lsl 2]
+swx r13, [r1, r9, lsl 2]
+mov r3, r9
+addi r14, r3, -15
+cbnz r14, inner
+addi r6, r6, -1
+cbnz r6, outer
+hlt
