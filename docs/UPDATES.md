@@ -9,6 +9,10 @@ merged or deleted by the owner.
 Evidence labels: Specified, Modeled, Implemented, Verified, Synthesized,
 Fabricated, Measured. Nothing here is Fabricated or Measured.
 
+## 2026-12-18 (flow)
+- Staged flow written down in `docs/FLOW.md` (RTL sim, Yosys, formal, OpenLane P&R, DRC/LVS, GDSII, shuttle) with commands and pass criteria. Stage 1 now also runs on Icarus Verilog and Verilator: self-checking testbench `rtl/tb/tb_nxd0_chip.v` PASS at XLEN 8 and 32 on both, Verilator -Wall lint clean, a broken branch makes it FAIL.
+- PDK note: no open manufacturable PDK exists below 130 nm; SKY130/IHP130 are the real-silicon path, ASAP7/Nangate45 only for a Modeled scaling study. Next: re-harden rev 3 in CI, add the scaling jobs, then the NUL-ISA RTL core.
+
 ## 2026-12-18 (later)
 - Direction change (owner): own ISA instead of plain RISC-V. NUL-ISA v0.1 drafted (`docs/architecture/NUL_ISA.md`, `isa/`): 32-bit fixed width, shifted-operand ALU, scaled/post-increment addressing, csel, madd, sdot4, bit ops, cbz/cbnz, own encoding. Assembler + reference simulator running the real encodings; 6 programs match a Python oracle and QEMU (translated to RV32). Negative control caught.
 - Honest result: instruction counts vs clang -O2 RV32IM+Zbb are equal or worse on scalar kernels (fib 125/125, bsort 2622/1531, matmul 788/748) and 3.9x better only on int8 dot (190/735, sdot4). No RTL, no performance claim yet.
