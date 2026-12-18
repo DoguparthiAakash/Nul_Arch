@@ -169,6 +169,19 @@ EX stage (forwarding mux, 32-bit add, branch compare, redirect into the PC) and 
 memory, but that is a hypothesis until the path report is read. Power here is a vectorless estimate and grows with
 area and frequency. Antenna violations (1 and 5) are reported at XLEN=32 and still need a fix.
 
+### 6e. NUL-P1 v2 (forwarding selects precomputed, redirect off wide registers), CI run 50285615425, commit 0fc1ebc
+
+| Design | Period | Setup ws | ss corner | tt corner | Hold ws | DRC / LVS | Antenna viol. | Instance area | Power (est.) | v1 ss corner |
+|---|---:|---:|---:|---:|---:|---|---:|---:|---:|---:|
+| `nulp1` XLEN=32 | 10 ns | -1.18 | -0.94 | +3.86 | +0.12 | 0 / 0 | 4 | 50,547 um^2 | 11.5 mW | -2.87 |
+| `nulp1` XLEN=32 | 7 ns | -3.40 | -3.23 | +1.68 | +0.12 | 0 / 0 | 2 | 52,067 um^2 | 16.7 mW | -5.83 |
+| `nulp1` XLEN=8 | 5 ns | -2.82 | -2.77 | +0.96 | +0.06 | 0 / 0 | 0 | 16,438 um^2 | 6.5 mW | -3.85 |
+
+Progress: the slow-corner path shortened by about 1.9 ns (XLEN=32 now about 11 ns, roughly 90 MHz; XLEN=8 about
+7.8 ns). Still no timing closure at the slow corner and nowhere near GHz. At the typical corner XLEN=32 closes at
+10 ns and nearly at 7 ns. The 5 ns (XLEN=32) and 3 ns (XLEN=8) jobs still stop in the flow. Antenna violations
+remain at XLEN=32 (2 to 4). Same caveats as 6b (assumed SDC, vectorless power, tool-reported).
+
 ## 4. Path to silicon (plan, nothing here has been run)
 
 1. Gate-level check: done for function (see section 3). The formal
