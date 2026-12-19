@@ -1,0 +1,21 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Contributing: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../favicon.ico" sizes="any"><link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32"><link rel="icon" href="../icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../index.html">Overview</a><a href="../how-it-works.html">How it works</a><a href="../architecture.html">Architecture</a><a href="../isa.html">ISA</a><a href="../resilience.html">Resilience</a><a href="../silicon.html">Silicon</a><a href="../materials.html">Materials</a><a href="../verification.html">Verification</a><a href="../roadmap.html">Roadmap</a><a href="../docs/index.html" aria-current=page>Docs</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../docs/index.html">All documents</a></p><h1 id="contributing">Contributing</h1>
+<ol>
+<li><strong>One repository, one branch.</strong> Work goes to <code>main</code>. Log each change in <code>docs/UPDATES.md</code> with its evidence label and the date.</li>
+<li><strong>Claims need labels.</strong> Use Specified, Modeled, Implemented, Verified, Synthesized, Fabricated or Measured, and use them honestly.
+   Nothing is Fabricated or Measured until real silicon exists. Do not write "better than" any named product; compare only against
+   our own baselines or open designs anyone can rebuild. See <code>docs/REFERENCES_AND_TRADEMARKS.md</code>.</li>
+<li><strong>A test that cannot fail proves nothing.</strong> For any new logic, break it on purpose and show the test catches it (mutation check).
+   Add a directed test when random tests miss a case.</li>
+<li><strong>Corrections are public.</strong> If an earlier statement was wrong, fix it and add a correction note to the update log.</li>
+<li><strong>Open material only.</strong> Use public sources and open tools. Do not add confidential, leaked or licensed-restricted material.</li>
+<li><strong>Commits</strong> end with the attribution lines in the repository history. Keep commit subjects short and factual.</li>
+<li><strong>Before pushing</strong>: run <code>prototype/build_all.sh</code> and, if you touched <code>docs/</code> or <code>site/</code>, <code>python3 site/build.py</code>.</li>
+</ol></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

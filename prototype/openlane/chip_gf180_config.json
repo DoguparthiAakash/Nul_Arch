@@ -1,0 +1,17 @@
+{
+  "_note": "Same chip RTL on a second open mature process (GF180MCU, 180 nm) to show the design is not tied to one fab. Assumed SDC, not measured.",
+  "DESIGN_NAME": "nxd0_chip",
+  "VERILOG_FILES": [
+    "dir::../../rtl/nulmini.v",
+    "dir::../../rtl/nxd0_soc.v",
+    "dir::../../rtl/nxd0_rom.v",
+    "dir::../../rtl/nxd0_chip.v"
+  ],
+  "CLOCK_PORT": "clk",
+  "CLOCK_PERIOD": 20,
+  "PNR_SDC_FILE": "dir::chip_gf180.sdc",
+  "SIGNOFF_SDC_FILE": "dir::chip_gf180.sdc",
+  "FP_SIZING": "relative",
+  "FP_CORE_UTIL": 40,
+  "RUN_LINTER": true
+}

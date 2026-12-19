@@ -9,6 +9,17 @@ merged or deleted by the owner.
 Evidence labels: Specified, Modeled, Implemented, Verified, Synthesized,
 Fabricated, Measured. Nothing here is Fabricated or Measured.
 
+## 2026-12-19 (materials, affordability, full docs set)
+- Added `docs/MATERIALS_AND_AFFORDABILITY.md`: what an architecture can and cannot decide about rare earths; where they appear in
+  public sources (mostly equipment and consumables); design rules (mature nodes first, process-independent RTL, small silicon,
+  defect tolerance for yield); an honest test for "outperform" (jobs per second, joules per job and area against rebuildable baselines).
+  No foundry materials list was verified. Label: Specified.
+- Added a GF180MCU (180 nm) portability run for the chip: `.github/workflows/openlane_gf180.yml`, `prototype/openlane/chip_gf180_*`.
+  Result pending; not yet evidence.
+- Added docs: GETTING_STARTED, FAQ, GLOSSARY, CONTRIBUTING, architecture/ABI_AND_MEMORY_MAP, architecture/NUL_HOW_IT_WORKS.
+  Docs index on the site is now grouped into sections. `STATUS.md` marked outdated.
+- Site: new Materials page and How it works page.
+
 ## 2026-12-19 (NUL-CLUSTER: core-loss survival demo; P1 v3 timing)
 - Added `rtl/nul_cluster.v` + `rtl/tb/tb_nul_cluster.v` (behavioral, simulation only): 4 cores (high, medium, medium, low) under
   NUL-PHM with a hardware job scheduler. Six jobs (sum 1..n); demand = unfinished jobs; running cores are protected from power-down

@@ -3,7 +3,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../assets/site.css"></head><body>
-<header class="top"><div class="wrap"><a href="../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../index.html">Overview</a><a href="../how-it-works.html">How it works</a><a href="../architecture.html">Architecture</a><a href="../isa.html">ISA</a><a href="../resilience.html">Resilience</a><a href="../silicon.html">Silicon</a><a href="../verification.html">Verification</a><a href="../roadmap.html">Roadmap</a><a href="../docs/index.html" aria-current=page>Docs</a></nav></div></header>
+<header class="top"><div class="wrap"><a href="../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../index.html">Overview</a><a href="../how-it-works.html">How it works</a><a href="../architecture.html">Architecture</a><a href="../isa.html">ISA</a><a href="../resilience.html">Resilience</a><a href="../silicon.html">Silicon</a><a href="../materials.html">Materials</a><a href="../verification.html">Verification</a><a href="../roadmap.html">Roadmap</a><a href="../docs/index.html" aria-current=page>Docs</a></nav></div></header>
 <section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../docs/index.html">All documents</a></p><h1 id="nul-x-project-updates-running-log">NUL-X project updates (running log)</h1>
 <p>One repo, one branch (<code>main</code>), newest entry on top. Every
 work session appends an entry here and commits to this branch; no new repos
@@ -12,6 +12,18 @@ and no new branches per task. Older side branches (<code>phase2a-models</code>,
 merged or deleted by the owner.</p>
 <p>Evidence labels: Specified, Modeled, Implemented, Verified, Synthesized,
 Fabricated, Measured. Nothing here is Fabricated or Measured.</p>
+<h2 id="2026-12-19-materials-affordability-full-docs-set">2026-12-19 (materials, affordability, full docs set)</h2>
+<ul>
+<li>Added <code>docs/MATERIALS_AND_AFFORDABILITY.md</code>: what an architecture can and cannot decide about rare earths; where they appear in
+  public sources (mostly equipment and consumables); design rules (mature nodes first, process-independent RTL, small silicon,
+  defect tolerance for yield); an honest test for "outperform" (jobs per second, joules per job and area against rebuildable baselines).
+  No foundry materials list was verified. Label: Specified.</li>
+<li>Added a GF180MCU (180 nm) portability run for the chip: <code>.github/workflows/openlane_gf180.yml</code>, <code>prototype/openlane/chip_gf180_*</code>.
+  Result pending; not yet evidence.</li>
+<li>Added docs: GETTING_STARTED, FAQ, GLOSSARY, CONTRIBUTING, architecture/ABI_AND_MEMORY_MAP, architecture/NUL_HOW_IT_WORKS.
+  Docs index on the site is now grouped into sections. <code>STATUS.md</code> marked outdated.</li>
+<li>Site: new Materials page and How it works page.</li>
+</ul>
 <h2 id="2026-12-19-nul-cluster-core-loss-survival-demo-p1-v3-timing">2026-12-19 (NUL-CLUSTER: core-loss survival demo; P1 v3 timing)</h2>
 <ul>
 <li>Added <code>rtl/nul_cluster.v</code> + <code>rtl/tb/tb_nul_cluster.v</code> (behavioral, simulation only): 4 cores (high, medium, medium, low) under

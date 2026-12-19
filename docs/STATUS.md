@@ -1,3 +1,5 @@
+> **Outdated (2026-12-19).** This page predates the RTL, layout and cluster work. Current state: `docs/index.md` and `docs/VERIFICATION.md`.
+
 # NUL architecture status
 
 Updated 2026-12-04.

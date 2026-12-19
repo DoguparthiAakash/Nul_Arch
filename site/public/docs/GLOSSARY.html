@@ -1,0 +1,143 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Glossary: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../favicon.ico" sizes="any"><link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32"><link rel="icon" href="../icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../index.html">Overview</a><a href="../how-it-works.html">How it works</a><a href="../architecture.html">Architecture</a><a href="../isa.html">ISA</a><a href="../resilience.html">Resilience</a><a href="../silicon.html">Silicon</a><a href="../materials.html">Materials</a><a href="../verification.html">Verification</a><a href="../roadmap.html">Roadmap</a><a href="../docs/index.html" aria-current=page>Docs</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../docs/index.html">All documents</a></p><h1 id="glossary">Glossary</h1>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ALU</td>
+<td>Arithmetic logic unit: adds, subtracts and does logic on values</td>
+</tr>
+<tr>
+<td>Antenna violation</td>
+<td>A layout rule about charge building up on long wires during manufacture</td>
+</tr>
+<tr>
+<td>CMOS</td>
+<td>The common transistor technology for digital chips</td>
+</tr>
+<tr>
+<td>Core class</td>
+<td>High, medium or low: the performance role given to a core in a cluster</td>
+</tr>
+<tr>
+<td>CPI</td>
+<td>Cycles per instruction</td>
+</tr>
+<tr>
+<td>DRC</td>
+<td>Design rule check: does the layout obey the foundry's drawing rules</td>
+</tr>
+<tr>
+<td>ECC</td>
+<td>Error-correcting code on memory, to fix or detect flipped bits</td>
+</tr>
+<tr>
+<td>Evidence label</td>
+<td>Specified, Modeled, Implemented, Verified, Synthesized, Fabricated or Measured: how well a claim is backed</td>
+</tr>
+<tr>
+<td>Forwarding</td>
+<td>Passing a result straight to the next instruction instead of waiting for write-back</td>
+</tr>
+<tr>
+<td>GDSII</td>
+<td>The file format for a chip layout</td>
+</tr>
+<tr>
+<td>Heartbeat</td>
+<td>A regular pulse a core sends to show it is alive</td>
+</tr>
+<tr>
+<td>Isolation clamp</td>
+<td>Holds a powered-down block's outputs at safe values so it does not disturb neighbours</td>
+</tr>
+<tr>
+<td>Leader</td>
+<td>The core that coordinates a cluster; medium class first</td>
+</tr>
+<tr>
+<td>LDO</td>
+<td>Low-dropout regulator: lowers a voltage to a steady level; needs headroom</td>
+</tr>
+<tr>
+<td>LVS</td>
+<td>Layout versus schematic: does the drawn layout match the gate netlist</td>
+</tr>
+<tr>
+<td>Mature node</td>
+<td>An older, cheaper process, such as 130 to 180 nm</td>
+</tr>
+<tr>
+<td>Netlist</td>
+<td>The design written as gates and wires</td>
+</tr>
+<tr>
+<td>NUL-ISA</td>
+<td>NUL's own instruction set</td>
+</tr>
+<tr>
+<td>NUL-mini</td>
+<td>Single-cycle NUL core</td>
+</tr>
+<tr>
+<td>NUL-P1</td>
+<td>Five-stage pipelined NUL core</td>
+</tr>
+<tr>
+<td>NUL-PHM</td>
+<td>Power and health manager</td>
+</tr>
+<tr>
+<td>NUL-X / NXD-0</td>
+<td>The chip family / its first prototype</td>
+</tr>
+<tr>
+<td>PDK</td>
+<td>Process design kit: the foundry's rules and cell libraries for a process</td>
+</tr>
+<tr>
+<td>Power gating</td>
+<td>Cutting power to a block that is not needed</td>
+</tr>
+<tr>
+<td>QEMU</td>
+<td>A software machine emulator, used to cross-check programs</td>
+</tr>
+<tr>
+<td>RTL</td>
+<td>The register-transfer-level description of a design, in Verilog</td>
+</tr>
+<tr>
+<td>Setup slack</td>
+<td>How much spare time a signal path has before the next clock edge; negative means too slow</td>
+</tr>
+<tr>
+<td>SDC</td>
+<td>The file that states a design's clock and input/output timing assumptions</td>
+</tr>
+<tr>
+<td>Slow corner</td>
+<td>Worst-case conditions for speed: low voltage, high temperature, slow silicon</td>
+</tr>
+<tr>
+<td>Wake latency</td>
+<td>Time for a sleeping core to become usable</td>
+</tr>
+<tr>
+<td>XLEN</td>
+<td>The data width of a core in bits</td>
+</tr>
+</tbody>
+</table></div></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

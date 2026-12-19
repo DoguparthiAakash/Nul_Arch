@@ -1,0 +1,49 @@
+# Portability check: the same chip RTL through OpenLane 2 on GF180MCU (180 nm, open). Not a release workflow.
+name: openlane-gf180
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['rtl/nulmini.v','rtl/nxd0_*.v','prototype/prog.hex','prototype/openlane/chip_gf180*','.github/workflows/openlane_gf180.yml']
+jobs:
+  harden:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        period: [60, 40, 25]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: python -m pip install openlane
+      - name: Config for this period
+        working-directory: prototype/openlane
+        run: |
+          python - <<'PY'
+          import json
+          c = json.load(open("chip_gf180_config.json")); c["CLOCK_PERIOD"] = ${{ matrix.period }}
+          json.dump(c, open("config_run.json", "w"), indent=2)
+          PY
+      - name: Run RTL to GDS on GF180MCU
+        working-directory: prototype/openlane
+        run: script -qec "openlane --dockerized --pdk gf180mcuD config_run.json" /dev/null
+      - name: Headline metrics (gf180, period ${{ matrix.period }} ns)
+        if: always()
+        run: |
+          f=$(ls -d prototype/openlane/runs/*/final/metrics.json 2>/dev/null | tail -1)
+          if [ -z "$f" ]; then echo "no metrics.json produced"; exit 0; fi
+          python - "$f" <<'PY'
+          import json, sys
+          m = json.load(open(sys.argv[1]))
+          keys = [k for k in m if ("__ws" in k or "__wns" in k or "area" in k or "power__total" in k or "drc_error" in k
+                  or "lvs_error" in k or "antenna" in k) and "corner:" not in k]
+          for k in sorted(keys): print("METRIC", k, m[k])
+          print("METRIC_CORNERS_SETUP_WS", {k.split("corner:")[1]: v for k, v in m.items() if k.startswith("timing__setup__ws__corner:")})
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gf180-${{ matrix.period }}ns
+          path: prototype/openlane/runs

@@ -7,7 +7,7 @@ repo = here.parent
 pub = here/"public"
 REPO = "https://github.com/DoguparthiAakash/Nul_Arch"
 MARK = '<svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg>'
-NAV = [("Overview","index"),("How it works","how-it-works"),("Architecture","architecture"),("ISA","isa"),("Resilience","resilience"),("Silicon","silicon"),("Verification","verification"),("Roadmap","roadmap"),("Docs","docs/index")]
+NAV = [("Overview","index"),("How it works","how-it-works"),("Architecture","architecture"),("ISA","isa"),("Resilience","resilience"),("Silicon","silicon"),("Materials","materials"),("Verification","verification"),("Roadmap","roadmap"),("Docs","docs/index")]
 
 def shell(title, rel, body, desc="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."):
     depth = rel.count("/"); pre = "../"*depth
@@ -302,6 +302,33 @@ how = f"""
 """
 write("how-it-works", shell("How it works: NUL", "how-it-works", how))
 
+
+mat = f"""
+<div class="hero"><div class="wrap"><h1 style="max-width:20ch">Affordable materials, no lock-in</h1>
+<p class="lede">NUL is designed so it can be built on simple, mature manufacturing processes from more than one fab, and so a chip with a failed core is still a sellable chip.</p></div></div>
+<section><div class="wrap grid"><div class="c5"><h2>What an architecture can and cannot decide</h2></div>
+<div class="c7"><p>The materials in a chip are set by the manufacturing process and its equipment, not by the instruction set. NUL cannot make a chip rare-earth-free on its own. It can be designed so that it works well on processes that are old, cheap and widely available, and so that it does not depend on one foundry.</p>
+<div class="callout"><b>We have not verified a materials list for any specific foundry.</b> Before any real chip is made, the foundry has to give a materials declaration. Until then, treat every statement here as a design rule, not a guarantee.</div></div></div></section>
+<section><div class="wrap"><h2>Where rare earths show up</h2>
+<div class="tw"><table><thead><tr><th>Place</th><th>Materials reported in public sources</th></tr></thead><tbody>
+<tr><td>Logic on a mature-node chip</td><td>Mostly silicon, silicon dioxide, polysilicon and metal wiring such as aluminium, copper and tungsten</td></tr>
+<tr><td>Transistor tuning on advanced nodes</td><td>Hafnium-based gate stacks; some recipes use lanthanum or other rare-earth layers</td></tr>
+<tr><td>Manufacturing equipment</td><td>Neodymium, praseodymium, dysprosium, terbium and samarium magnets; yttrium oxide chamber coatings; lanthanum optics; doped lasers; cerium oxide polishing slurry. <a href="https://rareearthexchanges.com/semiconductor-manufacturing-equipment/">Source</a></td></tr>
+<tr><td>Board, power supply, cooling, displays</td><td>Outside the architecture</td></tr></tbody></table></div></div></section>
+<section><div class="wrap"><h2>Design rules that follow</h2>
+<div class="tw"><table><thead><tr><th>Rule</th><th>Why it helps</th><th>Status</th></tr></thead><tbody>
+<tr><td>Target mature planar processes first and get performance from the architecture</td><td>Many fabs, low mask cost, plain materials</td><td>{tag("P")} SKY130 in use</td></tr>
+<tr><td>Keep the design free of foundry-specific cells so it moves between processes</td><td>No single supplier</td><td>{tag("S")} SKY130 done; a GF180 run is set up and awaiting results</td></tr>
+<tr><td>Use less silicon per job: small cores, fused instructions, no deep speculation</td><td>More chips per wafer, lower cost</td><td>{tag("S")} Area only; NUL-P1 32-bit is 36,693 µm² synthesized</td></tr>
+<tr><td>Spend less power and make less heat</td><td>Cheaper power delivery, cooling and packaging</td><td>{tag("M")}</td></tr>
+<tr><td>Let a die with a dead core still work</td><td>Fewer scrapped chips, lower cost per good chip</td><td>{tag("I")} Simulation; needs a boot-time core-disable path</td></tr>
+<tr><td>Open interfaces and a vendor-neutral instruction set</td><td>No license fee</td><td>{tag("P")}</td></tr></tbody></table></div></div></section>
+<section><div class="wrap"><h2>Outperforming other designs</h2>
+<p>We will not claim it without data. The test we will run is jobs per second, joules per job and silicon area, on the same open process, against baselines anyone can rebuild, for example our own RISC-V cores. We publish the result either way. An old process will not match the raw single-thread speed of large cores on a new one; the case for NUL is throughput per watt and per dollar, plus surviving faults.</p>
+<p><a href="docs/MATERIALS_AND_AFFORDABILITY.html">Full document, including research directions and open questions</a></p></div></section>
+"""
+write("materials", shell("Materials and cost: NUL", "materials", mat))
+
 # ---------------------------------------------------------------- docs (rendered markdown)
 srcs = sorted((repo/"docs").rglob("*.md"))
 def title_of(txt, fallback):
@@ -329,11 +356,22 @@ for s in srcs:
     html = fix_links(html, rel)
     body = f'<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="{pre_of(rel)}docs/index.html">All documents</a></p>{html}</div></section>'
     write("docs/"+rel[:-3], shell(t+": NUL docs", "docs/"+rel[:-3], body)); index_items.append((rel, t))
-key = ["index.md","architecture/NUL_HOW_IT_WORKS.md","PROGRAMMERS_GUIDE.md","architecture/NUL_ISA.md","architecture/NUL_RESILIENCE_POWER.md","architecture/POWER_ARCHITECTURE.md",
-       "specifications/POWER_SPEC.md","architecture/CHIP_MAP.md","FLOW.md","GDS_LEDGER.md","VERIFICATION.md","INDUSTRY_GAP.md","architecture/GHZ_ROADMAP.md","UPDATES.md","REFERENCES_AND_TRADEMARKS.md"]
-d = dict(index_items)
-keyhtml = "".join(f'<li><a href="{k[:-3]}.html">{d[k]}</a></li>' for k in key if k in d)
-allhtml = "".join(f'<li><a href="{r[:-3]}.html">{t}</a></li>' for r,t in index_items if r not in key and r != "index.md")
-docs_index = f'<div class="hero"><div class="wrap"><h1>Documentation</h1><p class="lede">The full specification set, written as the project goes. Start with the key documents.</p></div></div><section><div class="wrap"><h2>Key documents</h2><ul class="pagelist">{keyhtml}</ul></div></section><section><div class="wrap"><h2>Everything else</h2><ul class="pagelist">{allhtml}</ul></div></section>'
+SECTIONS = [
+ ("Start here", [("GETTING_STARTED.md","Run the checks, write a program, get the layout"),("FAQ.md","Short answers to common questions"),("GLOSSARY.md","Terms used across the documents"),("VERIFICATION.md","What has been checked, with evidence labels")]),
+ ("Architecture", [("architecture/NUL_HOW_IT_WORKS.md","Power, execution, heat and performance in one place"),("architecture/NUL_RESILIENCE_POWER.md","Power manager, leader election, fault handling, regulator"),("architecture/POWER_ARCHITECTURE.md","Energy architecture (NUL-EPM)"),("architecture/NUL_ISA.md","NUL-ISA v0.1 reference"),("architecture/ABI_AND_MEMORY_MAP.md","Registers, calling convention, memory map"),("architecture/CHIP_MAP.md","How to read the layout"),("architecture/NXD0_PROTOTYPE.md","The NXD-0 prototype chip"),("NUL_X_SPEC.md","NUL-X family specification")]),
+ ("Specifications", [("specifications/ISA_SPEC.md","Instruction set"),("specifications/MEMORY_SPEC.md","Memory"),("specifications/POWER_SPEC.md","Power"),("specifications/INTERFACE_SPEC.md","Interfaces"),("specifications/VERIFICATION_REQUIREMENTS.md","Verification requirements"),("specifications/NUL_XE_SPEC.md","NUL-XE class extension")]),
+ ("Programming", [("PROGRAMMERS_GUIDE.md","Registers, syntax, running code"),("NUL_ISA_V0.md","Earlier NUL ISA, version 0"),("NUL_ISA_V1.md","Earlier NUL ISA, version 1"),("QEMU_NUL_BRINGUP.md","Plan for a QEMU target")]),
+ ("Hardware flow and results", [("FLOW.md","Simulate, synthesize, place and route, check, GDSII"),("GDS_LEDGER.md","Published layouts and rollback"),("PHYSICAL_DESIGN.md","Physical design notes"),("architecture/GHZ_ROADMAP.md","Path to higher clocks"),("INDUSTRY_GAP.md","Open tools against commercial flows")]),
+ ("Project", [("MATERIALS_AND_AFFORDABILITY.md","Materials, cost and fab independence"),("ROADMAP.md","Roadmap"),("DECISIONS.md","Decisions made"),("UPDATES.md","Dated update log"),("CONTRIBUTING.md","How to contribute"),("REFERENCES_AND_TRADEMARKS.md","Naming and comparison policy"),("STATUS.md","Older status page (outdated)"),("TODO.md","Open items")]),
+]
+d = dict(index_items); used = {"index.md"}
+secs = ""
+for name, items in SECTIONS:
+    rows = ""
+    for f, desc in items:
+        if f in d: rows += f'<li><a href="{f[:-3]}.html">{d[f]}</a><br><span style="color:var(--mut);font-size:15px">{desc}</span></li>'; used.add(f)
+    secs += f'<section><div class="wrap"><h2>{name}</h2><ul class="pagelist">{rows}</ul></div></section>'
+rest = "".join(f'<li><a href="{r[:-3]}.html">{t}</a></li>' for r,t in index_items if r not in used)
+docs_index = f'<div class="hero"><div class="wrap"><h1>Documentation</h1><p class="lede">The full specification set, written as the project goes. Every page carries evidence labels where a claim is made.</p></div></div>{secs}<section><div class="wrap"><h2>Reports, layer views and other pages</h2><ul class="pagelist">{rest}</ul></div></section>'
 write("docs/index", shell("Documentation: NUL", "docs/index", docs_index))
 print("built", len(index_items), "doc pages + 7 site pages ->", pub)

@@ -1,0 +1,88 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ABI and memory map (draft v0.1): NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../../favicon.ico" sizes="any"><link rel="icon" href="../../favicon-32.png" type="image/png" sizes="32x32"><link rel="icon" href="../../icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../../index.html">Overview</a><a href="../../how-it-works.html">How it works</a><a href="../../architecture.html">Architecture</a><a href="../../isa.html">ISA</a><a href="../../resilience.html">Resilience</a><a href="../../silicon.html">Silicon</a><a href="../../materials.html">Materials</a><a href="../../verification.html">Verification</a><a href="../../roadmap.html">Roadmap</a><a href="../../docs/index.html" aria-current=page>Docs</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../../docs/index.html">All documents</a></p><h1 id="abi-and-memory-map-draft-v01">ABI and memory map (draft v0.1)</h1>
+<h2 id="nxd-0-prototype-memory-map-data-space-byte-addresses-the-core-ignores-the-low-two-bits">NXD-0 prototype memory map (data space, byte addresses; the core ignores the low two bits)</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Address</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0x00 to 0x7F</td>
+<td>32-word data RAM (at 32-bit width; word count is the same at 8 bits)</td>
+</tr>
+<tr>
+<td>0x80</td>
+<td>GPIO output register (store only, 8 bits)</td>
+</tr>
+<tr>
+<td>0x84</td>
+<td>Cycle counter (read)</td>
+</tr>
+<tr>
+<td>Program ROM: 64 words of 32 bits, loaded from <code>prototype/prog.hex</code>, fetched by program counter.</td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="nul-isa-calling-convention-proposal">NUL-ISA calling convention (proposal)</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Register</th>
+<th>Role</th>
+<th>Saved by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>r0</td>
+<td>Zero</td>
+<td>n/a</td>
+</tr>
+<tr>
+<td>r1 to r4</td>
+<td>Arguments and return values</td>
+<td>caller</td>
+</tr>
+<tr>
+<td>r5 to r15</td>
+<td>Temporaries</td>
+<td>caller</td>
+</tr>
+<tr>
+<td>r16 to r29</td>
+<td>Saved registers</td>
+<td>callee</td>
+</tr>
+<tr>
+<td>r30 (lr)</td>
+<td>Return address</td>
+<td>callee if it calls</td>
+</tr>
+<tr>
+<td>r31 (sp)</td>
+<td>Stack pointer, grows down, 8-byte aligned</td>
+<td>callee</td>
+</tr>
+<tr>
+<td>Arguments beyond four go on the stack. Return values use r1, with r2 for the second word.</td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="nul-cluster-job-memory-simulation">NUL-CLUSTER job memory (simulation)</h2>
+<p>Each core has a private 8-word RAM: word 0 job input, word 1 result, word 2 done flag. The scheduler writes word 0, resets the
+core, and collects word 1 when word 2 reads 1.</p>
+<h2 id="not-defined-yet">Not defined yet</h2>
+<p>Interrupts and traps, privilege levels, virtual memory, atomic operations, cache control, inter-core messages for the scratchpad design.</p></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>
