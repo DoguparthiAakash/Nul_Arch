@@ -1,0 +1,563 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Existing NUL architecture: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../index.html">Overview</a><a href="../architecture.html">Architecture</a><a href="../isa.html">ISA</a><a href="../resilience.html">Resilience</a><a href="../silicon.html">Silicon</a><a href="../verification.html">Verification</a><a href="../roadmap.html">Roadmap</a><a href="../docs/index.html" aria-current=page>Docs</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../docs/index.html">All documents</a></p><h1 id="existing-nul-architecture">Existing NUL architecture</h1>
+<p>Updated 2026-12-02.</p>
+<p>This document describes the implemented V0 and V1 prototypes. It does not
+describe NUL-X, which is specified separately in
+<a href="../docs/NUL_X_SPEC.html">NUL_X_SPEC.md</a>.</p>
+<h2 id="1-scope">1. Scope</h2>
+<p>The active implementation is the independent NUL CISC architecture:</p>
+<ul>
+<li>32-bit word-granular instructions and data,</li>
+<li>eight 32-bit general registers,</li>
+<li>little-endian byte-addressed memory,</li>
+<li>a 32-bit program counter,</li>
+<li>four condition flags,</li>
+<li>an in-order, single-issue, non-speculative execution model.</li>
+</ul>
+<p>It is not ARM-compatible and does not reuse ARM or RISC-V instruction
+encodings.</p>
+<h2 id="2-v0-programmer-visible-state">2. V0 programmer-visible state</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>State</th>
+<th>Width</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>R0</code>-<code>R7</code></td>
+<td>32 bits each</td>
+<td><code>R0</code> is writable; <code>R7</code> is the stack pointer by convention</td>
+</tr>
+<tr>
+<td>PC</td>
+<td>32 bits</td>
+<td>Byte-addressed, reset to zero</td>
+</tr>
+<tr>
+<td>Flags</td>
+<td>4 bits</td>
+<td><code>{V, C, N, Z}</code></td>
+</tr>
+<tr>
+<td>Memory</td>
+<td>32-bit address space</td>
+<td>Little-endian, byte-addressed</td>
+</tr>
+</tbody>
+</table></div>
+<p>There is no privileged mode, CSR file, trap vector, interrupt controller, or
+MMU.</p>
+<h2 id="3-v0-instruction-formats">3. V0 instruction formats</h2>
+<p>Every instruction starts with a 32-bit word. <code>LDIL</code> is two words.</p>
+<h3 id="two-address-alu">Two-address ALU</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Bits</th>
+<th>Field</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>31:24</td>
+<td>Opcode</td>
+</tr>
+<tr>
+<td>23:21</td>
+<td>Destination and first source <code>Rd</code></td>
+</tr>
+<tr>
+<td>20:18</td>
+<td>Memory base <code>Ra</code> for memory mode</td>
+</tr>
+<tr>
+<td>17:15</td>
+<td>Register source <code>Rb</code> for register mode</td>
+</tr>
+<tr>
+<td>14:13</td>
+<td>Address/source mode</td>
+</tr>
+<tr>
+<td>12:0</td>
+<td>Signed immediate or memory displacement</td>
+</tr>
+</tbody>
+</table></div>
+<p>Modes:</p>
+<ul>
+<li><code>00</code>: register source <code>Rb</code>.</li>
+<li><code>01</code>: sign-extended 13-bit immediate.</li>
+<li><code>10</code>: 32-bit memory operand at <code>R[Ra] + sign_extend(imm13)</code>.</li>
+<li><code>11</code>: illegal.</li>
+</ul>
+<p><code>ADD R3,R5</code> means <code>R3 = R3 + R5</code>. <code>CMP</code> updates flags but writes no register.</p>
+<h3 id="loadstore">Load/store</h3>
+<p>Bits 31:24 select the opcode, 23:21 name the load destination or store source,
+20:18 name the base register, and 12:0 hold a signed byte displacement. Bits
+17:13 are reserved.</p>
+<h3 id="control">Control</h3>
+<ul>
+<li><code>JMP</code> and <code>CALL</code>: 24-bit signed word displacement relative to the
+  instruction address.</li>
+<li><code>JCC</code>: 4-bit condition and 20-bit signed word displacement.</li>
+<li><code>PUSH</code> and <code>POP</code>: 3-bit register field.</li>
+<li><code>RET</code>: no operands.</li>
+</ul>
+<h2 id="4-v0-instruction-set">4. V0 instruction set</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Mnemonic</th>
+<th>Opcode</th>
+<th>Semantics</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>NOP</code></td>
+<td><code>00</code></td>
+<td>Retire without state change</td>
+</tr>
+<tr>
+<td><code>HALT</code></td>
+<td><code>01</code></td>
+<td>Stop the core</td>
+</tr>
+<tr>
+<td><code>LDI Rd,imm21</code></td>
+<td><code>10</code></td>
+<td>Sign-extend 21-bit immediate</td>
+</tr>
+<tr>
+<td><code>LDIL Rd,imm32</code></td>
+<td><code>11</code></td>
+<td>Load following 32-bit literal; two words</td>
+</tr>
+<tr>
+<td><code>MOV Rd,Ra</code></td>
+<td><code>12</code></td>
+<td>Copy register</td>
+</tr>
+<tr>
+<td><code>ADD</code></td>
+<td><code>20</code></td>
+<td>Two-address add</td>
+</tr>
+<tr>
+<td><code>SUB</code></td>
+<td><code>21</code></td>
+<td>Two-address subtract</td>
+</tr>
+<tr>
+<td><code>AND</code></td>
+<td><code>22</code></td>
+<td>Two-address AND</td>
+</tr>
+<tr>
+<td><code>OR</code></td>
+<td><code>23</code></td>
+<td>Two-address OR</td>
+</tr>
+<tr>
+<td><code>XOR</code></td>
+<td><code>24</code></td>
+<td>Two-address XOR</td>
+</tr>
+<tr>
+<td><code>CMP</code></td>
+<td><code>25</code></td>
+<td>Set flags from subtraction</td>
+</tr>
+<tr>
+<td><code>SHL</code></td>
+<td><code>26</code></td>
+<td>Shift left</td>
+</tr>
+<tr>
+<td><code>SHR</code></td>
+<td><code>27</code></td>
+<td>Logical shift right</td>
+</tr>
+<tr>
+<td><code>SAR</code></td>
+<td><code>28</code></td>
+<td>Arithmetic shift right</td>
+</tr>
+<tr>
+<td><code>LDB</code></td>
+<td><code>30</code></td>
+<td>Signed byte load</td>
+</tr>
+<tr>
+<td><code>LDH</code></td>
+<td><code>31</code></td>
+<td>Signed halfword load</td>
+</tr>
+<tr>
+<td><code>LDW</code></td>
+<td><code>32</code></td>
+<td>Word load</td>
+</tr>
+<tr>
+<td><code>LDBU</code></td>
+<td><code>33</code></td>
+<td>Unsigned byte load</td>
+</tr>
+<tr>
+<td><code>LDHU</code></td>
+<td><code>34</code></td>
+<td>Unsigned halfword load</td>
+</tr>
+<tr>
+<td><code>STB</code></td>
+<td><code>38</code></td>
+<td>Byte store</td>
+</tr>
+<tr>
+<td><code>STH</code></td>
+<td><code>39</code></td>
+<td>Halfword store</td>
+</tr>
+<tr>
+<td><code>STW</code></td>
+<td><code>3A</code></td>
+<td>Word store</td>
+</tr>
+<tr>
+<td><code>ADDM</code></td>
+<td><code>3B</code></td>
+<td>Memory word add and write back</td>
+</tr>
+<tr>
+<td><code>JMP</code></td>
+<td><code>40</code></td>
+<td>PC-relative jump</td>
+</tr>
+<tr>
+<td><code>JCC</code></td>
+<td><code>41</code></td>
+<td>Conditional PC-relative branch</td>
+</tr>
+<tr>
+<td><code>CALL</code></td>
+<td><code>48</code></td>
+<td>Push return PC and branch</td>
+</tr>
+<tr>
+<td><code>RET</code></td>
+<td><code>49</code></td>
+<td>Pop return PC</td>
+</tr>
+<tr>
+<td><code>PUSH</code></td>
+<td><code>4A</code></td>
+<td>Push register</td>
+</tr>
+<tr>
+<td><code>POP</code></td>
+<td><code>4B</code></td>
+<td>Pop register</td>
+</tr>
+</tbody>
+</table></div>
+<p>All other opcodes are illegal in V0. Opcodes <code>70</code>-<code>7F</code> are reserved for future
+NUL extensions.</p>
+<h2 id="5-v0-microarchitecture">5. V0 microarchitecture</h2>
+<p>V0 is a microsequencer, not a pipeline.</p>
+<pre><code>        +---------+      +---------+
+  PC --&gt;| FETCH   |-----&gt;| EXEC    |
+        +---------+      +----+----+
+             ^                |
+             |                | multi-cycle memory operation
+             |                v
+        +----+----+      +---------+      +-----------+
+        | HALTED  |&lt;-----| MEM     |-----&gt;| RMW_WRITE |
+        +---------+      +---------+      +-----------+
+                              |
+                              | two-word LDIL
+                              v
+                         +-----------+
+                         | EXT_FETCH |
+                         +-----------+
+</code></pre>
+<p>States:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>State</th>
+<th>Behavior</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ST_FETCH</code></td>
+<td>Assert instruction request; on <code>ready</code>, latch word and advance PC</td>
+</tr>
+<tr>
+<td><code>ST_EXEC</code></td>
+<td>Decode and execute; simple ALU op retires in this state</td>
+</tr>
+<tr>
+<td><code>ST_EXT_FETCH</code></td>
+<td>Fetch the <code>LDIL</code> payload and write the register</td>
+</tr>
+<tr>
+<td><code>ST_MEM</code></td>
+<td>Hold a data-memory request until <code>ready</code>; perform load/store/RMW read</td>
+</tr>
+<tr>
+<td><code>ST_RMW_WRITE</code></td>
+<td>Write the RMW result</td>
+</tr>
+<tr>
+<td><code>ST_HALTED</code></td>
+<td>Latch the halt state</td>
+</tr>
+</tbody>
+</table></div>
+<p>The instruction and data interfaces use <code>valid &amp;&amp; ready</code>. Address, write
+direction, data, and byte enables remain stable while <code>ready</code> is low. The flat
+test RAM returns read data in the same cycle.</p>
+<p>The core has no instruction cache, data cache, branch predictor, speculation,
+or reorder buffer. It does have ALU operand isolation: ALU inputs are forced to
+zero outside the execute or memory-ALU phases.</p>
+<h2 id="6-v1-additions">6. V1 additions</h2>
+<p>V1 keeps all V0 state and semantics. It adds:</p>
+<ul>
+<li>a fixed 256-entry opcode map,</li>
+<li>a two-entry instruction queue,</li>
+<li>a fetch engine that stops at control instructions,</li>
+<li>a redirect path from execute to fetch,</li>
+<li>compact CISC instructions.</li>
+</ul>
+<h3 id="61-fixed-map">6.1 Fixed map</h3>
+<p><code>nul_decode_map.v</code> maps the first word's 8-bit opcode to:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>len_words</code></td>
+<td>1, 2, 3, or 4 words (V1 defines only 1 and 2)</td>
+</tr>
+<tr>
+<td><code>unit_class</code></td>
+<td>ALU, LSU, RMW, control, stack, system, or invalid</td>
+</tr>
+<tr>
+<td><code>is_control</code></td>
+<td>Stop fetching younger instructions</td>
+</tr>
+<tr>
+<td><code>is_legal</code></td>
+<td>Encoding is defined</td>
+</tr>
+</tbody>
+</table></div>
+<p>The map is read-only. Adding an instruction requires a map entry and an
+execute case.</p>
+<h3 id="62-fetch-engine">6.2 Fetch engine</h3>
+<pre><code>  PC --&gt; [ first word ] --&gt; [ fixed map ] --&gt; length / class / barrier
+                |                                   |
+                |                                   v
+                +----------------------------&gt; [ fetch payload ]
+                                                    |
+                                                    v
+                                            [ two-entry queue ]
+                                                    |
+                                                    v
+                                            [ execute stage ]
+</code></pre>
+<p>Rules:</p>
+<ul>
+<li>Fetch only starts when the queue has space, the core is not halted, fetch is
+  not stopped, and no redirect is pending.</li>
+<li>A one-word instruction is enqueued on the first handshake.</li>
+<li>A two-word instruction fetches exactly one payload word.</li>
+<li>A control instruction sets <code>fetch_stop</code>; fetch resumes only on redirect.</li>
+<li>A redirect clears the queue and restarts at the target.</li>
+<li>An unknown opcode is one word, illegal, and stops fetch.</li>
+</ul>
+<p>The queue stores two words per entry (<code>q_w0</code>, <code>q_w1</code>). The map can express 3-
+and 4-word lengths, but the queue and fetch payload storage cannot yet hold
+them. Do not define a 3- or 4-word instruction until the queue is widened.</p>
+<h3 id="63-execute-stage">6.3 Execute stage</h3>
+<p>V1 uses four execute states:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>State</th>
+<th>Behavior</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ST_RUN</code></td>
+<td>Execute the queue head</td>
+</tr>
+<tr>
+<td><code>ST_MEM</code></td>
+<td>Hold a memory request until <code>ready</code></td>
+</tr>
+<tr>
+<td><code>ST_RMW_WRITE</code></td>
+<td>Write the RMW result</td>
+</tr>
+<tr>
+<td><code>ST_HALTED</code></td>
+<td>Latch halt</td>
+</tr>
+</tbody>
+</table></div>
+<p>Simple ALU operations retire in <code>ST_RUN</code> and dequeue the same cycle. Memory
+operations copy a descriptor into pending registers and enter <code>ST_MEM</code>.
+Control instructions assert <code>redirect_valid</code> and redirect the fetch engine.</p>
+<p>There is no forwarding network because there is no pipeline. There is no
+out-of-order issue, register renaming, speculation, or branch prediction.</p>
+<h3 id="64-new-v1-instructions">6.4 New V1 instructions</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Mnemonic</th>
+<th style="text-align: right;">Words</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CMPBR</code></td>
+<td style="text-align: right;">1</td>
+<td>Compare and branch, 14-bit word displacement</td>
+</tr>
+<tr>
+<td><code>CMPBRL</code></td>
+<td style="text-align: right;">2</td>
+<td>Compare and branch, 32-bit word displacement</td>
+</tr>
+<tr>
+<td><code>LDWX</code></td>
+<td style="text-align: right;">1</td>
+<td>Indexed word load: base + (index &lt;&lt; scale) + disp</td>
+</tr>
+<tr>
+<td><code>STWX</code></td>
+<td style="text-align: right;">1</td>
+<td>Indexed word store</td>
+</tr>
+<tr>
+<td><code>RMEM</code></td>
+<td style="text-align: right;">1</td>
+<td>Memory read-modify-write with ALU selector</td>
+</tr>
+<tr>
+<td><code>LEA</code></td>
+<td style="text-align: right;">1</td>
+<td>Load effective address without memory access</td>
+</tr>
+<tr>
+<td><code>CMOV</code></td>
+<td style="text-align: right;">1</td>
+<td>Conditional move, register or 13-bit immediate</td>
+</tr>
+</tbody>
+</table></div>
+<p>See <a href="../docs/NUL_ISA_V1.html">NUL_ISA_V1.md</a> for encodings and exact semantics.</p>
+<h2 id="7-simulation-soc">7. Simulation SoC</h2>
+<p>Both test SoCs contain:</p>
+<ul>
+<li>a 4096-word instruction memory,</li>
+<li>a 4096-word data memory,</li>
+<li>a <code>tohost</code> word at address <code>0x100</code>,</li>
+<li>periodic instruction and data backpressure,</li>
+<li>a C++ harness that loads a hex image and checks <code>tohost</code>.</li>
+</ul>
+<p>The memory arrays are simulation-only. <code>nul_soc_v1.v</code> uses <code>initial</code>,
+<code>$readmemh</code>, and a combinational read path. It is not a chip memory subsystem.</p>
+<h2 id="8-software-and-models">8. Software and models</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>nul_asm.py</code></td>
+<td>Two-pass assembler for the directed V0/V1 programs</td>
+</tr>
+<tr>
+<td><code>nul_iss.py</code></td>
+<td>Reference interpreter and trace comparator</td>
+</tr>
+<tr>
+<td><code>compare_cycles.py</code></td>
+<td>V0/V1 cycle comparison</td>
+</tr>
+<tr>
+<td>QEMU <code>nul32</code></td>
+<td>V0-only TCG system model</td>
+</tr>
+<tr>
+<td>Compiler/linker</td>
+<td>Not implemented</td>
+</tr>
+<tr>
+<td>Linux port</td>
+<td>Not implemented</td>
+</tr>
+<tr>
+<td>NUL-SIM / NUL-LLVM / NUL-SDK</td>
+<td>Not implemented</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="9-legacy-architecture-artifacts">9. Legacy architecture artifacts</h2>
+<p>The repository contains a large historical Glacier design space:</p>
+<ul>
+<li><code>rtl/core/glacier_*</code>: OoO, superscalar, cache, branch-predictor, vector, AI,
+  crypto, and DVFS experiments.</li>
+<li><code>rtl/core/nul_*</code>: conceptual "quantum", "logos", "entanglement", and
+  "omega" modules.</li>
+<li><code>rtl/glacier_fusion</code>, <code>rtl/glacier_xt</code>: accelerator and systolic-array
+  experiments.</li>
+<li><code>rtl/tiny_gpu</code>, <code>rtl/simple_tpu</code>: independent accelerator experiments.</li>
+<li><code>rtl/gates</code>: gate-level building blocks with embedded testbenches.</li>
+<li><code>board</code>, <code>layouts</code>, <code>docs/*.svg</code>: conceptual board, cell, and die visuals.</li>
+</ul>
+<p>None of these are part of the active NUL baseline. They are not verified,
+not integrated, and some are not synthesizable. They must not be counted as
+NUL-X IP until they pass independent specification, lint, simulation, and
+synthesis gates.</p>
+<h2 id="10-architectural-limits">10. Architectural limits</h2>
+<p>The active architecture has:</p>
+<ul>
+<li>8 registers, limiting compiler register allocation,</li>
+<li>no multiply/divide,</li>
+<li>no floating point,</li>
+<li>no atomics or memory ordering model,</li>
+<li>no caches or prefetch,</li>
+<li>no branch prediction or speculation,</li>
+<li>no MMU, privilege levels, traps, or interrupts,</li>
+<li>no multicore or coherence,</li>
+<li>no ECC or RAS,</li>
+<li>no power management beyond clock enable and operand isolation,</li>
+<li>no chip-level memory, clocking, reset, pad, or test architecture.</li>
+</ul>
+<p>These limits are why NUL-X is a new program rather than a small extension of
+V1.</p></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

@@ -1,0 +1,1454 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NUL-X architecture consistency report: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../../index.html">Overview</a><a href="../../architecture.html">Architecture</a><a href="../../isa.html">ISA</a><a href="../../resilience.html">Resilience</a><a href="../../silicon.html">Silicon</a><a href="../../verification.html">Verification</a><a href="../../roadmap.html">Roadmap</a><a href="../../docs/index.html" aria-current=page>Docs</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../../docs/index.html">All documents</a></p><h1 id="nul-x-architecture-consistency-report">NUL-X architecture consistency report</h1>
+<p>Revision 1.1, 2026-12-04.</p>
+<p>Status: <strong>Phase 1 architecture review</strong>. This report checks the NUL-X
+specification set for internal consistency. It is not an implementation review,
+a verification result, or a synthesis report. No NUL-X RTL, model, compiler,
+FPGA build, layout, or silicon exists.</p>
+<p>Revision 1.1 repeats the link, numeric, and cross-reference audit after the
+first correction pass and adds CR-26 through CR-69. The architecture baseline
+is unchanged; only specification text and record definitions were corrected.</p>
+<h2 id="1-scope-and-method">1. Scope and method</h2>
+<p>Reviewed documents:</p>
+<ul>
+<li><a href="../../docs/architecture/NUL_X_OVERVIEW.html">NUL-X overview</a></li>
+<li><a href="../../docs/architecture/SYSTEM_ARCHITECTURE.html">System architecture</a></li>
+<li><a href="../../docs/architecture/NUL_R_ARCHITECTURE.html">NUL-R architecture</a></li>
+<li><a href="../../docs/architecture/HYBRID_ISA.html">Hybrid ISA</a></li>
+<li><a href="../../docs/architecture/DATAFLOW_ARCHITECTURE.html">Dataflow architecture</a></li>
+<li><a href="../../docs/architecture/MEMORY_ARCHITECTURE.html">Memory architecture</a></li>
+<li><a href="../../docs/architecture/NOC_ARCHITECTURE.html">NoC architecture</a></li>
+<li><a href="../../docs/architecture/POWER_ARCHITECTURE.html">Power architecture</a></li>
+<li><a href="../../docs/architecture/SECURITY_ARCHITECTURE.html">Security architecture</a></li>
+<li><a href="../../docs/architecture/NXD1_SPEC.html">NXD-1 specification</a></li>
+<li><a href="../../docs/specifications/NUL_XE_SPEC.html">NUL-XE specification</a></li>
+<li><a href="../../docs/specifications/ISA_SPEC.html">ISA specification</a></li>
+<li><a href="../../docs/specifications/MEMORY_SPEC.html">Memory specification</a></li>
+<li><a href="../../docs/specifications/POWER_SPEC.html">Power specification</a></li>
+<li><a href="../../docs/specifications/INTERFACE_SPEC.html">Interface specification</a></li>
+<li><a href="../../docs/specifications/VERIFICATION_REQUIREMENTS.html">Verification requirements</a></li>
+</ul>
+<p>Method:</p>
+<ol>
+<li>Build a document dependency graph.</li>
+<li>Trace twelve cross-block interactions end to end.</li>
+<li>Check address maps, field widths, queue ownership, completion paths, reset
+   and power transitions, interrupt causes, and privilege boundaries.</li>
+<li>Check resource budgets against the NXD-1 memory sizes.</li>
+<li>Record every inconsistency, its severity, and its resolution.</li>
+<li>Repeat the link and numeric audit after corrections and record any new
+   findings.</li>
+<li>Separate confirmed facts, proposals, estimates, and unresolved questions.</li>
+</ol>
+<p>A finding marked <strong>Resolved</strong> means the specification text was corrected during
+this review. It does not mean the design is verified.</p>
+<h2 id="2-document-dependency-graph">2. Document dependency graph</h2>
+<pre><code>NUL_X_OVERVIEW
+  |
+  +--&gt; SYSTEM_ARCHITECTURE
+  |      |
+  |      +--&gt; NUL_R_ARCHITECTURE ---&gt; ISA_SPEC
+  |      +--&gt; HYBRID_ISA
+  |      +--&gt; DATAFLOW_ARCHITECTURE ---&gt; NUL_XE_SPEC
+  |      +--&gt; MEMORY_ARCHITECTURE ---&gt; MEMORY_SPEC
+  |      +--&gt; NOC_ARCHITECTURE ---&gt; INTERFACE_SPEC
+  |      +--&gt; POWER_ARCHITECTURE ---&gt; POWER_SPEC
+  |      +--&gt; SECURITY_ARCHITECTURE
+  |      +--&gt; NXD1_SPEC
+  |
+  +--&gt; VERIFICATION_REQUIREMENTS
+  |
+  +--&gt; ARCHITECTURE_CONSISTENCY_REPORT (this document)
+</code></pre>
+<p>Authority rules:</p>
+<ul>
+<li><code>SYSTEM_ARCHITECTURE.md</code> owns the top-level block and address-space contract.</li>
+<li><code>NUL_XE_SPEC.md</code> owns the descriptor, queue, completion, and register ABI.</li>
+<li><code>DATAFLOW_ARCHITECTURE.md</code> owns graph and token semantics.</li>
+<li><code>MEMORY_SPEC.md</code> owns the physical map and memory attributes.</li>
+<li><code>POWER_SPEC.md</code> owns the EPM register ABI and transition protocol.</li>
+<li><code>INTERFACE_SPEC.md</code> owns signal-level conventions and interrupt assignments.</li>
+<li><code>NXD1_SPEC.md</code> owns the demonstrator configuration.</li>
+<li>A lower-level document must not contradict a higher-level one. When it does,
+  the higher-level document is corrected or the lower-level document records an
+  explicit exception.</li>
+</ul>
+<h2 id="3-interaction-checks">3. Interaction checks</h2>
+<h3 id="31-descriptor-submission-and-queue-ownership">3.1 Descriptor submission and queue ownership</h3>
+<p><strong>Question:</strong> Can software publish a descriptor without a race, and can NUL-XE
+consume it without overwriting producer-owned memory?</p>
+<p><strong>Documents:</strong> NUL-XE spec sections 5.1-5.4; system architecture section 11;
+memory spec section 7.2.</p>
+<p><strong>Check:</strong></p>
+<ul>
+<li>SQ producer owns <code>[head, tail)</code>, consumer owns <code>[tail, head)</code>.</li>
+<li>Descriptor write, release fence, doorbell write.</li>
+<li>Doorbell is accepted only when global enable, freeze clear, and context enable
+  allow it; it is idempotent, and an out-of-range tail is rejected.</li>
+<li>SQ/CQ base alignment and power-of-two size are defined.</li>
+<li>NXD-1 queues reside in non-cacheable shared SRAM.</li>
+</ul>
+<p><strong>Result:</strong> Consistent. The ownership rule, fence, and doorbell sequence are
+defined in one place and referenced by the memory and system documents.</p>
+<p><strong>Residual risk:</strong> The hardware cost of descriptor fetch and validation is not
+modeled. A producer that ignores the release fence can still publish a torn
+descriptor; this is a software contract, not a hardware guarantee.</p>
+<h3 id="32-graph-launch-and-descriptor-completion">3.2 Graph launch and descriptor completion</h3>
+<p><strong>Question:</strong> Does an NDP LAUNCH descriptor complete exactly once, and do the
+graph completion record and the NUL-XE completion record agree?</p>
+<p><strong>Documents:</strong> NUL-XE spec sections 4.8, 5.4, 6; dataflow architecture sections
+3.1, 6.1.</p>
+<p><strong>Check:</strong></p>
+<ul>
+<li>NUL-XE validates the descriptor and dispatches to NUL-D.</li>
+<li>NUL-D writes the 32-byte graph completion record to the graph header's
+  <code>completion_addr</code>.</li>
+<li>NUL-D signals NUL-XE; NUL-XE writes the 32-byte descriptor completion record
+  to the CQ.</li>
+<li><code>NO_COMPLETION</code> suppresses only the CQ success record; the graph record is
+  always written.</li>
+<li>A graph fault appears in both records.</li>
+</ul>
+<p><strong>Result:</strong> Consistent after correction. The original text did not say which
+component writes which record; the NUL-XE and dataflow documents now define the
+split.</p>
+<p><strong>Residual risk:</strong> A graph that completes after its context is disabled must
+still have a valid CQ slot. The context teardown rule requires cancel-and-drain
+before disabling, which closes this case for NXD-1.</p>
+<h3 id="33-memory-map-and-address-validation">3.3 Memory map and address validation</h3>
+<p><strong>Question:</strong> Do the NUL-R, NUL-E0, DMA, NUL-XE, and NUL-D address views agree
+on the NXD-1 map?</p>
+<p><strong>Documents:</strong> Memory spec sections 2-6; system architecture section 6; NXD-1
+spec sections 4-5; NUL-XE spec section 7.1.</p>
+<p><strong>Check:</strong></p>
+<ul>
+<li>Boot ROM, private SRAM, shared SRAM, scratchpad, MMIO, DRAM, and SPI regions
+  have one base and size.</li>
+<li>NUL-XE descriptor addresses are 64-bit but NXD-1 requires upper bits zero.</li>
+<li>NUL-XE checks base + length and base + (dim-1)*stride + element size.</li>
+<li>NUL-XE validates the graph header, tables, config blocks, and completion
+  address for <code>NDP LAUNCH</code>; NUL-D is not the isolation boundary.</li>
+<li>Every NUL-XE, NUL-D, and DMA request carries <code>ctx</code>, which selects the window
+  set; <code>sec</code> and <code>priv</code> are checked in addition to the window permissions.
+  NUL-R and NUL-E0 use PMP instead.</li>
+<li>NUL-E0 has no MMU and uses physical addresses.</li>
+<li>NUL-R uses Sv39 plus PMP.</li>
+<li>DMA uses context windows.</li>
+</ul>
+<p><strong>Result:</strong> Consistent after correction. The map is repeated in the system,
+memory, and NXD-1 documents; the values match. The NUL-XE register map was
+missing and has been added. Graph-internal addresses originally had no
+validation owner; NUL-XE now performs that check before dispatch. The fabric
+originally carried no context identifier, so the per-context checker could not
+select a window set; <code>ctx</code> is now a request field.</p>
+<p><strong>Residual risk:</strong> The NXD-1 range checker is coarser than page protection. A
+context that shares a writable window with another context can access it; the
+security document forbids shared writable windows. NUL-XE's graph-address walk
+duplicates NUL-D's admission reads and adds launch latency; Phase 2 must measure
+that cost and may justify a shared validated-range table.</p>
+<h3 id="34-coherence-and-ordering">3.4 Coherence and ordering</h3>
+<p><strong>Question:</strong> Is there any path where software can assume implicit coherence or
+ordering that the architecture does not provide?</p>
+<p><strong>Documents:</strong> Memory architecture sections 6-7; memory spec section 7; NUL-R
+architecture section 7; NUL-XE spec section 9.</p>
+<p><strong>Check:</strong></p>
+<ul>
+<li>NXD-1 has no hardware coherence.</li>
+<li>Shared SRAM and scratchpad are non-cacheable.</li>
+<li>NUL-R private SRAM is not shared.</li>
+<li>Doorbell uses release; completion uses acquire.</li>
+<li>NUL-D uses tokens, memory edges, ranges, and FENCE nodes.</li>
+<li>DMA completion is observed through a completion record and a fence.</li>
+<li>Product CPU cluster coherence is a Phase 2 decision, not assumed.</li>
+</ul>
+<p><strong>Result:</strong> Consistent. Every cross-agent path has an explicit synchronization
+point. No document claims implicit coherence.</p>
+<p><strong>Residual risk:</strong> Product coherence protocol, IOMMU interaction, and cache
+maintenance are not selected. NXD-1 avoids them by construction, but the product
+path is not yet specified in RTL terms.</p>
+<h3 id="35-dma-isolation-and-completion">3.5 DMA isolation and completion</h3>
+<p><strong>Question:</strong> Can DMA access memory outside its context, and is completion
+visible before software reads the destination?</p>
+<p><strong>Documents:</strong> Memory architecture section 9; memory spec sections 6-7; security
+architecture section 6; NUL-XE spec section 4.8; NXD-1 spec section 10.</p>
+<p><strong>Check:</strong></p>
+<ul>
+<li>DMA descriptors carry a context ID, and DMA requests carry it in the fabric
+  <code>ctx</code> field.</li>
+<li>Source and destination are checked against context windows.</li>
+<li>DMA cannot access NUL-R private SRAM or the NUL-E0 code window.</li>
+<li>DMA writes are visible before the completion record.</li>
+<li>Cancellation reports <code>bytes_done</code> and a defined partial state.</li>
+<li>NXD-1 has four channels and 16-beat bursts.</li>
+</ul>
+<p><strong>Result:</strong> Consistent after correction. The NUL-E0 code window is now explicitly
+excluded from DMA and NUL-XE windows.</p>
+<p><strong>Residual risk:</strong> Range checking cannot isolate pages within a window. A
+malicious context that shares a writable window can access another context's
+data. NXD-1 must not share writable windows between contexts.</p>
+<h3 id="36-noc-arbitration-and-backpressure">3.6 NoC arbitration and backpressure</h3>
+<p><strong>Question:</strong> Can a master or slave cause deadlock, starvation, or response
+loss through the crossbar?</p>
+<p><strong>Documents:</strong> NoC architecture sections 3-9; interface spec sections 2-3;
+NXD-1 spec section 3.</p>
+<p><strong>Check:</strong></p>
+<ul>
+<li>Request and response channels are separate.</li>
+<li>Request metadata carries <code>ctx</code>, <code>sec</code>, and <code>priv</code>; the range checker selects
+  the window set from <code>ctx</code>.</li>
+<li>Same-ID transactions are ordered; different IDs may complete out of order.</li>
+<li>A slave returns exactly one response per request.</li>
+<li>Response space is reserved before a request is accepted, or a response is
+  guaranteed.</li>
+<li>Arbitration is fixed priority for debug/error plus round-robin with aging.</li>
+<li>NUL-R I/D ports are merged into one master; NUL-XE and NUL-D share a port
+  through an arbiter with descriptor-fetch priority.</li>
+</ul>
+<p><strong>Result:</strong> Consistent after correction. The shared NUL-XE/NUL-D master port was
+ambiguous; the arbiter and priority rule are now stated.</p>
+<p><strong>Residual risk:</strong> QoS is a hint, not a latency bound. Product mesh routing and
+virtual channels require a Phase 2 model and a deadlock proof.</p>
+<h3 id="37-power-transitions-and-quiesce">3.7 Power transitions and quiesce</h3>
+<p><strong>Question:</strong> Can a block lose clock or power while it still has architectural
+state or outstanding transactions?</p>
+<p><strong>Documents:</strong> Power architecture sections 4-6; power spec sections 3-5; NXD-1
+spec section 6; interface spec section 1.6.</p>
+<p><strong>Check:</strong></p>
+<ul>
+<li>NXD-1 has one core voltage domain and clock gating only.</li>
+<li>Quiesce request/acknowledge is defined.</li>
+<li>A block must have no outstanding requests or responses before acknowledge.</li>
+<li>Power gating and retention are product-only.</li>
+<li>Thermal trip has priority over software.</li>
+<li>Safety registers are lockable.</li>
+</ul>
+<p><strong>Result:</strong> Consistent. NXD-1 does not claim DVFS, power gating, retention, or a
+thermal sensor. The EPM register block is present for software development.</p>
+<p><strong>Residual risk:</strong> NXD-1 has no calibrated energy counter. Clock-gate wake
+latency and energy savings are not measured.</p>
+<h3 id="38-interrupts-and-completion">3.8 Interrupts and completion</h3>
+<p><strong>Question:</strong> Is every interrupt source mapped, maskable, clearable, and
+consistent with the completion path?</p>
+<p><strong>Documents:</strong> System architecture section 9; NUL-R architecture section 6;
+NXD-1 spec section 7; interface spec section 11; NUL-XE spec section 5.6.</p>
+<p><strong>Check:</strong></p>
+<ul>
+<li>CLINT provides machine software and timer interrupts.</li>
+<li>PLIC has 32 sources and M/S contexts for NUL-R.</li>
+<li>NUL-XE completion and error interrupts are level-sensitive.</li>
+<li>DMA completion and error interrupts are level-sensitive.</li>
+<li>NUL-D descriptor errors go through NUL-XE error; source 8 is a fatal hardware
+  error.</li>
+<li>Interrupt status is W1C; the handler must clear the source.</li>
+</ul>
+<p><strong>Result:</strong> Consistent after correction. The NUL-D error source was duplicated;
+the fatal-versus-descriptor split is now explicit.</p>
+<p><strong>Residual risk:</strong> A level-sensitive source that is not cleared causes an
+interrupt storm. Software must clear the device cause before completing the
+PLIC claim.</p>
+<h3 id="39-context-switching-and-teardown">3.9 Context switching and teardown</h3>
+<p><strong>Question:</strong> Can a context be switched or destroyed without leaving in-flight
+DMA, graph, or queue state behind?</p>
+<p><strong>Documents:</strong> NUL-XE spec section 7.3; memory architecture section 9; security
+architecture section 5; NXD-1 spec section 8.</p>
+<p><strong>Check:</strong></p>
+<ul>
+<li>Disable doorbells.</li>
+<li>Wait for <code>STATUS.BUSY=0</code> and <code>INFLIGHT_COUNT=0</code>, or issue cancel and drain.</li>
+<li>Drain or acknowledge CQ records.</li>
+<li>Ensure no in-flight DMA remains.</li>
+<li>Release pinned buffers.</li>
+<li>Program the new context, including <code>CTRL.RESET_QUEUES=1</code>.</li>
+<li>Flush the range checker.</li>
+<li>Re-enable.</li>
+</ul>
+<p><strong>Result:</strong> Consistent. NXD-1 does not support switching with an in-flight
+descriptor; the driver must cancel and drain first.</p>
+<p><strong>Residual risk:</strong> A stuck engine can prevent drain. The timeout and engine-reset
+path is the escape hatch; it must be verified.</p>
+<h3 id="310-reset-and-boot">3.10 Reset and boot</h3>
+<p><strong>Question:</strong> Do reset values, boot order, and memory protection agree across
+NUL-R, NUL-E0, NUL-D, NUL-XE, DMA, and EPM?</p>
+<p><strong>Documents:</strong> System architecture sections 7-8; NUL-R architecture section 9;
+NXD-1 spec sections 5-6; power spec section 2.7.</p>
+<p><strong>Check:</strong></p>
+<ul>
+<li>NUL-R starts at <code>0x0000_0000</code> in M-mode.</li>
+<li>NUL-E0 is held in reset until released by NUL-R.</li>
+<li>NUL-XE is disabled with empty queues.</li>
+<li>DMA is disabled with no outstanding transactions.</li>
+<li>PLIC sources are masked.</li>
+<li>EPM enables optional clocks.</li>
+<li>The NUL-E0 code window is locked and excluded from DMA/NUL-XE before release.</li>
+</ul>
+<p><strong>Result:</strong> Consistent after correction. The NUL-E0 boot region was previously
+an unprotected part of shared SRAM; the lock rule is now explicit.</p>
+<p><strong>Residual risk:</strong> NUL-E0 runs M-mode firmware from shared SRAM. It is a trusted
+worker in NXD-1, not a security boundary. A compromised NUL-E0 is outside the
+NXD-1 threat model.</p>
+<h3 id="311-debug-and-security">3.11 Debug and security</h3>
+<p><strong>Question:</strong> Can debug or a malicious agent bypass PMP, Sv39, context windows,
+or NUL-XE isolation?</p>
+<p><strong>Documents:</strong> Security architecture sections 4-7; NUL-R architecture section
+10; NUL-XE spec section 5.7; NXD-1 spec section 11.</p>
+<p><strong>Check:</strong></p>
+<ul>
+<li>Debug is locked by a reset-sampled strap.</li>
+<li>Debug memory accesses are subject to PMP and context windows.</li>
+<li>Debug cannot program NUL-XE global control.</li>
+<li>NUL-XE contexts have separate queues, windows, ASID, security domain, and
+  engine mask.</li>
+<li>DMA and NUL-D are confined to context windows.</li>
+<li>A fault record must not leak another context's data.</li>
+</ul>
+<p><strong>Result:</strong> Consistent after correction. The original system table allowed an
+authenticated debug agent to program NUL-XE global control; this contradicted
+the isolation rule and is now restricted to status and halt/resume.</p>
+<p><strong>Residual risk:</strong> NXD-1 has no cryptographic secure boot, no IOMMU, and no
+side-channel mitigations. It must not be described as a secure product.</p>
+<h3 id="312-versioning-and-capability-discovery">3.12 Versioning and capability discovery</h3>
+<p><strong>Question:</strong> Can software discover what the implementation supports and fail
+safely when a class, opcode, precision, or feature is absent?</p>
+<p><strong>Documents:</strong> NUL-XE spec sections 4.4, 10; ISA spec sections 6-7; hybrid ISA
+section 9; NXD-1 spec section 8.</p>
+<p><strong>Check:</strong></p>
+<ul>
+<li>Descriptor major/minor version.</li>
+<li>Capability registers report classes, engine mask, context count, queue size,
+  and features.</li>
+<li>Unknown class/opcode returns <code>NOT_SUPPORTED</code>.</li>
+<li>NXD-1 implements a documented subset; NVX/NMX return <code>NOT_SUPPORTED</code>.</li>
+<li>The runtime must fall back to the CPU path when an accelerator is missing.</li>
+<li>A major mismatch is rejected; a minor mismatch is accepted only if the
+  consumer supports the older minor.</li>
+</ul>
+<p><strong>Result:</strong> Consistent. The NUL-XE register map now includes the capability
+registers referenced by the text.</p>
+<p><strong>Residual risk:</strong> Capability discovery for custom instructions and device-tree
+properties is not selected. The runtime API shape is provisional.</p>
+<h2 id="4-deadlock-analysis">4. Deadlock analysis</h2>
+<h3 id="41-queue-and-completion-deadlock">4.1 Queue and completion deadlock</h3>
+<p><strong>Mechanism:</strong> The CQ is full, NUL-XE cannot publish completions, engines stall,
+and software waits for a completion before draining the CQ.</p>
+<p><strong>Rule:</strong> NUL-XE must not overwrite unread CQ records. It backpressures
+completion and enters <code>ERROR_STALLED</code> after the context timeout. The runtime
+must drain the CQ before blocking on a completion; a wait call must service the
+CQ.</p>
+<p><strong>Status:</strong> Specification rule present. Residual risk is software-induced, not a
+hardware deadlock. NXD-1 must test the CQ-full path.</p>
+<h3 id="42-nul-d-graph-deadlock">4.2 NUL-D graph deadlock</h3>
+<p><strong>Mechanism:</strong> A node holds an engine while waiting for output space held by
+another node waiting for the same engine.</p>
+<p><strong>Rule:</strong> Output slots are reserved before dispatch. A node is dispatched only
+when its inputs and outputs are available. Acyclic admission plus pre-dispatch
+resource reservation prevents a dependency cycle from becoming a deadlock.</p>
+<p><strong>Status:</strong> Consistent. No formal proof exists; Phase 2 must model and Phase 3
+must prove or exhaustively test the small NXD-1 configuration.</p>
+<h3 id="43-nul-d-memory-conflict-priority-inversion">4.3 NUL-D memory-conflict priority inversion</h3>
+<p><strong>Mechanism:</strong> A high-priority node conflicts with a low-priority in-flight node
+and waits; the low-priority node waits for an engine held by the high-priority
+node.</p>
+<p><strong>Rule:</strong> The range-conflict check happens before dispatch. A node is not
+dispatched while an older in-flight node has a conflicting range. A dispatched
+node therefore never waits on a later conflicting node. Aging prevents
+starvation among ready nodes.</p>
+<p><strong>Status:</strong> Resolved in the dataflow specification. The rule must be implemented
+in the scheduler and verified with conflicting-range tests.</p>
+<h3 id="44-noc-deadlock">4.4 NoC deadlock</h3>
+<p><strong>Mechanism:</strong> A request waits for a response that cannot be returned because
+the response path is blocked by another request.</p>
+<p><strong>Rule:</strong> Request and response channels are separate. A slave accepts a request
+only when it can eventually return a response, or response space is reserved.
+A master with a full response queue stops issuing requests. No agent holds a
+resource while waiting for a response that requires that resource.</p>
+<p><strong>Status:</strong> Consistent for NXD-1. Product mesh requires XY routing, a fixed turn
+model, and a formal or exhaustive deadlock proof.</p>
+<h3 id="45-power-transition-deadlock">4.5 Power-transition deadlock</h3>
+<p><strong>Mechanism:</strong> A block is asked to quiesce while it waits for a response from a
+block that is already clock-gated or power-gated.</p>
+<p><strong>Rule:</strong> Quiesce from leaves to root. Do not remove clock or power before
+<code>quiesce_ack</code>. Do not power-gate a block with outstanding transactions. The EPM
+aborts the transition and sets <code>FAULT_STATUS.NOT_QUIESCENT</code> on timeout.</p>
+<p><strong>Status:</strong> Consistent. NXD-1 only clock-gates; the quiesce protocol is present
+for software development.</p>
+<h3 id="46-context-switch-deadlock">4.6 Context-switch deadlock</h3>
+<p><strong>Mechanism:</strong> The driver waits for <code>STATUS.BUSY=0</code> while an engine is stuck and
+the CQ is full.</p>
+<p><strong>Rule:</strong> Disable doorbells, cancel, drain, and use the context timeout plus
+engine reset. Cancellation is idempotent. NXD-1 does not switch with an in-flight
+descriptor.</p>
+<p><strong>Status:</strong> Consistent. The stuck-engine path must be verified with fault
+injection.</p>
+<h3 id="47-interrupt-storm">4.7 Interrupt storm</h3>
+<p><strong>Mechanism:</strong> A level-sensitive source remains asserted after the handler
+completes the PLIC claim, so the interrupt re-pends forever.</p>
+<p><strong>Rule:</strong> The handler must clear the device cause before completing the claim.
+NUL-XE and DMA interrupt status is W1C. A source that remains asserted after
+completion intentionally re-pends.</p>
+<p><strong>Status:</strong> Consistent. This is a software contract and a required test.</p>
+<h3 id="48-debug-halt-deadlock">4.8 Debug halt deadlock</h3>
+<p><strong>Mechanism:</strong> Debug halts a core that holds a lock or a queue resource needed
+by the debugger to inspect memory.</p>
+<p><strong>Rule:</strong> Debug memory access uses the system bus and must not require the
+halted core to make progress. A halted core's outstanding transactions must
+drain or be canceled before debug memory access. Debug must not halt a block
+that is mid-transaction without a documented quiesce.</p>
+<p><strong>Status:</strong> Open. NXD-1 debug halt semantics need a Phase 3 audit against the
+selected CVA6 debug implementation.</p>
+<h2 id="5-race-and-ordering-analysis">5. Race and ordering analysis</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Race</th>
+<th>Rule</th>
+<th>Residual risk</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Descriptor write vs doorbell</td>
+<td>Release fence before <code>SQ_TAIL</code></td>
+<td>Software can omit the fence; hardware cannot detect it</td>
+</tr>
+<tr>
+<td>Completion write vs <code>CQ_TAIL</code></td>
+<td>NUL-XE release fence before tail update</td>
+<td>None specified; verify with litmus test</td>
+</tr>
+<tr>
+<td><code>CQ_HEAD</code> return vs producer reuse</td>
+<td>Producer must not overwrite unread slots</td>
+<td>Software bug can corrupt the ring</td>
+</tr>
+<tr>
+<td>DMA write vs CPU read</td>
+<td>Completion record plus acquire fence</td>
+<td>A CPU read before completion is a software bug</td>
+</tr>
+<tr>
+<td>NUL-D output vs graph completion</td>
+<td><code>FENCE_AFTER</code> or explicit memory edge</td>
+<td>Declared-range model is conservative</td>
+</tr>
+<tr>
+<td>Context switch vs in-flight work</td>
+<td>Disable, cancel, drain, then reprogram</td>
+<td>Stuck engine requires timeout/reset</td>
+</tr>
+<tr>
+<td>Clock/power removal vs traffic</td>
+<td>Quiesce request/acknowledge</td>
+<td>NXD-1 clock gating only</td>
+</tr>
+<tr>
+<td>Interrupt clear vs new event</td>
+<td>Device latches cause; W1C status</td>
+<td>A clear can race a new event; handler must re-check</td>
+</tr>
+<tr>
+<td>Debug access vs functional access</td>
+<td>PMP, context windows, debug lock</td>
+<td>Debug halt semantics open</td>
+</tr>
+<tr>
+<td>NUL-E0 boot window vs DMA</td>
+<td>PMP lock and window exclusion</td>
+<td>NUL-R is trusted and can write it</td>
+</tr>
+</tbody>
+</table></div>
+<p>No race is claimed to be eliminated by hardware alone. Each cross-agent path
+has a software-visible synchronization rule.</p>
+<h2 id="6-privilege-and-isolation-analysis">6. Privilege and isolation analysis</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Boundary</th>
+<th>Mechanism</th>
+<th>NXD-1 status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>U vs S</td>
+<td>Sv39 page permissions, <code>sstatus.SUM</code>/<code>MXR</code></td>
+<td>Specified</td>
+</tr>
+<tr>
+<td>S vs M</td>
+<td>PMP, CSR privilege, <code>medeleg</code>/<code>mideleg</code></td>
+<td>Specified</td>
+</tr>
+<tr>
+<td>NUL-R vs NUL-E0</td>
+<td>PMP, separate address windows</td>
+<td>Specified; NUL-E0 trusted</td>
+</tr>
+<tr>
+<td>NUL-XE context vs context</td>
+<td>Queue ownership, windows, ASID, security domain</td>
+<td>Specified; range-based</td>
+</tr>
+<tr>
+<td>DMA vs memory</td>
+<td>Context ID and window checker</td>
+<td>Specified; no IOMMU</td>
+</tr>
+<tr>
+<td>NUL-D vs memory</td>
+<td>Context windows and graph admission</td>
+<td>Specified</td>
+</tr>
+<tr>
+<td>Debug vs system</td>
+<td>Reset strap, PMP, context windows</td>
+<td>Specified; no cryptographic auth</td>
+</tr>
+<tr>
+<td>Secure vs non-secure</td>
+<td>Security domain field, secure flag</td>
+<td>Specified; no secure boot</td>
+</tr>
+</tbody>
+</table></div>
+<p>Findings:</p>
+<ul>
+<li>NXD-1 has no page-level accelerator isolation. Contexts must not share
+  writable windows.</li>
+<li>NXD-1 has no IOMMU. Product NUL-X uses the RISC-V IOMMU architecture.</li>
+<li>NXD-1 has no cryptographic secure boot, OTP key store, attestation, or
+  side-channel mitigation.</li>
+<li>NUL-E0 is M-mode and trusted. It is not a sandbox.</li>
+<li>Debug is locked by a strap, not a challenge-response protocol.</li>
+</ul>
+<h2 id="7-resource-and-capacity-analysis">7. Resource and capacity analysis</h2>
+<p>The NXD-1 budgets below are calculated from specified field sizes. They are not
+synthesis results.</p>
+<h3 id="71-shared-sram-64-kib">7.1 Shared SRAM (64 KiB)</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Use</th>
+<th>Calculation</th>
+<th style="text-align: right;">Size</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NUL-E0 code/data window</td>
+<td>Fixed partition</td>
+<td style="text-align: right;">16 KiB</td>
+</tr>
+<tr>
+<td>NUL-XE SQ</td>
+<td>4 contexts x 16 entries x 128 B</td>
+<td style="text-align: right;">8 KiB</td>
+</tr>
+<tr>
+<td>NUL-XE CQ</td>
+<td>4 contexts x 16 entries x 32 B</td>
+<td style="text-align: right;">2 KiB</td>
+</tr>
+<tr>
+<td>NUL-D graph metadata</td>
+<td>96 nodes x 64 B + 192 edges x 32 B + 192 tokens x 32 B</td>
+<td style="text-align: right;">18 KiB</td>
+</tr>
+<tr>
+<td>Subtotal</td>
+<td></td>
+<td style="text-align: right;">44 KiB</td>
+</tr>
+<tr>
+<td>Remaining for shared buffers, headers, config</td>
+<td>64 - 44</td>
+<td style="text-align: right;">20 KiB</td>
+</tr>
+</tbody>
+</table></div>
+<p>The NUL-D metadata may instead reside in the 32 KiB scratchpad, but the 8 KiB
+operand buffer also lives there. The baseline keeps graph metadata in shared
+SRAM and the operand buffer in scratchpad.</p>
+<h3 id="72-nul-d-scratchpad-32-kib">7.2 NUL-D scratchpad (32 KiB)</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Use</th>
+<th style="text-align: right;">Size</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Operand buffer</td>
+<td style="text-align: right;">8 KiB</td>
+</tr>
+<tr>
+<td>Tiling/streaming</td>
+<td style="text-align: right;">24 KiB</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="73-other-capacities">7.3 Other capacities</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Resource</th>
+<th>NXD-1 value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NUL-R private SRAM</td>
+<td>64 KiB</td>
+</tr>
+<tr>
+<td>Boot ROM</td>
+<td>64 KiB</td>
+</tr>
+<tr>
+<td>NUL-XE contexts</td>
+<td>4</td>
+</tr>
+<tr>
+<td>NUL-XE windows per context</td>
+<td>4</td>
+</tr>
+<tr>
+<td>NUL-XE SQ/CQ entries</td>
+<td>16 each</td>
+</tr>
+<tr>
+<td>Descriptor size</td>
+<td>128 B</td>
+</tr>
+<tr>
+<td>Completion record</td>
+<td>32 B</td>
+</tr>
+<tr>
+<td>NUL-D nodes/edges/tokens</td>
+<td>96 / 192 / 192</td>
+</tr>
+<tr>
+<td>DMA channels</td>
+<td>4</td>
+</tr>
+<tr>
+<td>DMA burst</td>
+<td>16 beats</td>
+</tr>
+<tr>
+<td>Crossbar</td>
+<td>4x4</td>
+</tr>
+<tr>
+<td>PLIC sources</td>
+<td>32</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="74-capacity-findings">7.4 Capacity findings</h3>
+<ul>
+<li>The original NXD-1 graph limits (256 nodes, 1024 edges, 4096 tokens) required
+  about 176 KiB of metadata, far more than the 64 KiB shared SRAM. The limits
+  are reduced to 96/192/192.</li>
+<li>The original 64-entry queues required 40 KiB for four contexts, leaving too
+  little for NUL-E0 and graph metadata. The queues are reduced to 16 entries,
+  the minimum allowed by the ABI.</li>
+<li>The NUL-E0 code window is 16 KiB. A larger worker image requires a larger
+  partition or a different boot memory; this is an area/software trade-off.</li>
+<li>NXD-1A has 32 KiB shared SRAM: 18 KiB of NUL-D metadata plus 10 KiB of
+  NUL-XE queues leaves 4 KiB for headers and buffers. The metadata may move to
+  the 32 KiB scratchpad if that margin is too small.</li>
+<li>No area, timing, or power number is claimed. SRAM macro area and count are
+  unknown until synthesis.</li>
+</ul>
+<h2 id="8-confirmed-facts">8. Confirmed facts</h2>
+<p>These are supported by repository evidence or ratified specifications:</p>
+<ul>
+<li>The V0/V1 baseline is commit <code>430e9f5</code>, tagged <code>nul-v1-baseline</code>.</li>
+<li><code>make lint</code>, <code>make test</code>, <code>make lint-v1</code>, <code>make test-v1</code>, <code>make compare</code>, and
+  <code>make qemu-test</code> passed at the baseline.</li>
+<li>V0 smoke: 105 ISS commits, 243 cycles; V1: 83 commits, 167 cycles; V0-on-V1:
+  105 commits, 220 cycles; illegal opcodes rejected after 3 cycles.</li>
+<li>QEMU models V0 only and passes smoke coverage.</li>
+<li>V1 is a two-entry fetch queue plus multi-cycle execute FSM, not a pipeline.</li>
+<li>The 16 KiB flat RAM is simulation-only.</li>
+<li>No NUL-X RTL, model, compiler, Linux port, FPGA build, layout, GDSII, or
+  silicon exists.</li>
+<li>Verilator 5.032 was used for the frozen baseline. The current review
+  environment does not have Verilator, Yosys, OpenROAD, KLayout, Magic, Netgen,
+  OpenLane, Icarus Verilog, GTKWave, cocotb, or SymbiYosys installed, so the
+  baseline tests were not re-run during this review.</li>
+<li>The ratified references used are the RISC-V ISA manual 20260120, privileged
+  architecture 1.13, RVWMO 2.0, A 2.1, C 2.0, F/D 2.2, and
+  Zicsr/Zifencei/Zicntr/Zihpm 2.0.</li>
+<li>CVA6 is a candidate implementation vehicle, not a verified NUL-R.</li>
+</ul>
+<h2 id="9-proposals">9. Proposals</h2>
+<p>These are design proposals, not facts:</p>
+<ul>
+<li><code>NUL-R64GC-1.0</code> as the NUL-R profile.</li>
+<li>CVA6 reuse for NXD-1 and the first FPGA prototype, subject to license, debug,
+  security, and area review.</li>
+<li>NUL-XE 1.0 as a memory-mapped 128-byte descriptor and 32-byte completion ABI.</li>
+<li>NUL-D v0.1 as a guarded, acyclic, token-based dataflow model.</li>
+<li>NXD-1 as a two-core demonstrator with one NUL-R, one NUL-E0, one NUL-D tile,
+  four NUL-XE contexts, 64 KiB boot ROM, 64 KiB private SRAM, 64 KiB shared
+  SRAM, 32 KiB scratchpad, four DMA channels, and a 4x4 crossbar.</li>
+<li>NXD-1A as the area fallback without NUL-E0, with 32 KiB private plus 32 KiB
+  shared SRAM, two DMA channels, and a 3x3 crossbar.</li>
+<li>NXD-1 shared SRAM non-cacheable; no hardware coherence.</li>
+<li>NXD-1 clock gating only; no DVFS, power gating, retention, or thermal sensor.</li>
+<li>NXD-1 security baseline: PMP, Sv39, range windows, debug strap, CRC boot
+  check; no cryptographic secure boot or IOMMU.</li>
+</ul>
+<h2 id="10-estimates">10. Estimates</h2>
+<p>These are calculated or judgment-based, not measured:</p>
+<ul>
+<li>Shared SRAM use: 44 KiB of 64 KiB, leaving 20 KiB, based on specified record
+  sizes.</li>
+<li>NUL-D metadata: 18 KiB for 96 nodes, 192 edges, and 192 tokens.</li>
+<li>NUL-XE queue memory: 10 KiB for four contexts at 16 entries each.</li>
+<li>NUL-D scratchpad: 8 KiB operand buffer plus 24 KiB tiling space.</li>
+<li>NXD-1 area risk: high. The two-core configuration may not fit a small SKY130
+  shuttle; NXD-1A is the documented fallback.</li>
+<li>CVA6 area and timing on SKY130: unknown.</li>
+<li>NUL-E0 pipeline and area: unknown.</li>
+<li>NUL-D PE count and buffer size: area-gated; a 2-PE variant is permitted.</li>
+</ul>
+<p>No performance, energy, frequency, or thermal estimate is made.</p>
+<h2 id="11-unresolved-questions">11. Unresolved questions</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Question</th>
+<th>Owner (proposed)</th>
+<th>Target</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>U-01</td>
+<td>Which exact CVA6 release, configuration, and license terms?</td>
+<td>NUL-R lead</td>
+<td>2026-12-16</td>
+</tr>
+<tr>
+<td>U-02</td>
+<td>Does CVA6 debug comply with RISC-V Debug 1.0?</td>
+<td>Verification lead</td>
+<td>2026-12-16</td>
+</tr>
+<tr>
+<td>U-03</td>
+<td>Does NXD-1 fit the selected SKY130 shuttle?</td>
+<td>Physical design lead</td>
+<td>Phase 7 entry</td>
+</tr>
+<tr>
+<td>U-04</td>
+<td>What NUL-E0 pipeline and area?</td>
+<td>CPU lead</td>
+<td>Phase 2</td>
+</tr>
+<tr>
+<td>U-05</td>
+<td>What NUL-D PE count and buffer size survive synthesis?</td>
+<td>Dataflow lead</td>
+<td>Phase 2</td>
+</tr>
+<tr>
+<td>U-06</td>
+<td>Which SRAM macros and ECC support are available?</td>
+<td>Physical design lead</td>
+<td>Phase 7 entry</td>
+</tr>
+<tr>
+<td>U-07</td>
+<td>Which product coherence protocol?</td>
+<td>Memory lead</td>
+<td>Phase 2</td>
+</tr>
+<tr>
+<td>U-08</td>
+<td>Which IOMMU integration and page-table format?</td>
+<td>Security/memory lead</td>
+<td>Phase 3</td>
+</tr>
+<tr>
+<td>U-09</td>
+<td>Which DVFS pairs and thermal thresholds?</td>
+<td>Power lead</td>
+<td>Phase 5</td>
+</tr>
+<tr>
+<td>U-10</td>
+<td>Which secure-boot root of trust and key hierarchy?</td>
+<td>Security lead</td>
+<td>Phase 3</td>
+</tr>
+<tr>
+<td>U-11</td>
+<td>Which FPGA board and toolchain?</td>
+<td>Prototype lead</td>
+<td>Phase 6 entry</td>
+</tr>
+<tr>
+<td>U-12</td>
+<td>Which SKY130 shuttle and pad ring?</td>
+<td>Physical design lead</td>
+<td>Phase 7 entry</td>
+</tr>
+<tr>
+<td>U-13</td>
+<td>What is the NUL-XE descriptor-fetch and validation cost?</td>
+<td>Architecture lead</td>
+<td>Phase 2</td>
+</tr>
+<tr>
+<td>U-14</td>
+<td>Is a custom doorbell instruction justified?</td>
+<td>Compiler/architecture lead</td>
+<td>Phase 2</td>
+</tr>
+<tr>
+<td>U-15</td>
+<td>What graph binary format and compiler ABI?</td>
+<td>Compiler lead</td>
+<td>Phase 3</td>
+</tr>
+<tr>
+<td>U-16</td>
+<td>Which benchmark suite and baseline?</td>
+<td>Performance lead</td>
+<td>Phase 2</td>
+</tr>
+</tbody>
+</table></div>
+<p>These dates are planning targets, not commitments. A missed target is a status
+update, not a silent slip.</p>
+<h2 id="12-findings-and-resolutions">12. Findings and resolutions</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Severity</th>
+<th>Finding</th>
+<th>Resolution</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CR-01</td>
+<td>High</td>
+<td>NUL-XE had no normative register map, yet the text referenced <code>SQ_BASE</code>, <code>SQ_TAIL</code>, <code>CQ_HEAD</code>, <code>CTRL</code>, and capability registers.</td>
+<td>Added global and per-context register maps with access rules.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-02</td>
+<td>High</td>
+<td>Descriptor <code>graph_id</code> was 16-bit; the NUL-D graph header used 32-bit.</td>
+<td>Changed the descriptor field to 32-bit and re-laid the fields at <code>0x10-0x1F</code>.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-03</td>
+<td>High</td>
+<td>NUL-D node record was declared 64 bytes but the table described 57 bytes.</td>
+<td>Reserved the final 8 bytes; record is now 64 bytes.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-04</td>
+<td>High</td>
+<td>NXD-1 graph limits required about 176 KiB of metadata but only 64 KiB shared SRAM exists.</td>
+<td>Reduced NXD-1 limits to 96 nodes, 192 edges, 192 tokens.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-05</td>
+<td>High</td>
+<td>Four 64-entry NUL-XE queues required 40 KiB, leaving no room for NUL-E0 and graph metadata.</td>
+<td>Reduced NXD-1 queues to 16 entries; documented the budget.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-06</td>
+<td>High</td>
+<td>NUL-E0 booted from shared SRAM with no protection from DMA or NUL-XE.</td>
+<td>Added a 16 KiB PMP-locked NUL-E0 window excluded from DMA/NUL-XE.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-07</td>
+<td>High</td>
+<td>The system table allowed authenticated debug to program NUL-XE global control, contradicting context isolation.</td>
+<td>Restricted debug to status and halt/resume; global control is NUL-R M-mode only.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-08</td>
+<td>Medium</td>
+<td>NUL-D errors appeared both as a NUL-XE error and a separate PLIC source.</td>
+<td>Defined source 8 as fatal hardware error; descriptor/graph errors use NUL-XE source 3.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-09</td>
+<td>Medium</td>
+<td><code>completion_slot = 0</code> was both "none" and a valid CQ slot.</td>
+<td>Made <code>completion_slot</code> ignored in v1.0; write zero.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-10</td>
+<td>Medium</td>
+<td>Cancellation text said both <code>CANCELED</code> and <code>FAULT</code> for a partial write.</td>
+<td>Defined <code>CANCELED</code> with <code>bytes_done</code>; <code>FAULT</code> only if the engine cannot stop safely.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-11</td>
+<td>Medium</td>
+<td>A preempted descriptor could be re-queued after partial memory writes.</td>
+<td>Re-queue only if memory is unmodified; otherwise <code>CANCELED</code> and software retry.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-12</td>
+<td>Medium</td>
+<td>NUL-XE and NUL-D shared one fabric master port with no arbitration rule.</td>
+<td>Added a shared-port arbiter with descriptor-fetch priority and aging to prevent NUL-D starvation.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-13</td>
+<td>Medium</td>
+<td>NUL-R has separate I/D ports but the crossbar had one master port.</td>
+<td>Added a wrapper merge rule.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-14</td>
+<td>Medium</td>
+<td>Trace was promised unconditionally although CVA6 may not provide it.</td>
+<td>Made trace conditional on the selected core; otherwise simulation-only.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-15</td>
+<td>Medium</td>
+<td><code>mseccfg</code> and all Zihpm counters were required unconditionally.</td>
+<td>Made Smepmp optional; allowed read-only-zero counters with documented count.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-16</td>
+<td>Medium</td>
+<td>NUL-R architecture referenced a PLIC source table in the interface spec, but the table was absent.</td>
+<td>Added the NXD-1 PLIC source table.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-17</td>
+<td>Medium</td>
+<td>NUL-D graph completion and NUL-XE descriptor completion were not explicitly split.</td>
+<td>Defined both records and the <code>NO_COMPLETION</code> rule.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-18</td>
+<td>Medium</td>
+<td>NUL-D memory-range serialization could cause priority inversion.</td>
+<td>Added pre-dispatch conflict checking.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-19</td>
+<td>Medium</td>
+<td>Dependency-cycle validation was implied but not in the validation list.</td>
+<td>Added duplicate-ID and cycle checks.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-20</td>
+<td>Low</td>
+<td><code>QUEUE_FULL</code> was listed as a completion status although no descriptor is consumed.</td>
+<td>Removed it from completion statuses; reported in <code>ERROR_STATUS</code> and the error interrupt instead.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-21</td>
+<td>Low</td>
+<td>The NXD-1A description said "64 KiB SRAM" without saying whether scratchpad was included.</td>
+<td>Clarified 32 KiB private + 32 KiB shared plus 32 KiB scratchpad.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-22</td>
+<td>Open</td>
+<td>No formal deadlock proof for the product mesh.</td>
+<td>Phase 2 model and Phase 3 proof.</td>
+<td>Open</td>
+</tr>
+<tr>
+<td>CR-23</td>
+<td>Open</td>
+<td>No IOMMU or page-level accelerator isolation in NXD-1.</td>
+<td>Documented limitation; product uses RISC-V IOMMU.</td>
+<td>Open</td>
+</tr>
+<tr>
+<td>CR-24</td>
+<td>Open</td>
+<td>No cryptographic secure boot in NXD-1.</td>
+<td>Documented limitation; production chain is Phase 3+.</td>
+<td>Open</td>
+</tr>
+<tr>
+<td>CR-25</td>
+<td>Open</td>
+<td>No area/timing evidence for CVA6, NUL-E0, or NUL-D on SKY130.</td>
+<td>Phase 7 area experiment.</td>
+<td>Open</td>
+</tr>
+<tr>
+<td>CR-26</td>
+<td>High</td>
+<td><code>NDP QUERY</code>, <code>NGR QUERY</code>, and <code>NPR QUERY_ENERGY</code> referenced 32-byte records with no defined layout.</td>
+<td>Added graph status and energy snapshot records.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-27</td>
+<td>Medium</td>
+<td>NUL-XE was version 0.1 in the overview, hybrid ISA, and system architecture but 1.0 in the specification.</td>
+<td>Aligned all current references to 1.0.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-28</td>
+<td>Medium</td>
+<td>The NUL-D graph header's final reserved field was 28 bits, so the table did not total 96 bytes.</td>
+<td>Changed it to a 224-bit (28-byte) reserved field.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-29</td>
+<td>Medium</td>
+<td>System architecture restricted the NUL-D scratchpad to NUL-D only, while the memory map allowed DMA.</td>
+<td>Aligned all maps to NUL-D and DMA.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-30</td>
+<td>Medium</td>
+<td>The system boot sequence released NUL-E0 without the PMP/window lock required by the NXD-1 spec.</td>
+<td>Added the lock and exclusion step before release.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-31</td>
+<td>Low</td>
+<td>Interface spec exposed trace signals unconditionally although trace is optional.</td>
+<td>Marked trace optional with tie-off rules.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-32</td>
+<td>Medium</td>
+<td>NUL-XE <code>STATUS</code> mixed independent flags with a state field.</td>
+<td>Defined bits 7:5 as state and bits 0-4 as decoded flags.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-33</td>
+<td>Medium</td>
+<td>NXD-1 does not implement NGR, so an NDP LAUNCH had no graph-ID allocation rule.</td>
+<td>Defined software-assigned non-zero graph IDs and duplicate rejection.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-34</td>
+<td>Medium</td>
+<td>NXD-1's integer precision subset was not stated in the dataflow document.</td>
+<td>Added the INT8/INT32-only rule and <code>NOT_SUPPORTED</code> behavior.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-35</td>
+<td>Low</td>
+<td>Packed descriptor fields are not naturally aligned, but the access rule was missing.</td>
+<td>Added the packed-access requirement.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-36</td>
+<td>Low</td>
+<td>Validation checked <code>completion_slot</code> even though the field is ignored.</td>
+<td>Required zero and removed it from queue-slot validation.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-37</td>
+<td>Medium</td>
+<td>Descriptor security domain was not in the validation list.</td>
+<td>Added security-domain matching to permission validation.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-38</td>
+<td>Medium</td>
+<td>The memory specification still required a valid <code>completion_slot</code> CQ window after the field was made ignored.</td>
+<td>Required <code>completion_slot = 0</code> and assigned the CQ slot in NUL-XE.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-39</td>
+<td>Low</td>
+<td>The memory specification required every descriptor address field to be valid for every class, conflicting with fields reused as patterns or scalar values.</td>
+<td>Limited the check to fields the class defines as addresses.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-40</td>
+<td>Low</td>
+<td>A zero <code>dep_list_addr</code> or other unused address field could be rejected as out-of-window.</td>
+<td>Required unused address fields to be zero and skipped their window check.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-41</td>
+<td>Medium</td>
+<td>Descriptor <code>sequence</code> was described as monotonic and <code>SEQUENCE</code> stored the last accepted value, but monotonicity was not enforced or given a rejection code.</td>
+<td>Defined modulo-2^32 strict monotonicity and <code>BAD_DEPENDENCY</code> rejection.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-42</td>
+<td>Low</td>
+<td><code>GLOBAL_IRQ_STATUS</code> is writable (W1C) but was omitted from the M-mode-only register list.</td>
+<td>Added it to the privileged global-register set.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-43</td>
+<td>Low</td>
+<td>The agent table's "Can receive interrupts" column described generators as receivers.</td>
+<td>Renamed the column to "Interrupt role" and corrected each entry.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-44</td>
+<td>Medium</td>
+<td>Graph, node, and edge <code>flags</code> fields had no bit definitions, including the partial-completion control.</td>
+<td>Defined <code>ALLOW_PARTIAL</code>, node side-effect/retry flags, and edge ordering/poison flags; reserved bits reject.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-45</td>
+<td>Medium</td>
+<td>Graph <code>ALLOW_PARTIAL</code> and descriptor <code>ERROR_ABORT</code> had no precedence rule.</td>
+<td>Defined <code>ERROR_ABORT</code> as the override that cancels the graph.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-46</td>
+<td>Low</td>
+<td><code>GLOBAL_CTRL.ENABLE</code> and <code>FREEZE</code> did not distinguish accepted-but-not-dispatched descriptors.</td>
+<td>Defined hard-stop and soft-stop behavior.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-47</td>
+<td>Low</td>
+<td>The doorbell rule checked only per-context enable, not global enable or freeze.</td>
+<td>Required global enable, freeze clear, and context enable.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-48</td>
+<td>High</td>
+<td>Every <code>CTRL</code> write was gated on <code>CTRL.ENABLE=0</code>, so software could never clear the enable bit.</td>
+<td>Allowed <code>ENABLE</code> to be written at any time and gated only the configuration fields.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-49</td>
+<td>Medium</td>
+<td>Context teardown checked <code>BUSY</code> but not accepted-but-undispatched SQ entries.</td>
+<td>Required <code>BUSY=0</code> and <code>INFLIGHT_COUNT=0</code> (accepted, not yet completed), or cancel/drain before reprogramming.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-50</td>
+<td>Low</td>
+<td><code>GLOBAL_CTRL.ENABLE=0</code> and <code>FREEZE=1</code> had no precedence when both were set.</td>
+<td>Defined <code>ENABLE=0</code> as the higher-priority hard stop.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-51</td>
+<td>Medium</td>
+<td>Completion and error interrupt gating across descriptor flags, <code>CTRL</code>, and <code>IRQ_ENABLE</code> was not defined.</td>
+<td>Defined the required AND conditions and the no-interrupt error-record path.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-52</td>
+<td>Low</td>
+<td>CQ threshold interrupt gating was not defined.</td>
+<td>Required threshold, <code>CQ_CTRL</code> enable, and <code>IRQ_ENABLE</code> bit 2.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-53</td>
+<td>Low</td>
+<td><code>NO_COMPLETION</code> and <code>COMPLETION_IRQ</code> could be set together, but no interrupt can follow a suppressed record.</td>
+<td>Rejected the combination with <code>BAD_CONFIG</code>.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-54</td>
+<td>Low</td>
+<td>Context abort-on-error precedence over graph partial completion was not stated.</td>
+<td>Made context abort-on-error override <code>ALLOW_PARTIAL</code>.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-55</td>
+<td>High</td>
+<td>Context creation required resetting <code>SQ_HEAD</code> and <code>CQ_TAIL</code>, but both were read-only and no reset mechanism existed.</td>
+<td>Added the self-clearing <code>CTRL.RESET_QUEUES</code> bit, which resets indices and <code>SEQUENCE</code> when no work is in flight.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-56</td>
+<td>Low</td>
+<td><code>SQ_TAIL</code> and <code>CQ_HEAD</code> were grouped as writable only while enabled, conflicting with draining a disabled context.</td>
+<td>Made <code>CQ_HEAD</code> writable while disabled; <code>SQ_TAIL</code> follows the doorbell rule.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-57</td>
+<td>Medium</td>
+<td><code>SEQUENCE</code> reset to zero made sequence 0 invalid under strict monotonicity.</td>
+<td>Reset <code>SEQUENCE</code> to <code>0xFFFF_FFFF</code> so sequence 0 is the first valid value.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-58</td>
+<td>Medium</td>
+<td><code>CTRL.RESET_QUEUES</code> could orphan in-flight descriptors or active graphs.</td>
+<td>Rejected the reset while <code>INFLIGHT_COUNT</code> or <code>ACTIVE_GRAPH_COUNT</code> is non-zero.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-59</td>
+<td>Low</td>
+<td>Successful <code>NO_COMPLETION</code> descriptors were not exempted from CQ-full backpressure.</td>
+<td>Exempted them from CQ space; errors still require a slot.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-60</td>
+<td>Medium</td>
+<td>The graph magic was given as <code>0x4E554C47</code> (<code>NULG</code>) in a little-endian format, which stores the bytes as <code>GLUN</code>.</td>
+<td>Corrected the value to <code>0x474C554E</code> and stated the ASCII byte order.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-61</td>
+<td>Low</td>
+<td>The graph header <code>version = 0x0001</code> was not related to the documented v0.1 format.</td>
+<td>Defined it as major 0, minor 1.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-62</td>
+<td>Low</td>
+<td><code>NO_RESOURCE</code> mentioned queue capacity, which could be confused with the SQ/CQ full path that produces no completion record.</td>
+<td>Limited it to engine, buffer, and internal work-queue capacity; SQ/CQ full stays in <code>ERROR_STATUS</code>.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-63</td>
+<td>High</td>
+<td>The graph header, tables, node config blocks, and completion address were required to be in the context window, but no block owned that check; NUL-D has no window registers.</td>
+<td>Made NUL-XE the isolation boundary and required it to validate all graph addresses before dispatch.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-64</td>
+<td>Medium</td>
+<td>NUL-XE validates graph metadata before dispatch, but the header, tables, or config blocks could change before NUL-D reads them.</td>
+<td>Required them to be immutable from doorbell to completion; the token pool remains NUL-D-owned and mutable.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-65</td>
+<td>High</td>
+<td>Fabric requests carried <code>sec</code> and <code>priv</code> but no context ID, so the four-window per-context range checker could not select a window set.</td>
+<td>Added <code>ctx</code> to request metadata and the master interface; non-XE masters use 0.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-66</td>
+<td>Medium</td>
+<td>A blanket <code>ctx=0</code> rule for masters without a NUL-XE context would have denied NUL-E0 access to its PMP-locked window.</td>
+<td>Scoped the range checker to NUL-XE, NUL-D, and DMA; NUL-R and NUL-E0 use PMP.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-67</td>
+<td>Medium</td>
+<td>The graph header has a <code>context_id</code>, but no rule required it to match the launching context.</td>
+<td>Required <code>graph_id</code> and <code>context_id</code> to match the descriptor and launching context.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-68</td>
+<td>Medium</td>
+<td>The NUL-D control block appeared in the memory map with no register map.</td>
+<td>Added a minimal polled status and counter map; NUL-D still has no interrupt output.</td>
+<td>Resolved</td>
+</tr>
+<tr>
+<td>CR-69</td>
+<td>Low</td>
+<td>NXD-1A's "3x3" crossbar did not say which masters and slaves were removed.</td>
+<td>Defined three masters and three slaves, with DRAM/SPI folded into MMIO.</td>
+<td>Resolved</td>
+</tr>
+</tbody>
+</table></div>
+<p>CR-26 through CR-69 were found during the final numeric, link, and
+cross-reference audit and resolved in the same revision.</p>
+<h2 id="13-phase-1-acceptance-assessment">13. Phase 1 acceptance assessment</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Criterion</th>
+<th>Evidence</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NUL-R profile pinned</td>
+<td><code>NUL-R64GC-1.0</code> in NUL-R architecture and ISA spec</td>
+<td>Met</td>
+</tr>
+<tr>
+<td>NUL-XE descriptor and queue ABI versioned</td>
+<td>NUL-XE 1.0 descriptor, queue, completion, register map</td>
+<td>Met</td>
+</tr>
+<tr>
+<td>No final NUL-XE instruction encodings</td>
+<td>Hybrid ISA and ISA spec defer encodings; DR-10</td>
+<td>Met</td>
+</tr>
+<tr>
+<td>Alternatives and trade-offs documented</td>
+<td>DR-01 through DR-10 plus per-document alternatives</td>
+<td>Met</td>
+</tr>
+<tr>
+<td>Facts, proposals, estimates, open questions separated</td>
+<td>Report sections 8-11</td>
+<td>Met</td>
+</tr>
+<tr>
+<td>Dataflow semantics defined</td>
+<td>NUL-D v0.1 guarded DAG model</td>
+<td>Met</td>
+</tr>
+<tr>
+<td>Memory and coherence model defined</td>
+<td>Memory architecture and spec; NXD-1 non-coherent</td>
+<td>Met</td>
+</tr>
+<tr>
+<td>NoC defined</td>
+<td>NUL-Fabric 1.0 protocol, 4x4 NXD-1 crossbar</td>
+<td>Met</td>
+</tr>
+<tr>
+<td>Power architecture defined</td>
+<td>EPM modes, quiesce, NXD-1 clock gating</td>
+<td>Met</td>
+</tr>
+<tr>
+<td>Security threat model defined</td>
+<td>Security architecture and NXD-1 subset</td>
+<td>Met</td>
+</tr>
+<tr>
+<td>NXD-1 and NXD-1A defined</td>
+<td>NXD-1 specification</td>
+<td>Met</td>
+</tr>
+<tr>
+<td>Verification plan defined</td>
+<td>Verification requirements</td>
+<td>Met</td>
+</tr>
+<tr>
+<td>Consistency review complete</td>
+<td>This report</td>
+<td>Met</td>
+</tr>
+<tr>
+<td>Open decisions have owners and dates</td>
+<td>Section 11 table</td>
+<td>Met (proposed dates)</td>
+</tr>
+<tr>
+<td>No NUL-X RTL, compiler, Linux port, floorplan, or GDSII</td>
+<td>No NUL-X implementation exists; the repository contains the frozen V0/V1 baseline, legacy artifacts, and Phase 1 documents</td>
+<td>Met</td>
+</tr>
+<tr>
+<td>V0/V1 tests still pass</td>
+<td>Baseline evidence in <code>NUL_BASELINE.md</code></td>
+<td>Met (baseline, not re-run in this review)</td>
+</tr>
+<tr>
+<td>Final report and stop for approval</td>
+<td>Phase 1 final report accompanies this review; no Phase 2 work started</td>
+<td>Met</td>
+</tr>
+</tbody>
+</table></div>
+<p>Phase 1 is a specification milestone. It does not prove that NXD-1 fits,
+works, or meets a power target.</p>
+<h2 id="14-recommendation">14. Recommendation</h2>
+<p>Approve Phase 1 as a <strong>specification baseline</strong> with the following conditions:</p>
+<ol>
+<li>Treat the NUL-XE 1.0 ABI and the NUL-D v0.1 graph format as frozen for
+   Phase 2 modeling. Changes require a version bump and a new consistency
+   review.</li>
+<li>Resolve U-01 and U-02 (CVA6 release, license, and debug compliance) before
+   NUL-R RTL integration.</li>
+<li>Build the Phase 2 functional model before writing NUL-X RTL. The model must
+   reproduce the descriptor, queue, graph, and completion semantics in this
+   document set.</li>
+<li>Run the NXD-1 area experiment before committing to the two-core
+   configuration. NXD-1A remains the fallback.</li>
+<li>Do not claim NXD-1 security, power, performance, or area until the relevant
+   evidence label is earned.</li>
+</ol>
+<p>Do not start Phase 2, NUL-X RTL, a compiler, a Linux port, floorplanning, or
+GDSII work until this report and the Phase 1 specification set are approved.</p></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

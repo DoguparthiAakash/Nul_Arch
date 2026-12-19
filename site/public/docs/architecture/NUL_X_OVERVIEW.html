@@ -1,0 +1,337 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NUL-X architecture overview: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../../index.html">Overview</a><a href="../../architecture.html">Architecture</a><a href="../../isa.html">ISA</a><a href="../../resilience.html">Resilience</a><a href="../../silicon.html">Silicon</a><a href="../../verification.html">Verification</a><a href="../../roadmap.html">Roadmap</a><a href="../../docs/index.html" aria-current=page>Docs</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../../docs/index.html">All documents</a></p><h1 id="nul-x-architecture-overview">NUL-X architecture overview</h1>
+<p>Revision 1.0, 2026-12-02.</p>
+<p>Status: <strong>Phase 1 architecture specification</strong>. This document defines the
+architecture baseline for simulation and implementation planning. It does not
+claim that any NUL-X block is implemented, synthesized, fabricated, or
+measured.</p>
+<h2 id="1-purpose-and-scope">1. Purpose and scope</h2>
+<p>NUL-X is an adaptive heterogeneous computing architecture. It combines a
+RISC-V-compatible control and general-purpose environment, NUL-R, with a
+descriptor-based execution interface, NUL-XE, and a dataflow execution model,
+NUL-D. The architecture is intended to scale from a small SKY130 demonstrator to
+future product configurations without changing the programming model.</p>
+<p>The optimisation target is:</p>
+<blockquote>
+<p><strong>useful work per joule under a sustained power and thermal budget.</strong></p>
+</blockquote>
+<p>NUL-X does not optimise for peak clock frequency, peak TOPS, transistor count,
+or synthetic benchmark scores. It treats data movement, scheduling overhead,
+and idle power as first-class costs.</p>
+<p>This revision is normative for Phase 2 modelling. Where this document and an
+older NUL-X concept document disagree, this revision and its linked
+specifications take precedence. The Phase 0 document
+<a href="../../docs/NUL_X_SPEC.html"><code>NUL_X_SPEC.md</code></a> is retained as historical architecture
+input.</p>
+<h2 id="2-design-principles">2. Design principles</h2>
+<ol>
+<li><strong>Standard control environment.</strong> NUL-R uses ratified RISC-V interfaces so
+   that compilers, operating systems, debuggers, and firmware can be reused.</li>
+<li><strong>NUL-specific heterogeneity.</strong> NUL-XE and NUL-D define how work is
+   described, scheduled, synchronized, and accounted for. They are the
+   NUL-specific architecture.</li>
+<li><strong>Dataflow-first, not dataflow-only.</strong> A CPU or vector engine remains the
+   correct choice for some workloads. The runtime must be able to choose the
+   CPU path.</li>
+<li><strong>Memory-local computation.</strong> Operands should be consumed close to where
+   they are produced. Scratchpads, tiling, and explicit reuse are architectural
+   features, not compiler afterthoughts.</li>
+<li><strong>Explicit synchronization.</strong> There is no implicit full-system coherence or
+   ordering. Every cross-engine dependency is expressed by a descriptor, token,
+   fence, or queue operation.</li>
+<li><strong>Energy-budgeted dispatch.</strong> Power, thermal, and energy constraints are
+   inputs to scheduling, not post-hoc limits.</li>
+<li><strong>Evidence before claims.</strong> Specification, model, RTL, verification,
+   synthesis, fabrication, and measurement are separate evidence classes.</li>
+</ol>
+<h2 id="3-system-view">3. System view</h2>
+<pre><code>+--------------------------------------------------------------------------------+
+| NUL-X SoC                                                                       |
+|                                                                                |
+|  NX-01 Control                 NX-02 Compute                                   |
+|  +---------------------+       +-------------------------------------------+    |
+|  | NUL-R (RV64GC)      |       | NUL-E efficiency cores                    |    |
+|  | boot, traps, timers |       | NUL-P performance cores (product only)    |    |
+|  | secure monitor      |       | private caches, MMU, coherence            |    |
+|  +----------+----------+       +---------------------+---------------------+    |
+|             |                                      |                          |
+|  +----------v----------+       +---------------------v---------------------+    |
+|  | NUL-XE command      |       | NX-03 Vector   | NX-04 Neural            |    |
+|  | processor           |       | NX-05 Dataflow | NX-06 Graphics/Media    |    |
+|  +----------+----------+       +---------------------+---------------------+    |
+|             |                                      |                          |
+|  +----------v--------------------------------------v---------------------+    |
+|  | NX-08 NUL-Fabric: request/response, QoS, credits, CDC, isolation      |    |
+|  +----------+---------------------+---------------------+----------------+    |
+|             |                     |                     |                     |
+|  +----------v----------+  +-------v--------+  +---------v---------+           |
+|  | NX-07 Memory        |  | NX-09 EPM      |  | Debug / test / IO |           |
+|  | SRAM, caches, DRAM, |  | DVFS, clocks,  |  | JTAG, UART, trace |           |
+|  | DMA, IOMMU, ECC     |  | power, thermal |  |                   |           |
+|  +---------------------+  +----------------+  +-------------------+           |
++--------------------------------------------------------------------------------+
+</code></pre>
+<p>The CPU complexes are peers of the vector, neural, dataflow, and media engines.
+They are not the only agents that can originate work. NUL-XE descriptors and
+NUL-D graphs can drive engines independently of the scalar instruction stream,
+subject to memory protection and completion rules.</p>
+<h2 id="4-execution-modes">4. Execution modes</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Mode</th>
+<th>Initiator</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Scalar control</td>
+<td>NUL-R</td>
+<td>Boot, traps, drivers, security, system management</td>
+</tr>
+<tr>
+<td>CPU compute</td>
+<td>NUL-E / NUL-P</td>
+<td>General-purpose threads, scalar and FP code</td>
+</tr>
+<tr>
+<td>Explicit acceleration</td>
+<td>NUL-XE</td>
+<td>Vector, matrix, DMA, synchronization commands</td>
+</tr>
+<tr>
+<td>Dataflow</td>
+<td>NUL-D</td>
+<td>Graph of dependent operations dispatched on token readiness</td>
+</tr>
+</tbody>
+</table></div>
+<p>The runtime selects a mode using operation type, precision, data locality,
+parallelism, latency, energy budget, thermal state, and engine availability. A
+workload must remain correct if an accelerator is unavailable; the CPU fallback
+is part of the programming model.</p>
+<h2 id="5-major-blocks">5. Major blocks</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Block</th>
+<th>Scope</th>
+<th>NXD-1</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NX-01 Control</td>
+<td>NUL-R, boot, traps, timers, interrupts, secure monitor, debug</td>
+<td>Included, reduced</td>
+</tr>
+<tr>
+<td>NX-02 Compute</td>
+<td>NUL-E and NUL-P CPU classes</td>
+<td>One NUL-E0, no NUL-P</td>
+</tr>
+<tr>
+<td>NX-03 Vector</td>
+<td>SIMD/FP/FMA engine</td>
+<td>Not included</td>
+</tr>
+<tr>
+<td>NX-04 Neural</td>
+<td>Matrix/tensor engine</td>
+<td>Not included</td>
+</tr>
+<tr>
+<td>NX-05 Dataflow</td>
+<td>Graph manager, token/dependency engine, dispatch</td>
+<td>Simplified NUL-D</td>
+</tr>
+<tr>
+<td>NX-06 Graphics/Media</td>
+<td>2D, display, image, video, DSP</td>
+<td>Not included</td>
+</tr>
+<tr>
+<td>NX-07 Memory</td>
+<td>SRAM, caches, DRAM, DMA, IOMMU, ECC</td>
+<td>Small SRAM, DMA, no IOMMU</td>
+</tr>
+<tr>
+<td>NX-08 Fabric</td>
+<td>Crossbar or NoC</td>
+<td>4x4 crossbar</td>
+</tr>
+<tr>
+<td>NX-09 System</td>
+<td>EPM, clock/reset, thermal, security, test</td>
+<td>Clock gating, basic EPM</td>
+</tr>
+</tbody>
+</table></div>
+<p>Detailed specifications:</p>
+<ul>
+<li><a href="../../docs/architecture/SYSTEM_ARCHITECTURE.html">System architecture</a></li>
+<li><a href="../../docs/architecture/NUL_R_ARCHITECTURE.html">NUL-R architecture</a></li>
+<li><a href="../../docs/architecture/HYBRID_ISA.html">Hybrid ISA</a></li>
+<li><a href="../../docs/architecture/DATAFLOW_ARCHITECTURE.html">Dataflow architecture</a></li>
+<li><a href="../../docs/architecture/MEMORY_ARCHITECTURE.html">Memory architecture</a></li>
+<li><a href="../../docs/architecture/NOC_ARCHITECTURE.html">NoC architecture</a></li>
+<li><a href="../../docs/architecture/POWER_ARCHITECTURE.html">Power architecture</a></li>
+<li><a href="../../docs/architecture/SECURITY_ARCHITECTURE.html">Security architecture</a></li>
+<li><a href="../../docs/architecture/NXD1_SPEC.html">NXD-1 specification</a></li>
+<li><a href="../../docs/specifications/NUL_XE_SPEC.html">NUL-XE specification</a></li>
+<li><a href="../../docs/specifications/ISA_SPEC.html">ISA specification</a></li>
+<li><a href="../../docs/specifications/INTERFACE_SPEC.html">Interface specification</a></li>
+<li><a href="../../docs/specifications/MEMORY_SPEC.html">Memory specification</a></li>
+<li><a href="../../docs/specifications/POWER_SPEC.html">Power specification</a></li>
+<li><a href="../../docs/specifications/VERIFICATION_REQUIREMENTS.html">Verification requirements</a></li>
+<li><a href="../../docs/reports/ARCHITECTURE_CONSISTENCY_REPORT.html">Architecture consistency report</a></li>
+</ul>
+<h2 id="6-product-and-demonstrator-configurations">6. Product and demonstrator configurations</h2>
+<p>The long-term reference product configuration is four NUL-E cores, two NUL-P
+cores, a vector complex, a neural complex, a dataflow complex, graphics/media,
+a coherent memory hierarchy, and a unified fabric. This is a product target,
+not a first-chip commitment.</p>
+<p>NXD-1 is the first silicon demonstrator:</p>
+<ul>
+<li>one NUL-R management core,</li>
+<li>one NUL-E0 experimental efficiency core,</li>
+<li>one simplified NUL-D dataflow tile,</li>
+<li>NUL-XE command processor,</li>
+<li>64 KiB boot ROM, 128 KiB SRAM, 32 KiB dataflow scratchpad,</li>
+<li>four-channel DMA,</li>
+<li>4x4 crossbar,</li>
+<li>CLINT and PLIC,</li>
+<li>clock gating and basic EPM,</li>
+<li>JTAG/UART debug.</li>
+</ul>
+<p>NXD-1A is the reduced fallback: one NUL-R core, one NUL-D tile, 64 KiB CPU SRAM
+(32 KiB private plus 32 KiB shared), the 32 KiB dataflow scratchpad, two DMA
+channels, a 3x3 crossbar, and debug, with no NUL-E0. The choice is made after
+synthesis and area evaluation, not by assumption.</p>
+<h2 id="7-evidence-labels">7. Evidence labels</h2>
+<p>Every statement about NUL-X must carry one of these labels:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Label</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Specified</td>
+<td>A normative requirement in this document set</td>
+</tr>
+<tr>
+<td>Modeled</td>
+<td>Reproduced by a functional, cycle, or energy model</td>
+</tr>
+<tr>
+<td>Implemented</td>
+<td>RTL exists and passes lint and unit tests</td>
+</tr>
+<tr>
+<td>Verified</td>
+<td>Passes the relevant regression, formal, or equivalence gate</td>
+</tr>
+<tr>
+<td>Synthesized</td>
+<td>Has a gate-level netlist and timing/area report</td>
+</tr>
+<tr>
+<td>Fabricated</td>
+<td>A manufactured die exists</td>
+</tr>
+<tr>
+<td>Measured</td>
+<td>Silicon measurement data exists</td>
+</tr>
+</tbody>
+</table></div>
+<p>Phase 1 produces <strong>Specified</strong> material only. No NUL-X block is Implemented,
+Verified, Synthesized, Fabricated, or Measured.</p>
+<h2 id="8-document-conventions">8. Document conventions</h2>
+<ul>
+<li><code>must</code> is normative.</li>
+<li><code>should</code> is a requirement unless a documented exception is approved.</li>
+<li><code>may</code> is optional.</li>
+<li>Reserved fields must be written as zero and ignored on read unless a
+  specification says otherwise.</li>
+<li>All NUL-X structures are little-endian.</li>
+<li>Addresses are byte addresses.</li>
+<li>A "context" is an isolated NUL-XE execution and address-protection domain.</li>
+<li>A "graph" is a NUL-D dataflow program instance.</li>
+<li>A "descriptor" is a 128-byte NUL-XE command record.</li>
+</ul>
+<h2 id="9-current-status">9. Current status</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Area</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Phase 1 architecture documents</td>
+<td>Specified</td>
+</tr>
+<tr>
+<td>NUL-R profile</td>
+<td>Selected</td>
+</tr>
+<tr>
+<td>NUL-R implementation strategy</td>
+<td>Reuse CVA6 for NXD-1, subject to audit</td>
+</tr>
+<tr>
+<td>NUL-XE ABI</td>
+<td>Defined, revision 1.0</td>
+</tr>
+<tr>
+<td>Dataflow semantics</td>
+<td>Defined, DAG-only for v0.1</td>
+</tr>
+<tr>
+<td>Memory and coherence model</td>
+<td>Defined; NXD-1 non-coherent shared SRAM</td>
+</tr>
+<tr>
+<td>Fabric</td>
+<td>Defined; crossbar for NXD-1</td>
+</tr>
+<tr>
+<td>Power architecture</td>
+<td>Defined; NXD-1 clock gating only</td>
+</tr>
+<tr>
+<td>Security architecture</td>
+<td>Defined; NXD-1 minimal subset</td>
+</tr>
+<tr>
+<td>NXD-1 / NXD-1A</td>
+<td>Defined, area-gated</td>
+</tr>
+<tr>
+<td>Functional model</td>
+<td>Not started</td>
+</tr>
+<tr>
+<td>RTL</td>
+<td>Not started</td>
+</tr>
+<tr>
+<td>Synthesis / GDSII / silicon</td>
+<td>Not started</td>
+</tr>
+</tbody>
+</table></div>
+<p>Phase 2 begins only after explicit approval of this specification set.</p></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

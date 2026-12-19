@@ -1,0 +1,613 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NXD-0: early prototype chip design (RTL + synthesis, pre-layout): NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../../index.html">Overview</a><a href="../../architecture.html">Architecture</a><a href="../../isa.html">ISA</a><a href="../../resilience.html">Resilience</a><a href="../../silicon.html">Silicon</a><a href="../../verification.html">Verification</a><a href="../../roadmap.html">Roadmap</a><a href="../../docs/index.html" aria-current=page>Docs</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../../docs/index.html">All documents</a></p><h1 id="nxd-0-early-prototype-chip-design-rtl-synthesis-pre-layout">NXD-0: early prototype chip design (RTL + synthesis, pre-layout)</h1>
+<p>Status: Draft 0.1. NXD-0 is the smallest end-to-end slice of NUL-X that can be
+carried all the way to silicon. It is <strong>not</strong> NXD-1 (the SoC demonstrator);
+it exists to exercise the toolchain, the verification method and the evidence
+ladder on a design small enough to finish.</p>
+<p><strong>See the architecture by layer (diagrams): <a href="../../docs/architecture/layers/README.html">layers/README.md</a>.</strong>
+Rebuild and re-check everything: <code>prototype/build_all.sh &lt;sky130 liberty&gt;</code>.</p>
+<h2 id="1-contents">1. Contents</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Where</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NUL-mini core (rev 2)</td>
+<td><code>rtl/nulmini.v</code></td>
+<td>RV-lite single-cycle core, parameter <code>XLEN</code> (8 or 32 verified), external data-memory port</td>
+</tr>
+<tr>
+<td>Top</td>
+<td><code>rtl/nxd0_top.v</code></td>
+<td>core + 64x32 boot ROM (<code>prototype/prog.hex</code>) + 32-word data RAM + memory-mapped GPIO (0x80) and cycle counter (0x84) + debug port</td>
+</tr>
+<tr>
+<td>Top test</td>
+<td><code>prototype/top_check.py</code></td>
+<td>MMIO/RAM/counter checks through the full top (XLEN 8 and 32; negative control caught)</td>
+</tr>
+<tr>
+<td>Physical view</td>
+<td><code>prototype/layout/</code></td>
+<td>real-cell placement (unrouted) + renders, see layer L6</td>
+</tr>
+<tr>
+<td>Transistor model</td>
+<td><code>circuits/core.py</code></td>
+<td><strong>rev 1 only</strong> (no lw/sw/lui/jal): 5,130 transistors, switch-level simulated. Not yet updated to rev 2</td>
+</tr>
+<tr>
+<td>Cross-check</td>
+<td><code>prototype/rtl_check.py</code></td>
+<td>RTL (Yosys CXXRTL) vs Python reference semantics</td>
+</tr>
+<tr>
+<td>Synthesis</td>
+<td><code>prototype/synth_sky130.sh</code></td>
+<td>Yosys + ABC to SKY130 HD cells</td>
+</tr>
+<tr>
+<td>Demo program</td>
+<td><code>prototype/prog.hex</code></td>
+<td>Fibonacci loop (2,3,5,8,13,21,34,55,89,144,...)</td>
+</tr>
+</tbody>
+</table></div>
+<p>ISA subset (not full RISC-V): <code>add sub and or xor</code>, <code>addi andi ori xori</code>, <code>beq</code>,
+<code>lw sw</code> (word only, address bits 1:0 ignored), <code>lui</code>, <code>jal</code>.
+8 registers (low 3 bits of each 5-bit field), x0 reads zero, immediates
+truncated to XLEN. No jalr, CSRs, traps, misalignment checks, or byte/half
+access. Instruction fetch is from the on-chip ROM only; data RAM is 64 words.</p>
+<h2 id="2-pins-top-level">2. Pins (top level)</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Pin</th>
+<th>Dir</th>
+<th style="text-align: right;">Width</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>clk</td>
+<td>in</td>
+<td style="text-align: right;">1</td>
+<td>clock</td>
+</tr>
+<tr>
+<td>rst</td>
+<td>in</td>
+<td style="text-align: right;">1</td>
+<td>synchronous reset (PC to 0)</td>
+</tr>
+<tr>
+<td>dbg_sel</td>
+<td>in</td>
+<td style="text-align: right;">3</td>
+<td>register to observe (0 reads 0)</td>
+</tr>
+<tr>
+<td>pc</td>
+<td>out</td>
+<td style="text-align: right;">8</td>
+<td>program counter</td>
+</tr>
+<tr>
+<td>dbg_reg</td>
+<td>out</td>
+<td style="text-align: right;">8</td>
+<td>selected register value</td>
+</tr>
+<tr>
+<td>gpio_out</td>
+<td>out</td>
+<td style="text-align: right;">8</td>
+<td>memory-mapped GPIO register (store to 0x80)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Total 29 signal pins plus power (XLEN=8). A debug-only port is deliberate: it lets the
+chip be checked with no memory interface.</p>
+<h2 id="3-evidence-so-far">3. Evidence so far</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Claim</th>
+<th>Label</th>
+<th>Basis</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Transistor-level core executes the subset</td>
+<td>Modeled</td>
+<td><code>circuits/test_core.py</code>: directed + random programs equal the Python reference (zero-delay switch-level)</td>
+</tr>
+<tr>
+<td>RTL equals the reference (rev 2)</td>
+<td>Verified (simulation)</td>
+<td><code>prototype/rtl_check.py</code> (<code>XLEN=8|32</code>): 5 seeds x 500 cycles per width, 0 mismatches, registers, PC and final data memory compared. Programs mix all 12 instruction types plus a directed odd-offset carry test. Mutation checks: 3 injected RTL bugs (store offset, JAL link, LUI) are all caught</td>
+</tr>
+<tr>
+<td>RTL synthesizes to SKY130 HD</td>
+<td>Synthesized (pre-layout)</td>
+<td>Yosys 0.71 + ABC, tt_025C_1v80 liberty, <code>lpflow</code>/<code>probe</code> cells excluded</td>
+</tr>
+<tr>
+<td>Synthesized netlist equals RTL (function)</td>
+<td>Verified (gate-level simulation, zero delay)</td>
+<td><code>rtl_check.py &lt;seed&gt; &lt;cycles&gt; gate &lt;liberty&gt;</code>: SKY130 cell functions from the liberty file; XLEN=8 and 32, 3 seeds x 600 cycles each, 0 mismatches. Random programs alone do not catch every single-gate fault (see formal row)</td>
+</tr>
+<tr>
+<td>Synthesized netlist equals RTL (formal)</td>
+<td>Verified (equivalence)</td>
+<td><code>prototype/equiv.sh &lt;liberty&gt; &lt;XLEN&gt;</code>: Yosys <code>equiv_induct</code>; XLEN=8 105/105 and XLEN=32 417/417 equivalence points proven. A single corrupted gate is flagged. The ROM top is not checked</td>
+</tr>
+<tr>
+<td>Place-and-route, DRC, LVS, antenna (core only)</td>
+<td>Implemented through P&R; checks tool-reported</td>
+<td>OpenLane 2.3.10 on GitHub Actions (<code>.github/workflows/openlane.yml</code>), SKY130A, XLEN=8 core <code>nulmini</code>: Magic DRC 0, KLayout DRC 0, LVS 0 differences, antenna clean at 20, 10 and 6 ns; full chip top <code>nxd0_chip</code> hardened at 20/10/6/4 ns with a real SDC, same clean checks (section 6b). See section 6 for numbers and caveats. I have not opened the GDS myself (artifact host blocked from my workspace)</td>
+</tr>
+<tr>
+<td>Timing</td>
+<td>Tool-reported, nominal corner closes at 6 ns; slow corner needs about 11 ns</td>
+<td>See section 6. Fallback generic SDC, so I/O constraints are generic; not a sign-off</td>
+</tr>
+<tr>
+<td>Power</td>
+<td>Tool estimate only</td>
+<td>Vectorless default switching activity; not measured, not comparable across nodes</td>
+</tr>
+</tbody>
+</table></div>
+<p>Synthesis results (cell area only, unplaced, no clock tree, no wire load):</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Block</th>
+<th style="text-align: right;">XLEN</th>
+<th style="text-align: right;">Cell area (um^2)</th>
+<th style="text-align: right;">Sequential share</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>nulmini</code> (rev 2)</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">5,172</td>
+<td style="text-align: right;">39.9%</td>
+</tr>
+<tr>
+<td><code>nulmini</code> (rev 2)</td>
+<td style="text-align: right;">32</td>
+<td style="text-align: right;">20,844</td>
+<td style="text-align: right;">39.9%</td>
+</tr>
+</tbody>
+</table></div>
+<p>Rev 1 (no lw/sw/lui/jal) was 4,538 and 17,766 um^2; the load/store, LUI and JAL
+logic adds roughly 14-17%. The data RAM is external to the core and not counted.</p>
+<p>Do not quote a synthesized <code>nxd0_top</code> area: Yosys folds the constant demo ROM
+into the logic and removes most of the core with it, so any such number depends
+on the program and is not a chip area. The ROM must be
+synthesized or macro-generated on its own (2,048 bits) before a top-level
+area exists.</p>
+<p>Neither number is a PPA claim: they are not node-normalized comparisons and
+carry no frequency or power. They only bound how big this design is.</p>
+<h2 id="6-back-end-results-openlane-2310-sky130a-nulmini-xlen8-run-2026-12-12">6. Back-end results (OpenLane 2.3.10, SKY130A, <code>nulmini</code> XLEN=8, run 2026-12-12)</h2>
+<p>Run in CI (GitHub Actions run 48959351655 and an earlier 20 ns run). Numbers are
+copied from the job logs. Clock-period sweep:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th style="text-align: right;">Clock period</th>
+<th style="text-align: right;">Setup worst slack (all corners)</th>
+<th style="text-align: right;">Typical corner (tt, 25C, 1.8V)</th>
+<th style="text-align: right;">Slow corner (ss, 100C, 1.6V)</th>
+<th style="text-align: right;">Hold worst slack</th>
+<th>Flow</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">20 ns (50 MHz)</td>
+<td style="text-align: right;">+4.34 ns</td>
+<td style="text-align: right;">+8.1 ns</td>
+<td style="text-align: right;">+4.4 ns</td>
+<td style="text-align: right;">+0.13 ns</td>
+<td>complete, DRC/LVS/antenna pass</td>
+</tr>
+<tr>
+<td style="text-align: right;">10 ns (100 MHz)</td>
+<td style="text-align: right;">-0.54 ns</td>
+<td style="text-align: right;">+2.5 ns</td>
+<td style="text-align: right;">-0.49 ns</td>
+<td style="text-align: right;">+0.13 ns</td>
+<td>complete, DRC/LVS/antenna pass</td>
+</tr>
+<tr>
+<td style="text-align: right;">6 ns (167 MHz)</td>
+<td style="text-align: right;">-2.54 ns</td>
+<td style="text-align: right;">+0.49 ns</td>
+<td style="text-align: right;">-2.49 ns</td>
+<td style="text-align: right;">+0.13 ns</td>
+<td>complete, DRC/LVS/antenna pass</td>
+</tr>
+<tr>
+<td style="text-align: right;">4 ns (250 MHz)</td>
+<td style="text-align: right;">n/a</td>
+<td style="text-align: right;"><strong>fails</strong></td>
+<td style="text-align: right;">n/a</td>
+<td style="text-align: right;">n/a</td>
+<td>flow stopped: setup violations at the typical corner</td>
+</tr>
+</tbody>
+</table></div>
+<p>Reading it: the design closes timing at the typical corner down to about 6 ns
+and at the slow corner (the one that matters for a conservative claim) at about
+11 ns. "Flow complete" at 10 and 6 ns only means the typical corner met timing;
+the slow corner has negative slack there.</p>
+<p>Layout and size at 20 ns: die 19,879 um^2, core 15,258 um^2, standard-cell
+instance area 7,214 um^2 (includes tap cells, clock buffers and timing-repair
+buffers; synthesis alone was 5,172 um^2), 927 instances before fill. Instance
+area grows as the clock tightens (7,844 um^2 at 6 ns).</p>
+<p>Estimated power at 20 ns: 0.438 mW total (OpenLane vectorless estimate;
+about 0.9 mW at 10 ns, 1.5 mW at 6 ns). Not measured; do not compare with
+published chips.</p>
+<p><strong>Caveats (all of these matter):</strong>
+- No real timing constraints: OpenLane used its generic fallback SDC
+  (<code>PNR_SDC_FILE</code> not set), so input/output delays are generic. The
+  register-to-register setup metric was reported as <code>inf</code>, which I have not
+  explained, so the worst-slack figures may be dominated by I/O paths.
+- Max-slew violations in the slow corners (6 to 19 per run); the flow's checker
+  only enforces some corners.
+- No IR-drop sign-off (<code>VSRC_LOC_FILES</code> not given), no wire-length check, 5 lint
+  warnings, 5 input pins without antenna-gate information.
+- This is one 8-bit toy core, not the NXD-0 top with ROM/RAM, and not a padring
+  or shuttle-ready chip. Nothing here is Fabricated or Measured.
+- Artifacts (GDS, reports) are in the Actions run; I could only read the logs.</p>
+<h3 id="6b-full-chip-top-nxd0_chip-xlen8-core-compiled-rom-ram-mmio-run-2026-12-16">6b. Full chip top <code>nxd0_chip</code> (XLEN=8, core + compiled ROM + RAM + MMIO), run 2026-12-16</h3>
+<p>CI run 49803260723, real SDC (<code>prototype/openlane/chip.sdc</code>). Numbers copied from job logs.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th style="text-align: right;">Clock period</th>
+<th style="text-align: right;">Setup ws (all corners)</th>
+<th style="text-align: right;">r2r setup ws</th>
+<th style="text-align: right;">tt corner</th>
+<th style="text-align: right;">ss corner (100C, 1.6V)</th>
+<th style="text-align: right;">Hold ws</th>
+<th>DRC (Magic/KLayout), LVS, antenna</th>
+<th style="text-align: right;">Instance area</th>
+<th style="text-align: right;">Power (est.)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">20 ns</td>
+<td style="text-align: right;">+9.29 ns</td>
+<td style="text-align: right;">+11.21 ns</td>
+<td style="text-align: right;">+10.6</td>
+<td style="text-align: right;">+9.31</td>
+<td style="text-align: right;">+0.115</td>
+<td>0/0, 0, 0</td>
+<td style="text-align: right;">3,366 um^2</td>
+<td style="text-align: right;">0.36 mW</td>
+</tr>
+<tr>
+<td style="text-align: right;">10 ns</td>
+<td style="text-align: right;">+1.16 ns</td>
+<td style="text-align: right;">+1.16 ns</td>
+<td style="text-align: right;">+4.6</td>
+<td style="text-align: right;">+1.22</td>
+<td style="text-align: right;">+0.114</td>
+<td>0/0, 0, 0</td>
+<td style="text-align: right;">3,383 um^2</td>
+<td style="text-align: right;">0.73 mW</td>
+</tr>
+<tr>
+<td style="text-align: right;">6 ns</td>
+<td style="text-align: right;">-1.28 ns</td>
+<td style="text-align: right;">-1.28 ns</td>
+<td style="text-align: right;">+2.15</td>
+<td style="text-align: right;">-1.25</td>
+<td style="text-align: right;">+0.120</td>
+<td>0/0, 0, 0</td>
+<td style="text-align: right;">3,488 um^2</td>
+<td style="text-align: right;">1.22 mW</td>
+</tr>
+<tr>
+<td style="text-align: right;">4 ns</td>
+<td style="text-align: right;">-3.32 ns</td>
+<td style="text-align: right;">-3.32 ns</td>
+<td style="text-align: right;">+0.14</td>
+<td style="text-align: right;">-3.29</td>
+<td style="text-align: right;">+0.113</td>
+<td>0/0, 0, 0</td>
+<td style="text-align: right;">3,749 um^2</td>
+<td style="text-align: right;">1.93 mW</td>
+</tr>
+</tbody>
+</table></div>
+<p>Reading it: with real clock/IO constraints the chip meets setup at all corners
+at 10 ns (100 MHz) and fails the slow corner at 6 ns; the typical corner still
+passes at 4 ns. Register-to-register slack is now reported (it was <code>inf</code> for the
+core run). Die area 9,723 um^2 in all runs; max-slew violations 0.</p>
+<p>Caveats: SDC values are my assumptions (see <code>chip.sdc</code>); power is a vectorless
+estimate; results are tool-reported, not measured. The chip's instance area is
+smaller than the earlier core-only run (3.4k vs 7.2k um^2). I have not
+confirmed why; the likely cause is synthesis pruning of logic that the fixed
+compiled ROM program can never exercise, so do not treat this as the area of
+a general 8-bit core. I have not opened the GDS.</p>
+<h3 id="6c-rev-3-re-run-adds-bnebltbgebltubgeujalr-xlen8-ci-run-50105697169-commit-c248298">6c. Rev 3 re-run (adds bne/blt/bge/bltu/bgeu/jalr), XLEN=8, CI run 50105697169, commit c248298</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Design</th>
+<th style="text-align: right;">Period</th>
+<th style="text-align: right;">Setup ws (all corners)</th>
+<th style="text-align: right;">ss corner</th>
+<th style="text-align: right;">tt corner</th>
+<th style="text-align: right;">Hold ws</th>
+<th>DRC / LVS / antenna</th>
+<th style="text-align: right;">Instance area</th>
+<th style="text-align: right;">Power (est.)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>core <code>nulmini</code></td>
+<td style="text-align: right;">20 ns</td>
+<td style="text-align: right;">+4.60</td>
+<td style="text-align: right;">+4.65</td>
+<td style="text-align: right;">+8.29</td>
+<td style="text-align: right;">+0.23</td>
+<td>0 / 0 / 0</td>
+<td style="text-align: right;">7,614 um^2</td>
+<td style="text-align: right;">0.45 mW</td>
+</tr>
+<tr>
+<td>core</td>
+<td style="text-align: right;">10 ns</td>
+<td style="text-align: right;">-0.62</td>
+<td style="text-align: right;">-0.59</td>
+<td style="text-align: right;">+2.50</td>
+<td style="text-align: right;">+0.23</td>
+<td>0 / 0 / 0</td>
+<td style="text-align: right;">7,691 um^2</td>
+<td style="text-align: right;">0.90 mW</td>
+</tr>
+<tr>
+<td>core</td>
+<td style="text-align: right;">6 ns</td>
+<td style="text-align: right;">-2.58</td>
+<td style="text-align: right;">-2.51</td>
+<td style="text-align: right;">+0.50</td>
+<td style="text-align: right;">+0.24</td>
+<td>0 / 0 / 0</td>
+<td style="text-align: right;">8,549 um^2</td>
+<td style="text-align: right;">1.62 mW</td>
+</tr>
+<tr>
+<td>chip <code>nxd0_chip</code></td>
+<td style="text-align: right;">20 ns</td>
+<td style="text-align: right;">+9.31</td>
+<td style="text-align: right;">+9.33</td>
+<td style="text-align: right;">+10.59</td>
+<td style="text-align: right;">+0.11</td>
+<td>0 / 0 / 0</td>
+<td style="text-align: right;">3,291 um^2</td>
+<td style="text-align: right;">0.36 mW</td>
+</tr>
+<tr>
+<td>chip</td>
+<td style="text-align: right;">10 ns</td>
+<td style="text-align: right;">+1.87</td>
+<td style="text-align: right;">+1.92</td>
+<td style="text-align: right;">+4.58</td>
+<td style="text-align: right;">+0.11</td>
+<td>0 / 0 / 0</td>
+<td style="text-align: right;">3,264 um^2</td>
+<td style="text-align: right;">0.69 mW</td>
+</tr>
+<tr>
+<td>chip</td>
+<td style="text-align: right;">6 ns</td>
+<td style="text-align: right;">-0.88</td>
+<td style="text-align: right;">-0.82</td>
+<td style="text-align: right;">+2.21</td>
+<td style="text-align: right;">+0.11</td>
+<td>0 / 0 / 0</td>
+<td style="text-align: right;">3,461 um^2</td>
+<td style="text-align: right;">1.20 mW</td>
+</tr>
+<tr>
+<td>chip</td>
+<td style="text-align: right;">4 ns</td>
+<td style="text-align: right;">-2.64</td>
+<td style="text-align: right;">-2.61</td>
+<td style="text-align: right;">+0.48</td>
+<td style="text-align: right;">+0.11</td>
+<td>0 / 0 / 0</td>
+<td style="text-align: right;">3,660 um^2</td>
+<td style="text-align: right;">1.81 mW</td>
+</tr>
+</tbody>
+</table></div>
+<p>Compared with rev 2 (6b): the chip still closes setup at all corners at 10 ns (+1.87 vs +1.16 ns); the core's
+20 ns slack is +4.60 (was +4.34). Core instance area grew about 6% (7,214 to 7,614 um^2 at 20 ns), in line with the
+synthesis growth. Same caveats as 6b (assumed SDC, vectorless power, tool-reported, GDS not inspected by me). The
+chip's ROM program does not use the new instructions, so it exercises less of the rev 3 logic than the core run.</p>
+<h3 id="6d-nul-p1-5-stage-pipeline-first-hardening-ci-run-50242464194-commit-a8f23fd">6d. NUL-P1 (5-stage pipeline) first hardening, CI run 50242464194, commit a8f23fd</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Design</th>
+<th style="text-align: right;">Period</th>
+<th style="text-align: right;">Setup ws (all corners)</th>
+<th style="text-align: right;">ss corner</th>
+<th style="text-align: right;">tt corner</th>
+<th style="text-align: right;">Hold ws</th>
+<th>DRC / LVS</th>
+<th style="text-align: right;">Antenna viol.</th>
+<th style="text-align: right;">Instance area</th>
+<th style="text-align: right;">Power (est.)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>nulp1</code> XLEN=32</td>
+<td style="text-align: right;">10 ns</td>
+<td style="text-align: right;">-3.15</td>
+<td style="text-align: right;">-2.87</td>
+<td style="text-align: right;">+3.24</td>
+<td style="text-align: right;">+0.08</td>
+<td>0 / 0</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">52,336 um^2</td>
+<td style="text-align: right;">10.4 mW</td>
+</tr>
+<tr>
+<td><code>nulp1</code> XLEN=32</td>
+<td style="text-align: right;">7 ns</td>
+<td style="text-align: right;">-6.06</td>
+<td style="text-align: right;">-5.83</td>
+<td style="text-align: right;">+0.26</td>
+<td style="text-align: right;">+0.11</td>
+<td>0 / 0</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">53,192 um^2</td>
+<td style="text-align: right;">15.0 mW</td>
+</tr>
+<tr>
+<td><code>nulp1</code> XLEN=8</td>
+<td style="text-align: right;">5 ns</td>
+<td style="text-align: right;">-3.96</td>
+<td style="text-align: right;">-3.85</td>
+<td style="text-align: right;">+0.28</td>
+<td style="text-align: right;">+0.12</td>
+<td>0 / 0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">17,126 um^2</td>
+<td style="text-align: right;">5.9 mW</td>
+</tr>
+<tr>
+<td>(XLEN=32 at 5 ns and XLEN=8 at 3 ns: the flow stopped on timing, no metrics.)</td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+<td></td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+</tr>
+</tbody>
+</table></div>
+<p>Reading it: the first pipelined version does <strong>not</strong> run faster than the single-cycle core. XLEN=32 needs about
+13 ns at the slow corner (about 75 MHz) and XLEN=8 about 9 ns, versus the single-cycle chip closing at 10 ns for
+XLEN=8. Typical-corner numbers look better (XLEN=32 meets 10 ns at tt) but the slow corner is the one I quote. The
+critical path is not yet known: the probe workflow (<code>openlane_probe.yml</code>) prints it. The likely suspects are the
+EX stage (forwarding mux, 32-bit add, branch compare, redirect into the PC) and the combinational I/O to external
+memory, but that is a hypothesis until the path report is read. Power here is a vectorless estimate and grows with
+area and frequency. Antenna violations (1 and 5) are reported at XLEN=32 and still need a fix.</p>
+<h3 id="6e-nul-p1-v2-forwarding-selects-precomputed-redirect-off-wide-registers-ci-run-50285615425-commit-0fc1ebc">6e. NUL-P1 v2 (forwarding selects precomputed, redirect off wide registers), CI run 50285615425, commit 0fc1ebc</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Design</th>
+<th style="text-align: right;">Period</th>
+<th style="text-align: right;">Setup ws</th>
+<th style="text-align: right;">ss corner</th>
+<th style="text-align: right;">tt corner</th>
+<th style="text-align: right;">Hold ws</th>
+<th>DRC / LVS</th>
+<th style="text-align: right;">Antenna viol.</th>
+<th style="text-align: right;">Instance area</th>
+<th style="text-align: right;">Power (est.)</th>
+<th style="text-align: right;">v1 ss corner</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>nulp1</code> XLEN=32</td>
+<td style="text-align: right;">10 ns</td>
+<td style="text-align: right;">-1.18</td>
+<td style="text-align: right;">-0.94</td>
+<td style="text-align: right;">+3.86</td>
+<td style="text-align: right;">+0.12</td>
+<td>0 / 0</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">50,547 um^2</td>
+<td style="text-align: right;">11.5 mW</td>
+<td style="text-align: right;">-2.87</td>
+</tr>
+<tr>
+<td><code>nulp1</code> XLEN=32</td>
+<td style="text-align: right;">7 ns</td>
+<td style="text-align: right;">-3.40</td>
+<td style="text-align: right;">-3.23</td>
+<td style="text-align: right;">+1.68</td>
+<td style="text-align: right;">+0.12</td>
+<td>0 / 0</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">52,067 um^2</td>
+<td style="text-align: right;">16.7 mW</td>
+<td style="text-align: right;">-5.83</td>
+</tr>
+<tr>
+<td><code>nulp1</code> XLEN=8</td>
+<td style="text-align: right;">5 ns</td>
+<td style="text-align: right;">-2.82</td>
+<td style="text-align: right;">-2.77</td>
+<td style="text-align: right;">+0.96</td>
+<td style="text-align: right;">+0.06</td>
+<td>0 / 0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">16,438 um^2</td>
+<td style="text-align: right;">6.5 mW</td>
+<td style="text-align: right;">-3.85</td>
+</tr>
+</tbody>
+</table></div>
+<p>Progress: the slow-corner path shortened by about 1.9 ns (XLEN=32 now about 11 ns, roughly 90 MHz; XLEN=8 about
+7.8 ns). Still no timing closure at the slow corner and nowhere near GHz. At the typical corner XLEN=32 closes at
+10 ns and nearly at 7 ns. The 5 ns (XLEN=32) and 3 ns (XLEN=8) jobs still stop in the flow. Antenna violations
+remain at XLEN=32 (2 to 4). Same caveats as 6b (assumed SDC, vectorless power, tool-reported).</p>
+<h2 id="4-path-to-silicon-plan-nothing-here-has-been-run">4. Path to silicon (plan, nothing here has been run)</h2>
+<ol>
+<li>Gate-level check: done for function (see section 3). The formal
+   equivalence check (<code>prototype/equiv.sh</code>) also passes for XLEN=8.</li>
+<li>Back end: done for the core in CI (section 6). Still to do: real SDC
+   (clock and I/O constraints), harden the full top (ROM/RAM as macros or
+   flops), fix slow-corner slew/setup, IR drop, padring/shuttle wrapper.</li>
+<li>Pick a shuttle. Check current availability and tile sizes before
+   committing; open shuttle programs change (for example Tiny Tapeout), and
+   the area above is cell area only, so utilization and I/O ring decide
+   whether the 8-bit core fits a small tile.</li>
+<li>Bring-up plan: clock the chip, read <code>pc</code> and <code>dbg_reg</code> for each register,
+   and compare with the Fibonacci sequence above.</li>
+</ol>
+<h2 id="5-next-architecture-steps-nxd-0-to-nxd-1">5. Next architecture steps (NXD-0 to NXD-1)</h2>
+<ul>
+<li>Done in rev 2: load/store, LUI, JAL, data-memory port, XLEN=32 verified. Next: jalr, byte/half access, traps/CSRs, then a pipeline.</li>
+<li>Replace the single-cycle core with the pipelined NUL-E/NUL-R baseline.</li>
+<li>Add NUL-XE command-queue registers behind the same debug port, so
+  accelerator descriptors can be exercised before any accelerator exists.</li>
+<li>Fill gate-equivalent estimates in <code>TRANSISTOR_BUDGET.md</code> from synthesis
+  rather than guesses (the XLEN=32 core above is a first data point).</li>
+</ul></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

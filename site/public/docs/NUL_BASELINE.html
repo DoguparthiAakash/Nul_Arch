@@ -1,0 +1,358 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NUL V0/V1 reproducible baseline: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../index.html">Overview</a><a href="../architecture.html">Architecture</a><a href="../isa.html">ISA</a><a href="../resilience.html">Resilience</a><a href="../silicon.html">Silicon</a><a href="../verification.html">Verification</a><a href="../roadmap.html">Roadmap</a><a href="../docs/index.html" aria-current=page>Docs</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../docs/index.html">All documents</a></p><h1 id="nul-v0v1-reproducible-baseline">NUL V0/V1 reproducible baseline</h1>
+<p>Updated 2026-12-02.</p>
+<p>This document defines the frozen reference behavior that NUL-X work must not
+break. It is a working-tree baseline until the V1 changes are committed and
+tagged.</p>
+<h2 id="1-baseline-identity">1. Baseline identity</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Repository</td>
+<td><code>E:\Nul_Arch</code></td>
+</tr>
+<tr>
+<td>Branch</td>
+<td><code>main</code></td>
+</tr>
+<tr>
+<td>Last commit</td>
+<td><code>6c2fc0d</code> (<code>Updates</code>)</td>
+</tr>
+<tr>
+<td>V0 core</td>
+<td><code>Nul_Cpu/rtl/nul_core_top.v</code></td>
+</tr>
+<tr>
+<td>V1 core</td>
+<td><code>Nul_Cpu/rtl/nul_core_v1.v</code></td>
+</tr>
+<tr>
+<td>V1 map</td>
+<td><code>Nul_Cpu/rtl/nul_decode_map.v</code></td>
+</tr>
+<tr>
+<td>V0 SoC</td>
+<td><code>Nul_Cpu/tb/nul_soc.v</code></td>
+</tr>
+<tr>
+<td>V1 SoC</td>
+<td><code>Nul_Cpu/tb/nul_soc_v1.v</code></td>
+</tr>
+<tr>
+<td>Harness</td>
+<td><code>Nul_Cpu/tb/nul_harness.cpp</code></td>
+</tr>
+<tr>
+<td>Assembler</td>
+<td><code>Nul_Cpu/tb/nul_asm.py</code></td>
+</tr>
+<tr>
+<td>ISS</td>
+<td><code>Nul_Cpu/tb/nul_iss.py</code></td>
+</tr>
+<tr>
+<td>Programs</td>
+<td><code>Nul_Cpu/tb/programs/</code></td>
+</tr>
+<tr>
+<td>QEMU model</td>
+<td><code>Nul_Cpu/qemu-upstream</code>, branch <code>nul-cisc-v0</code>, V0 only</td>
+</tr>
+</tbody>
+</table></div>
+<p>The working tree also contains the V1 implementation, V1 tests, and the
+documentation added for this audit. They are <strong>not yet committed</strong>. A baseline
+tag is required before NUL-X changes.</p>
+<h2 id="2-toolchain">2. Toolchain</h2>
+<p>Validated environment:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>Version</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>WSL Linux</td>
+<td>Debian-based, kernel 6.18</td>
+</tr>
+<tr>
+<td>Verilator</td>
+<td>5.032</td>
+</tr>
+<tr>
+<td>Python</td>
+<td>3.13.5</td>
+</tr>
+<tr>
+<td>GNU g++</td>
+<td>14.2.0</td>
+</tr>
+<tr>
+<td>GNU Make</td>
+<td>4.4.1</td>
+</tr>
+<tr>
+<td>QEMU</td>
+<td>11.1.50 (<code>qemu-system-nul32</code>)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Verilator is not installed system-wide. The Makefile checks
+<code>$(HOME)/.local/codex-tools/verilator/usr/bin/verilator</code> first. To recreate it:</p>
+<pre><code class="language-sh">mkdir -p ~/.local/codex-tools
+cd /tmp
+apt-get download verilator
+mkdir -p ~/.local/codex-tools/verilator
+dpkg-deb -x /tmp/verilator_*.deb ~/.local/codex-tools/verilator
+</code></pre>
+<p>Yosys, OpenROAD, KLayout, Magic, Netgen, OpenLane, Icarus Verilog, GTKWave,
+cocotb, and SymbiYosys are <strong>not installed</strong>. They are not needed for the
+functional baseline.</p>
+<h2 id="3-reproduction-commands">3. Reproduction commands</h2>
+<p>From the repository root:</p>
+<pre><code class="language-sh">wsl -e bash -lc 'cd /mnt/e/Nul_Arch &amp;&amp; make lint lint-v1 test-all compare'
+wsl -e bash -lc 'cd /mnt/e/Nul_Arch &amp;&amp; make qemu-test'
+</code></pre>
+<p>If the Verilator fallback is not available:</p>
+<pre><code class="language-sh">wsl -e bash -lc 'cd /mnt/e/Nul_Arch &amp;&amp; \
+  make VERILATOR=$HOME/.local/codex-tools/verilator/usr/bin/verilator \
+       PYTHON=python3 lint lint-v1 test-all compare'
+</code></pre>
+<h2 id="4-expected-results">4. Expected results</h2>
+<h3 id="lint">Lint</h3>
+<p><code>make lint</code> and <code>make lint-v1</code> must complete without Verilator <code>-Wall</code> errors
+or warnings. The current baseline is clean.</p>
+<h3 id="v0-directed-test">V0 directed test</h3>
+<p><code>make test</code>:</p>
+<ul>
+<li>runs <code>smoke.nul</code> through the V0 RTL with periodic instruction and data
+  backpressure,</li>
+<li>compares the retired trace against the Python ISS,</li>
+<li>requires <strong>105 matching instruction commits</strong>,</li>
+<li>requires <code>tohost=1</code>,</li>
+<li>runs <code>illegal.nul</code> and requires rejection after <strong>3 cycles</strong>.</li>
+</ul>
+<h3 id="v1-directed-test">V1 directed test</h3>
+<p><code>make test-v1</code>:</p>
+<ul>
+<li>runs <code>smoke_v1.nul</code> and compares <strong>83 matching instruction commits</strong>,</li>
+<li>runs the unchanged V0 <code>smoke.nul</code> and compares <strong>105 matching commits</strong>,</li>
+<li>rejects the illegal program after <strong>3 cycles</strong>.</li>
+</ul>
+<h3 id="cycle-comparison">Cycle comparison</h3>
+<p><code>make compare</code>:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Image</th>
+<th style="text-align: right;">V0 cycles</th>
+<th style="text-align: right;">V1 cycles</th>
+<th style="text-align: right;">Reduction</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>smoke.hex</code></td>
+<td style="text-align: right;">243</td>
+<td style="text-align: right;">220</td>
+<td style="text-align: right;">23 (9.5%)</td>
+</tr>
+<tr>
+<td><code>bench_alu.hex</code></td>
+<td style="text-align: right;">139</td>
+<td style="text-align: right;">93</td>
+<td style="text-align: right;">46 (33.1%)</td>
+</tr>
+</tbody>
+</table></div>
+<p>These are simulation cycles, not synthesis timing or energy. The ALU image
+uses only V0 instructions, so its difference isolates front-end overlap.</p>
+<h3 id="qemu-v0-smoke">QEMU V0 smoke</h3>
+<p><code>make qemu-test</code>:</p>
+<ul>
+<li>loads a flat NUL image at address zero,</li>
+<li>passes arithmetic, <code>CMP</code>/<code>JCC</code>, <code>LDIL</code>, and <code>tohost</code> exit,</li>
+<li>rejects one illegal instruction.</li>
+</ul>
+<p>QEMU is an ISA/software model, not a cycle, power, or thermal model. It does
+not implement V1.</p>
+<h2 id="5-test-matrix">5. Test matrix</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Area</th>
+<th>V0</th>
+<th>V1</th>
+<th>QEMU</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Arithmetic and logic</td>
+<td>Directed + ISS</td>
+<td>Directed + ISS</td>
+<td>Smoke</td>
+</tr>
+<tr>
+<td>Shifts and flags</td>
+<td>Directed + ISS</td>
+<td>Directed + ISS</td>
+<td>Partial</td>
+</tr>
+<tr>
+<td>Byte/half/word memory</td>
+<td>Directed + ISS</td>
+<td>Directed + ISS</td>
+<td>Smoke</td>
+</tr>
+<tr>
+<td>Unaligned access rejection</td>
+<td>Directed</td>
+<td>Directed</td>
+<td>Not covered</td>
+</tr>
+<tr>
+<td>Stack and calls</td>
+<td>Directed + ISS</td>
+<td>Directed + ISS</td>
+<td>Not covered</td>
+</tr>
+<tr>
+<td>Fused compare/branch</td>
+<td>N/A</td>
+<td>Directed + ISS</td>
+<td>N/A</td>
+</tr>
+<tr>
+<td>Indexed load/store</td>
+<td>N/A</td>
+<td>Directed + ISS</td>
+<td>N/A</td>
+</tr>
+<tr>
+<td>Memory read-modify-write</td>
+<td><code>ADDM</code></td>
+<td><code>ADDM</code>, <code>RMEM</code></td>
+<td><code>ADDM</code> not covered</td>
+</tr>
+<tr>
+<td><code>LEA</code>, <code>CMOV</code></td>
+<td>N/A</td>
+<td>Directed + ISS</td>
+<td>N/A</td>
+</tr>
+<tr>
+<td>Two-word <code>LDIL</code></td>
+<td>Directed + ISS</td>
+<td>Directed + ISS</td>
+<td>Smoke</td>
+</tr>
+<tr>
+<td>Two-word <code>CMPBRL</code></td>
+<td>N/A</td>
+<td>Directed + ISS</td>
+<td>N/A</td>
+</tr>
+<tr>
+<td>Illegal opcode</td>
+<td>Directed</td>
+<td>Directed</td>
+<td>Smoke</td>
+</tr>
+<tr>
+<td>Backpressure</td>
+<td>Periodic</td>
+<td>Periodic</td>
+<td>N/A</td>
+</tr>
+<tr>
+<td>Randomized equivalence</td>
+<td>Not present</td>
+<td>Not present</td>
+<td>Not present</td>
+</tr>
+<tr>
+<td>Formal verification</td>
+<td>Not present</td>
+<td>Not present</td>
+<td>N/A</td>
+</tr>
+<tr>
+<td>Coverage counters</td>
+<td>Not present</td>
+<td>Not present</td>
+<td>Not present</td>
+</tr>
+<tr>
+<td>Synthesis/STA/power</td>
+<td>Not present</td>
+<td>Not present</td>
+<td>N/A</td>
+</tr>
+<tr>
+<td>Gate-level/post-layout</td>
+<td>Not present</td>
+<td>Not present</td>
+<td>N/A</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="6-baseline-behavior-contract">6. Baseline behavior contract</h2>
+<p>NUL-X work must preserve:</p>
+<ol>
+<li>Every V0 opcode, encoding, flag rule, and memory effect.</li>
+<li>The V1 additions and their documented semantics.</li>
+<li>The two-word <code>LDIL</code> and <code>CMPBRL</code> PC rules.</li>
+<li>The <code>valid &amp;&amp; ready</code> handshake and stable request fields while waiting.</li>
+<li>The illegal-instruction halt behavior for the baseline.</li>
+<li>The trace record format used by the ISS comparator.</li>
+<li>The existing Makefile targets and test programs.</li>
+</ol>
+<p>Changes to any of these require:</p>
+<ul>
+<li>an updated ISA document,</li>
+<li>an updated ISS,</li>
+<li>a new or updated directed test,</li>
+<li>a regenerated RTL/ISS comparison,</li>
+<li>a recorded decision in <a href="../docs/DECISIONS.html">DECISIONS.md</a>.</li>
+</ul>
+<h2 id="7-what-the-baseline-does-not-prove">7. What the baseline does not prove</h2>
+<p>The baseline does not prove:</p>
+<ul>
+<li>synthesizability of a chip top,</li>
+<li>timing closure at any clock frequency,</li>
+<li>area, power, energy, or thermal behavior,</li>
+<li>general performance or IPC,</li>
+<li>correctness under randomized or formal exploration,</li>
+<li>security, privilege separation, or memory protection,</li>
+<li>Linux or compiler compatibility,</li>
+<li>manufacturability or silicon operation.</li>
+</ul>
+<p>Those require the NUL-X program and its own evidence gates.</p>
+<h2 id="8-freeze-procedure">8. Freeze procedure</h2>
+<p>Recommended before NUL-X implementation:</p>
+<ol>
+<li>Review the V1 diff.</li>
+<li>Remove generated build outputs from version control or ignore them.</li>
+<li>Commit the V1 RTL, tests, and documentation.</li>
+<li>Tag the commit <code>nul-v1-baseline</code>.</li>
+<li>Record the tag in this document and in <a href="../docs/STATUS.html">STATUS.md</a>.</li>
+<li>Keep V0/V1 Makefile targets working for the life of the NUL-X program.</li>
+</ol>
+<p>The tag is not created by this audit. It requires an explicit commit action.</p></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

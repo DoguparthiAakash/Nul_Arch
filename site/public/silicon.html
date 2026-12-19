@@ -1,0 +1,33 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Silicon results: NUL</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="index.html">Overview</a><a href="architecture.html">Architecture</a><a href="isa.html">ISA</a><a href="resilience.html">Resilience</a><a href="silicon.html" aria-current=page>Silicon</a><a href="verification.html">Verification</a><a href="roadmap.html">Roadmap</a><a href="docs/index.html">Docs</a></nav></div></header>
+
+<div class="hero"><div class="wrap"><h1 style="max-width:14ch">Silicon results</h1><p class="lede">Every design goes through the same open flow: simulate, synthesize, place and route, check, and produce a GDSII layout file. Each layout that closes timing is published as a release so any version can be restored.</p></div></div>
+<section><div class="wrap"><h2>Flow</h2>
+<div class="tw"><table><thead><tr><th>Stage</th><th>Tools</th></tr></thead><tbody>
+<tr><td>Simulate the design</td><td>Icarus Verilog, Verilator, QEMU, Python reference models</td></tr>
+<tr><td>Synthesize to gates</td><td>Yosys, with formal equivalence check</td></tr>
+<tr><td>Place and route</td><td>OpenLane and OpenROAD</td></tr>
+<tr><td>Process kit</td><td>SKY130 (130 nm, open)</td></tr>
+<tr><td>Physical checks</td><td>Magic, KLayout, Netgen: design rules and layout versus schematic</td></tr>
+<tr><td>Output</td><td>GDSII, published as a GitHub release with checksums</td></tr></tbody></table></div></div></section>
+<section><div class="wrap"><h2>Latest results</h2>
+<div class="tw"><table><thead><tr><th>Design</th><th>Clock</th><th class="num">Setup slack, slow corner</th><th>Design rules / layout vs schematic</th><th>Notes</th></tr></thead><tbody>
+<tr><td>NXD-0 chip, 8-bit</td><td>10 ns (100 MHz)</td><td class="num">+1.92 ns</td><td>0 / 0</td><td>About 3,300 µm² of cells, 0.69 mW estimated</td></tr>
+<tr><td>NUL-mini core, 8-bit</td><td>20 ns</td><td class="num">+4.60 ns</td><td>0 / 0</td><td>Published release</td></tr>
+<tr><td>NUL-P1, 32-bit v2</td><td>10 ns</td><td class="num">−0.94 ns</td><td>0 / 0</td><td>Closes at about 11 ns (90 MHz)</td></tr>
+<tr><td>NUL-P1, 32-bit v3</td><td>10 ns</td><td class="num">−1.72 ns</td><td>0 / 0</td><td>Worse than v2; fewer cycles per instruction, slower clock</td></tr></tbody></table></div>
+<div class="callout">These numbers come from tools with an assumed clock constraint and estimated switching activity. They are not measurements. Nothing here has been fabricated.</div>
+<p>GDS releases: <code>gds-chip-10ns-a8f23fd</code> and <code>gds-core-20ns-a8f23fd</code> on the <a href="https://github.com/DoguparthiAakash/Nul_Arch/releases">repository releases page</a>. The <a href="docs/GDS_LEDGER.html">GDS ledger</a> records each improvement and how to roll back.</p></div></section>
+<section><div class="wrap"><h2>Process kits</h2>
+<div class="tw"><table><thead><tr><th>Kit</th><th>Size</th><th>Status</th></tr></thead><tbody>
+<tr><td>SKY130</td><td>130 nm</td><td>In use; open and manufacturable through shuttle programs</td></tr>
+<tr><td>IHP SG13G2</td><td>130 nm</td><td>Open; not set up</td></tr><tr><td>GF180MCU</td><td>180 nm</td><td>Open; not set up</td></tr>
+<tr><td>ASAP7</td><td>7 nm</td><td>Predictive model for scaling studies only; cannot be manufactured; not set up</td></tr></tbody></table></div>
+<p>No open kit exists below 130 nm that can be manufactured, and a custom kit cannot be written without a foundry's process data. Smaller nodes would be explored with ASAP7 as a modeled estimate, labelled as such.</p>
+<figure><img src="assets/img/floorplan_xlen8.png" alt="Floorplan of the 8-bit NXD-0 layout"><figcaption>Floorplan of the 8-bit design.</figcaption></figure></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="docs/UPDATES.html">Update log</a></div></div></footer></body></html>

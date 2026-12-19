@@ -1,0 +1,137 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>L2: Core microarchitecture (NUL-mini rev 2): NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../../../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../../../index.html">Overview</a><a href="../../../architecture.html">Architecture</a><a href="../../../isa.html">ISA</a><a href="../../../resilience.html">Resilience</a><a href="../../../silicon.html">Silicon</a><a href="../../../verification.html">Verification</a><a href="../../../roadmap.html">Roadmap</a><a href="../../../docs/index.html" aria-current=page>Docs</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../../../docs/index.html">All documents</a></p><h1 id="l2-core-microarchitecture-nul-mini-rev-2">L2: Core microarchitecture (NUL-mini rev 2)</h1>
+<p>Single-cycle, non-pipelined: every instruction fetches, decodes, executes,
+accesses memory and writes back in one clock. Simple on purpose; it is the
+verification vehicle, not the performance design (that is NUL-P).</p>
+<pre><code class="language-mermaid">flowchart TB
+  subgraph FETCH[&quot;1 Fetch&quot;]
+    PC[&quot;PC register&quot;]
+    PC4[&quot;pc + 4&quot;]
+    BRT[&quot;pc + offset&quot;]
+    NPC{&quot;Next-PC mux&quot;}
+    PC --&gt; PC4
+    PC --&gt; BRT
+    PC4 --&gt; NPC
+    BRT --&gt; NPC
+    NPC --&gt; PC
+  end
+  subgraph DECODE[&quot;2 Decode and register read&quot;]
+    DEC[&quot;Decode\nopcode, funct3, rd, rs1, rs2&quot;]
+    IMM[&quot;Immediate generator\nI, S, B, U, J&quot;]
+    RF[&quot;Register file\n8 x XLEN, x0 = 0\n2 read ports, 1 write port&quot;]
+  end
+  subgraph EXEC[&quot;3 Execute&quot;]
+    OPB{&quot;opb mux&quot;}
+    ALU[&quot;ALU\nadd sub and or xor&quot;]
+    AGU[&quot;Address add\nr1 + imm_i or imm_s&quot;]
+    CMP[&quot;Equality compare\nr1 == r2&quot;]
+  end
+  subgraph MEM[&quot;4 Memory&quot;]
+    DM[(&quot;Data RAM&quot;)]
+  end
+  subgraph WBK[&quot;5 Write-back&quot;]
+    WB{&quot;Write-back mux&quot;}
+  end
+  ROM[(&quot;Boot ROM&quot;)]
+  PC -- pc --&gt; ROM
+  ROM -- inst --&gt; DEC
+  ROM -- inst --&gt; IMM
+  DEC --&gt; RF
+  RF -- r1 --&gt; ALU
+  RF -- r2 --&gt; OPB
+  IMM -- imm_i --&gt; OPB
+  OPB --&gt; ALU
+  RF --&gt; AGU
+  IMM --&gt; AGU
+  RF --&gt; CMP
+  AGU -- dmem_addr --&gt; DM
+  RF -- &quot;r2 = dmem_wdata&quot; --&gt; DM
+  DM -- dmem_rdata --&gt; WB
+  ALU --&gt; WB
+  IMM -- imm_u --&gt; WB
+  PC4 -- link --&gt; WB
+  WB -- &quot;rd (write)&quot; --&gt; RF
+  CMP -- taken --&gt; NPC
+  IMM -- &quot;imm_b / imm_j&quot; --&gt; BRT
+</code></pre>
+<h2 id="instruction-set-subset-not-full-risc-v">Instruction set (subset, not full RISC-V)</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Instruction</th>
+<th>Encoding class</th>
+<th>Writes rd</th>
+<th>Write-back source</th>
+<th>Memory</th>
+<th>Next PC</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>add sub and or xor</td>
+<td>R (opcode 0110011)</td>
+<td>yes</td>
+<td>ALU</td>
+<td>none</td>
+<td>pc+4</td>
+</tr>
+<tr>
+<td>addi andi ori xori</td>
+<td>I (0010011)</td>
+<td>yes</td>
+<td>ALU</td>
+<td>none</td>
+<td>pc+4</td>
+</tr>
+<tr>
+<td>lw</td>
+<td>I (0000011)</td>
+<td>yes</td>
+<td>data RAM</td>
+<td>read <code>r1+imm_i</code></td>
+<td>pc+4</td>
+</tr>
+<tr>
+<td>sw</td>
+<td>S (0100011)</td>
+<td>no</td>
+<td>none</td>
+<td>write <code>r2</code> to <code>r1+imm_s</code></td>
+<td>pc+4</td>
+</tr>
+<tr>
+<td>lui</td>
+<td>U (0110111)</td>
+<td>yes</td>
+<td><code>imm_u</code></td>
+<td>none</td>
+<td>pc+4</td>
+</tr>
+<tr>
+<td>jal</td>
+<td>J (1101111)</td>
+<td>yes</td>
+<td>pc+4 (link)</td>
+<td>none</td>
+<td>pc+imm_j</td>
+</tr>
+<tr>
+<td>beq</td>
+<td>B (1100011)</td>
+<td>no</td>
+<td>none</td>
+<td>none</td>
+<td>pc+imm_b if r1==r2 else pc+4</td>
+</tr>
+</tbody>
+</table></div>
+<p>Limits: 8 registers (3-bit fields), x0 reads zero, word access only (address
+bits 1:0 ignored), no jalr/CSR/traps. Source: <code>rtl/nulmini.v</code>.
+Diagram: <a href="https://github.com/DoguparthiAakash/Nul_Arch/blob/main/docs/architecture/diagrams/L2_core.svg">L2_core.svg</a></p></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../../verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

@@ -1,0 +1,386 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NUL-X power and energy architecture: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../../index.html">Overview</a><a href="../../architecture.html">Architecture</a><a href="../../isa.html">ISA</a><a href="../../resilience.html">Resilience</a><a href="../../silicon.html">Silicon</a><a href="../../verification.html">Verification</a><a href="../../roadmap.html">Roadmap</a><a href="../../docs/index.html" aria-current=page>Docs</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../../docs/index.html">All documents</a></p><h1 id="nul-x-power-and-energy-architecture">NUL-X power and energy architecture</h1>
+<p>Revision 1.0, 2026-12-02.</p>
+<p>This document defines NUL-EPM, the power and energy management architecture.
+It covers power domains, operating modes, clock and power gating, DVFS,
+retention, thermal protection, and the metrics used to evaluate the design.
+The normative register and transition rules are in
+<a href="../../docs/specifications/POWER_SPEC.html"><code>POWER_SPEC.md</code></a>.</p>
+<h2 id="1-principles">1. Principles</h2>
+<ol>
+<li>Energy per useful operation is the primary metric, not clock frequency.</li>
+<li>Power management is hierarchical: block, subsystem, and chip.</li>
+<li>Hardware enforces safety limits; software requests policy.</li>
+<li>A power state change is a protocol with quiesce and acknowledge, not a
+   single register write.</li>
+<li>No power or thermal number is claimed without measurement.</li>
+</ol>
+<p>The simplified dynamic-power relationship is:</p>
+<pre><code>P_dynamic = alpha * C * V^2 * f
+</code></pre>
+<p>This is a design guide, not a complete chip power model. Leakage, short-circuit
+power, memory power, I/O power, and voltage-regulator efficiency must be
+included in any real estimate.</p>
+<h2 id="2-power-domains">2. Power domains</h2>
+<h3 id="21-nxd-1">2.1 NXD-1</h3>
+<p>NXD-1 has one core voltage domain and one always-on control domain:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Domain</th>
+<th>Blocks</th>
+<th>NXD-1 capability</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>PD_CORE</code></td>
+<td>NUL-R, NUL-E0, NUL-D, fabric, SRAM</td>
+<td>Clock gated</td>
+</tr>
+<tr>
+<td><code>PD_AON</code></td>
+<td>Reset, EPM, debug wake, RTC</td>
+<td>Always on</td>
+</tr>
+<tr>
+<td><code>PD_IO</code></td>
+<td>UART, JTAG, pads</td>
+<td>Always on or clock gated</td>
+</tr>
+</tbody>
+</table></div>
+<p>NXD-1 does not implement DVFS, power gating, or retention. The EPM register
+block and quiesce protocol are present so that software and verification can be
+developed before those features exist.</p>
+<h3 id="22-product">2.2 Product</h3>
+<p>The product target has independently controllable domains:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Domain</th>
+<th>Contents</th>
+<th>Capabilities</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>PD_AON</code></td>
+<td>EPM, reset, RTC, secure monitor</td>
+<td>Always on, retention</td>
+</tr>
+<tr>
+<td><code>PD_CPU_E</code></td>
+<td>NUL-E cluster + L2</td>
+<td>DVFS, clock/power gating, retention</td>
+</tr>
+<tr>
+<td><code>PD_CPU_P</code></td>
+<td>NUL-P cores + L2</td>
+<td>DVFS, clock/power gating</td>
+</tr>
+<tr>
+<td><code>PD_GPU</code></td>
+<td>Graphics/media</td>
+<td>DVFS, clock/power gating</td>
+</tr>
+<tr>
+<td><code>PD_NPU</code></td>
+<td>Neural/vector</td>
+<td>DVFS, clock/power gating</td>
+</tr>
+<tr>
+<td><code>PD_FABRIC</code></td>
+<td>NoC</td>
+<td>DVFS, clock gating</td>
+</tr>
+<tr>
+<td><code>PD_MEM</code></td>
+<td>Memory controller/PHY</td>
+<td>DVFS, retention</td>
+</tr>
+<tr>
+<td><code>PD_IO</code></td>
+<td>I/O controllers</td>
+<td>Clock gating</td>
+</tr>
+</tbody>
+</table></div>
+<p>Domain boundaries are chosen so that a domain can be quiesced without stopping
+the always-on control path. A domain that contains a master must not be powered
+off while it has outstanding transactions.</p>
+<h2 id="3-operating-modes">3. Operating modes</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Mode</th>
+<th>Intent</th>
+<th>NUL-R</th>
+<th>NUL-E/P</th>
+<th>Accelerators</th>
+<th>NXD-1 support</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Deep Idle</td>
+<td>Lowest power, long sleep</td>
+<td>Off or retention</td>
+<td>Off</td>
+<td>Off</td>
+<td>Clock gating only</td>
+</tr>
+<tr>
+<td>Standby</td>
+<td>Fast wake, background</td>
+<td>WFI/retention</td>
+<td>Off</td>
+<td>Off</td>
+<td>Clock gating</td>
+</tr>
+<tr>
+<td>Efficiency</td>
+<td>Battery/latency balanced</td>
+<td>Active</td>
+<td>NUL-E only, low DVFS</td>
+<td>Off or low</td>
+<td>Clock enables</td>
+</tr>
+<tr>
+<td>Balanced</td>
+<td>General use</td>
+<td>Active</td>
+<td>NUL-E + limited NUL-P</td>
+<td>On demand</td>
+<td>Clock enables</td>
+</tr>
+<tr>
+<td>Performance</td>
+<td>Maximum sustained</td>
+<td>Active</td>
+<td>All</td>
+<td>All</td>
+<td>Clock enables</td>
+</tr>
+<tr>
+<td>Thermal Protection</td>
+<td>Prevent overheating</td>
+<td>Throttled</td>
+<td>Throttled</td>
+<td>Throttled</td>
+<td>Not implemented</td>
+</tr>
+</tbody>
+</table></div>
+<p>Mode transitions are requests. The EPM may reject a transition if:</p>
+<ul>
+<li>a domain is not quiescent,</li>
+<li>a voltage/frequency pair is not legal,</li>
+<li>a thermal limit would be exceeded,</li>
+<li>a secure monitor denies it,</li>
+<li>a safety interlock is active.</li>
+</ul>
+<h2 id="4-clock-gating">4. Clock gating</h2>
+<p>Clock gating is the first-line energy mechanism.</p>
+<ul>
+<li>Fine-grained gating: idle execution units, unused SRAM banks, unused fabric
+  ports.</li>
+<li>Coarse-grained gating: a whole block when idle and quiescent.</li>
+<li>A gated block must not lose architectural state unless it is also power
+  gated.</li>
+<li>A clock gate must be glitch-free and tested.</li>
+<li>Wake latency is documented per block.</li>
+</ul>
+<p>NXD-1 gates NUL-E0, NUL-D, DMA, UART, and unused fabric ports. NUL-R's clock is
+gated only when the core is in WFI and the debug module does not need it.</p>
+<h2 id="5-power-gating-and-retention">5. Power gating and retention</h2>
+<p>Product only.</p>
+<ul>
+<li>Power gating requires isolation cells and a retention strategy.</li>
+<li>A domain is quiesced before isolation: stop new requests, drain outstanding
+  transactions, save state, assert isolation, remove clock, remove power.</li>
+<li>Restore is the reverse: apply power, release isolation, restore clocks,
+  restore state, reset non-retained state, acknowledge.</li>
+<li>Retention flops/SRAMs are used only where the wake-latency and area cost are
+  justified.</li>
+<li>A power-gated domain must not be visible to a master that can still issue
+  transactions to it.</li>
+</ul>
+<p>NXD-1 does not power gate. It must still implement the quiesce handshake so that
+the software model is portable.</p>
+<h2 id="6-dvfs">6. DVFS</h2>
+<p>Product only.</p>
+<ul>
+<li>Voltage/frequency pairs are platform-defined and validated by silicon
+  characterization.</li>
+<li>Frequency changes require the PLL to lock and the clock to switch cleanly.</li>
+<li>Voltage changes must respect the safe operating order: raise voltage before
+  raising frequency; lower frequency before lowering voltage.</li>
+<li>The EPM sequences changes and waits for regulator acknowledgment.</li>
+<li>A domain that cannot tolerate a frequency change is quiesced or excluded.</li>
+<li>Memory and fabric frequencies may be coupled to CPU frequency or run
+  independently; the policy is platform-specific.</li>
+<li>No DVFS transition is allowed during a secure boot or a critical thermal
+  event unless the safety policy permits it.</li>
+</ul>
+<p>NXD-1 has no DVFS. It may divide <code>clk_sys</code> for UART but does not change the core
+voltage or frequency at runtime.</p>
+<h2 id="7-thermal-management">7. Thermal management</h2>
+<p>Product:</p>
+<ul>
+<li>on-die thermal sensors at CPU, GPU/NPU, fabric, and memory locations,</li>
+<li>a thermal controller with programmable warning, throttle, and shutdown
+  thresholds,</li>
+<li>hardware throttling independent of the OS,</li>
+<li>thermal interrupts to NUL-R,</li>
+<li>thermal-aware task placement,</li>
+<li>temperature logging and hysteresis.</li>
+</ul>
+<p>Safety behavior:</p>
+<ol>
+<li>Warning: notify software, begin DVFS reduction.</li>
+<li>Throttle: hardware reduces frequency/voltage or gates accelerators.</li>
+<li>Critical: hardware throttles further, may park cores.</li>
+<li>Shutdown: assert reset or power down, latched until a safe temperature.</li>
+</ol>
+<p>The OS may request a lower power mode but cannot override a hardware thermal
+limit. A thermal sensor failure must be detectable; the controller must fail
+safe (throttle or shut down) rather than assume a safe temperature.</p>
+<p>NXD-1 has no on-die thermal sensor. If a board-level sensor is fitted, it is
+outside the NXD-1 RTL contract. Thermal protection is a product feature and
+must not be claimed for NXD-1.</p>
+<h2 id="8-workload-migration-and-accelerator-shutdown">8. Workload migration and accelerator shutdown</h2>
+<p>Product:</p>
+<ul>
+<li>the OS/runtime may migrate threads between NUL-E and NUL-P,</li>
+<li>migration preserves architectural state and cache/TLB consistency,</li>
+<li>an accelerator is activated only when work is queued,</li>
+<li>an idle accelerator is clock-gated first, then power-gated,</li>
+<li>a powered-off accelerator is not visible to NUL-XE; descriptors targeting it
+  return <code>NO_RESOURCE</code> or are queued until it is available, according to
+  policy,</li>
+<li>memory traffic is throttled before a domain is powered down.</li>
+</ul>
+<p>NXD-1:</p>
+<ul>
+<li>NUL-E0 can be held in reset when unused,</li>
+<li>NUL-D can be clock-gated between graphs,</li>
+<li>no migration or power gating.</li>
+</ul>
+<h2 id="9-energy-accounting">9. Energy accounting</h2>
+<p>The EPM provides:</p>
+<ul>
+<li>per-domain clock enable and power state,</li>
+<li>per-domain energy counters where a sensor is available,</li>
+<li>per-block activity counters,</li>
+<li>thermal status,</li>
+<li>transition counts and latencies,</li>
+<li>error and throttling events.</li>
+</ul>
+<p>Counters are saturating or 64-bit and must not overflow silently. Estimated
+energy is labeled as estimated; measured energy is labeled as measured. The two
+must not be mixed in a results table.</p>
+<h2 id="10-metrics">10. Metrics</h2>
+<p>Required metrics for any power claim:</p>
+<ul>
+<li>energy per operation,</li>
+<li>energy per task,</li>
+<li>average power,</li>
+<li>peak power,</li>
+<li>idle power,</li>
+<li>sustained throughput,</li>
+<li>temperature,</li>
+<li>thermal stability,</li>
+<li>memory traffic,</li>
+<li>transition latency,</li>
+<li>workload and input size,</li>
+<li>process, voltage, frequency, and toolchain,</li>
+<li>measurement boundary and cooling conditions.</li>
+</ul>
+<p>A claim must state whether it is simulated, estimated, FPGA-measured, or
+silicon-measured. A simulation-cycle count is not a power measurement.</p>
+<h2 id="11-safety-mechanisms">11. Safety mechanisms</h2>
+<ul>
+<li>Independent thermal trip path that does not depend on the OS.</li>
+<li>Watchdog reset for a hung controller.</li>
+<li>Voltage/frequency sequencing enforced by hardware.</li>
+<li>Power-domain isolation before power removal.</li>
+<li>Quiesce acknowledgment before clock/power removal.</li>
+<li>Error containment: a fault in one domain must not corrupt another.</li>
+<li>Secure monitor can veto a power transition that would violate a security
+  policy.</li>
+<li>All safety registers are lockable until reset.</li>
+</ul>
+<h2 id="12-nxd-1-implementation-subset">12. NXD-1 implementation subset</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>NXD-1</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Clock gating</td>
+<td>Yes, per block</td>
+</tr>
+<tr>
+<td>DVFS</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Power gating</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Retention</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Thermal sensor</td>
+<td>No (board sensor optional, outside RTL)</td>
+</tr>
+<tr>
+<td>Energy counters</td>
+<td>Activity counters, no calibrated energy</td>
+</tr>
+<tr>
+<td>Modes</td>
+<td>Clock-enable profiles only</td>
+</tr>
+<tr>
+<td>Safety</td>
+<td>Watchdog, quiesce protocol, reset</td>
+</tr>
+</tbody>
+</table></div>
+<p>NXD-1 must not be described as a low-power or thermally managed chip. It is a
+functional demonstrator with clock gating.</p>
+<h2 id="13-verification-requirements">13. Verification requirements</h2>
+<ul>
+<li>Clock-gate enable/disable and glitch tests.</li>
+<li>Quiesce/acknowledge protocol tests with outstanding transactions.</li>
+<li>Mode transition legal/illegal tests.</li>
+<li>DVFS sequencing tests (product model).</li>
+<li>Thermal trip and hysteresis tests (product model).</li>
+<li>Retention save/restore tests (product).</li>
+<li>Counter overflow and clear tests.</li>
+<li>Power-domain isolation tests.</li>
+<li>Formal properties: no clock/power removal before quiesce, no mode change
+  that violates a safety interlock.</li>
+</ul>
+<h2 id="14-open-issues">14. Open issues</h2>
+<ul>
+<li>Product domain partition and DVFS pairs are not selected.</li>
+<li>Thermal sensor placement and thresholds require a package/thermal model.</li>
+<li>NXD-1 has no calibrated energy measurement.</li>
+<li>The EPM register interface is specified in POWER_SPEC but not implemented.</li>
+<li>The cost of power gating and retention is unknown until synthesis.</li>
+</ul></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

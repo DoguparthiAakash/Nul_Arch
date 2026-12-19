@@ -1,0 +1,1057 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NUL-D dataflow architecture: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../../index.html">Overview</a><a href="../../architecture.html">Architecture</a><a href="../../isa.html">ISA</a><a href="../../resilience.html">Resilience</a><a href="../../silicon.html">Silicon</a><a href="../../verification.html">Verification</a><a href="../../roadmap.html">Roadmap</a><a href="../../docs/index.html" aria-current=page>Docs</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../../docs/index.html">All documents</a></p><h1 id="nul-d-dataflow-architecture">NUL-D dataflow architecture</h1>
+<p>Revision 1.0, 2026-12-02.</p>
+<p>NUL-D is the dataflow execution complex of NUL-X. It executes directed acyclic
+graphs of operations whose nodes become eligible when their operands and
+resources are ready. It is the primary architectural research subsystem, and it
+is deliberately specified before any RTL is written.</p>
+<p>This document defines the v0.1 execution model, graph format, scheduling rules,
+memory hazards, completion, errors, and the experiment that must justify the
+architecture.</p>
+<h2 id="1-scope-and-non-goals">1. Scope and non-goals</h2>
+<p>NUL-D v0.1 is a <strong>guarded dataflow</strong> engine:</p>
+<ul>
+<li>directed acyclic graphs,</li>
+<li>explicit tokens and dependencies,</li>
+<li>static resource admission,</li>
+<li>dynamic readiness scheduling,</li>
+<li>bounded out-of-order execution inside a graph,</li>
+<li>explicit memory hazards,</li>
+<li>deterministic completion and error reporting.</li>
+</ul>
+<p>It is not:</p>
+<ul>
+<li>an unconstrained "fire when ready" machine,</li>
+<li>a general-purpose CPU replacement,</li>
+<li>a speculative execution engine,</li>
+<li>a cyclic dataflow machine,</li>
+<li>a dynamic graph compiler,</li>
+<li>a guarantee of energy savings.</li>
+</ul>
+<p>Cyclic graphs, feedback edges, and fine-grained stateful iteration are deferred
+to a later revision. A graph with a cycle is rejected at load time.</p>
+<h2 id="2-execution-model">2. Execution model</h2>
+<p>A graph is a set of nodes connected by typed edges. Each edge carries tokens.
+A node has input ports and output ports. A node fires when:</p>
+<ol>
+<li>every input port has at least one token,</li>
+<li>every output port has space for the produced tokens,</li>
+<li>a compatible execution resource is available,</li>
+<li>all declared memory dependencies are satisfied,</li>
+<li>the graph's energy and security constraints permit execution.</li>
+</ol>
+<p>Firing consumes one token from each input port and produces one token on each
+output port. Consumption and production are atomic with respect to the node's
+architectural state. A node either completes fully or reports a fault; it does
+not partially retire a token.</p>
+<p>The engine is <strong>guarded</strong> because resource, energy, thermal, and security
+constraints are part of eligibility. A node that is data-ready but has no
+resource waits; it does not bypass the constraint.</p>
+<h2 id="3-graph-representation">3. Graph representation</h2>
+<h3 id="31-graph-header">3.1 Graph header</h3>
+<p>The v0.1 graph header is 96 bytes, 64-byte aligned, little-endian.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Offset</th>
+<th style="text-align: right;">Width</th>
+<th>Field</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0x00</code></td>
+<td style="text-align: right;">32</td>
+<td><code>magic</code> = ASCII <code>NULG</code> (little-endian value <code>0x474C554E</code>)</td>
+</tr>
+<tr>
+<td><code>0x04</code></td>
+<td style="text-align: right;">16</td>
+<td><code>version</code> = <code>0x0001</code> (major 0, minor 1)</td>
+</tr>
+<tr>
+<td><code>0x06</code></td>
+<td style="text-align: right;">16</td>
+<td><code>header_size</code> = 96</td>
+</tr>
+<tr>
+<td><code>0x08</code></td>
+<td style="text-align: right;">32</td>
+<td><code>flags</code></td>
+</tr>
+<tr>
+<td><code>0x0C</code></td>
+<td style="text-align: right;">32</td>
+<td><code>node_count</code></td>
+</tr>
+<tr>
+<td><code>0x10</code></td>
+<td style="text-align: right;">32</td>
+<td><code>edge_count</code></td>
+</tr>
+<tr>
+<td><code>0x14</code></td>
+<td style="text-align: right;">32</td>
+<td><code>token_count</code></td>
+</tr>
+<tr>
+<td><code>0x18</code></td>
+<td style="text-align: right;">64</td>
+<td><code>node_table_addr</code></td>
+</tr>
+<tr>
+<td><code>0x20</code></td>
+<td style="text-align: right;">64</td>
+<td><code>edge_table_addr</code></td>
+</tr>
+<tr>
+<td><code>0x28</code></td>
+<td style="text-align: right;">64</td>
+<td><code>token_pool_addr</code></td>
+</tr>
+<tr>
+<td><code>0x30</code></td>
+<td style="text-align: right;">64</td>
+<td><code>completion_addr</code></td>
+</tr>
+<tr>
+<td><code>0x38</code></td>
+<td style="text-align: right;">32</td>
+<td><code>graph_id</code></td>
+</tr>
+<tr>
+<td><code>0x3C</code></td>
+<td style="text-align: right;">16</td>
+<td><code>context_id</code></td>
+</tr>
+<tr>
+<td><code>0x3E</code></td>
+<td style="text-align: right;">16</td>
+<td>reserved</td>
+</tr>
+<tr>
+<td><code>0x40</code></td>
+<td style="text-align: right;">32</td>
+<td><code>checksum</code></td>
+</tr>
+<tr>
+<td><code>0x44</code></td>
+<td style="text-align: right;">224</td>
+<td>reserved (28 bytes)</td>
+</tr>
+</tbody>
+</table></div>
+<p>All addresses are context-relative virtual or physical addresses, validated by
+NUL-XE. The graph, node table, edge table, token pool, and completion record
+must remain mapped until the graph completes.</p>
+<p><code>checksum</code> is a CRC32 over the header with the checksum field set to zero and
+over the node and edge tables. The polynomial and reflection are the IEEE
+802.3 CRC32 used by the NUL boot image. A mismatch rejects the graph before
+admission.</p>
+<p>Graph <code>flags</code>:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th style="text-align: right;">Bit</th>
+<th>Name</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">0</td>
+<td><code>ALLOW_PARTIAL</code></td>
+<td>Independent subgraphs may complete after a fault</td>
+</tr>
+<tr>
+<td style="text-align: right;">1-31</td>
+<td>reserved</td>
+<td>Must be zero</td>
+</tr>
+</tbody>
+</table></div>
+<p>Without <code>ALLOW_PARTIAL</code>, any node fault cancels the whole graph. A reserved flag
+bit rejects the graph at admission. Descriptor-level energy and deadline hints
+are carried by NUL-XE, not by the graph header. A descriptor-level
+<code>ERROR_ABORT</code> overrides <code>ALLOW_PARTIAL</code>; the graph is canceled.</p>
+<h3 id="32-node-record">3.2 Node record</h3>
+<p>The node record is 64 bytes.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Offset</th>
+<th style="text-align: right;">Width</th>
+<th>Field</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0x00</code></td>
+<td style="text-align: right;">32</td>
+<td><code>node_id</code></td>
+</tr>
+<tr>
+<td><code>0x04</code></td>
+<td style="text-align: right;">16</td>
+<td><code>opcode</code></td>
+</tr>
+<tr>
+<td><code>0x06</code></td>
+<td style="text-align: right;">16</td>
+<td><code>flags</code></td>
+</tr>
+<tr>
+<td><code>0x08</code></td>
+<td style="text-align: right;">16</td>
+<td><code>input_count</code></td>
+</tr>
+<tr>
+<td><code>0x0A</code></td>
+<td style="text-align: right;">16</td>
+<td><code>output_count</code></td>
+</tr>
+<tr>
+<td><code>0x0C</code></td>
+<td style="text-align: right;">8</td>
+<td><code>engine_class</code></td>
+</tr>
+<tr>
+<td><code>0x0D</code></td>
+<td style="text-align: right;">8</td>
+<td><code>precision</code></td>
+</tr>
+<tr>
+<td><code>0x0E</code></td>
+<td style="text-align: right;">16</td>
+<td>reserved</td>
+</tr>
+<tr>
+<td><code>0x10</code></td>
+<td style="text-align: right;">64</td>
+<td><code>config_addr</code></td>
+</tr>
+<tr>
+<td><code>0x18</code></td>
+<td style="text-align: right;">32</td>
+<td><code>config_size</code></td>
+</tr>
+<tr>
+<td><code>0x1C</code></td>
+<td style="text-align: right;">32</td>
+<td>reserved</td>
+</tr>
+<tr>
+<td><code>0x20</code></td>
+<td style="text-align: right;">32</td>
+<td><code>input_token_base</code></td>
+</tr>
+<tr>
+<td><code>0x24</code></td>
+<td style="text-align: right;">32</td>
+<td><code>output_token_base</code></td>
+</tr>
+<tr>
+<td><code>0x28</code></td>
+<td style="text-align: right;">32</td>
+<td><code>input_edge_base</code></td>
+</tr>
+<tr>
+<td><code>0x2C</code></td>
+<td style="text-align: right;">32</td>
+<td><code>output_edge_base</code></td>
+</tr>
+<tr>
+<td><code>0x30</code></td>
+<td style="text-align: right;">32</td>
+<td><code>estimated_cycles</code></td>
+</tr>
+<tr>
+<td><code>0x34</code></td>
+<td style="text-align: right;">16</td>
+<td><code>energy_hint_uJ</code></td>
+</tr>
+<tr>
+<td><code>0x36</code></td>
+<td style="text-align: right;">8</td>
+<td><code>priority</code></td>
+</tr>
+<tr>
+<td><code>0x37</code></td>
+<td style="text-align: right;">8</td>
+<td>reserved</td>
+</tr>
+<tr>
+<td><code>0x38</code></td>
+<td style="text-align: right;">64</td>
+<td>reserved (8 bytes)</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>config_addr</code> points to an opcode-specific configuration block. It must be
+readable and must not overlap the graph metadata.</p>
+<p>Node <code>flags</code>:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th style="text-align: right;">Bit</th>
+<th>Name</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">0</td>
+<td><code>SIDE_EFFECT</code></td>
+<td>Node has external side effects and cannot be replayed</td>
+</tr>
+<tr>
+<td style="text-align: right;">1</td>
+<td><code>IDEMPOTENT</code></td>
+<td>Node may be retried safely</td>
+</tr>
+<tr>
+<td style="text-align: right;">2</td>
+<td><code>NO_CANCEL</code></td>
+<td>Node must run to completion once started</td>
+</tr>
+<tr>
+<td style="text-align: right;">3-15</td>
+<td>reserved</td>
+<td>Must be zero</td>
+</tr>
+</tbody>
+</table></div>
+<p>A node with <code>SIDE_EFFECT</code> must also be <code>NO_CANCEL</code> and must not set
+<code>IDEMPOTENT</code>; a violation rejects the graph at admission.</p>
+<h3 id="33-edge-record">3.3 Edge record</h3>
+<p>The edge record is 32 bytes.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Offset</th>
+<th style="text-align: right;">Width</th>
+<th>Field</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0x00</code></td>
+<td style="text-align: right;">32</td>
+<td><code>src_node</code></td>
+</tr>
+<tr>
+<td><code>0x04</code></td>
+<td style="text-align: right;">16</td>
+<td><code>src_port</code></td>
+</tr>
+<tr>
+<td><code>0x06</code></td>
+<td style="text-align: right;">16</td>
+<td><code>dst_port</code></td>
+</tr>
+<tr>
+<td><code>0x08</code></td>
+<td style="text-align: right;">32</td>
+<td><code>dst_node</code></td>
+</tr>
+<tr>
+<td><code>0x0C</code></td>
+<td style="text-align: right;">8</td>
+<td><code>token_type</code></td>
+</tr>
+<tr>
+<td><code>0x0D</code></td>
+<td style="text-align: right;">8</td>
+<td><code>buffer_depth</code></td>
+</tr>
+<tr>
+<td><code>0x0E</code></td>
+<td style="text-align: right;">8</td>
+<td><code>flags</code></td>
+</tr>
+<tr>
+<td><code>0x0F</code></td>
+<td style="text-align: right;">8</td>
+<td>reserved</td>
+</tr>
+<tr>
+<td><code>0x10</code></td>
+<td style="text-align: right;">32</td>
+<td><code>token_index_base</code></td>
+</tr>
+<tr>
+<td><code>0x14</code></td>
+<td style="text-align: right;">32</td>
+<td>reserved</td>
+</tr>
+<tr>
+<td><code>0x18</code></td>
+<td style="text-align: right;">64</td>
+<td>reserved</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>buffer_depth</code> is the number of tokens the edge can hold. It must be at least
+one. The total token capacity is bounded by <code>token_count</code>.</p>
+<p>Edge <code>flags</code>:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th style="text-align: right;">Bit</th>
+<th>Name</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">0</td>
+<td><code>ORDERED</code></td>
+<td>Tokens on this edge are consumed in production order</td>
+</tr>
+<tr>
+<td style="text-align: right;">1</td>
+<td><code>POISON_PROPAGATE</code></td>
+<td>A poison token is forwarded to the consumer</td>
+</tr>
+<tr>
+<td style="text-align: right;">2-7</td>
+<td>reserved</td>
+<td>Must be zero</td>
+</tr>
+</tbody>
+</table></div>
+<p>An edge with <code>ORDERED=0</code> may deliver tokens out of order if the consumer has
+sufficient buffering.</p>
+<h3 id="34-token-record">3.4 Token record</h3>
+<p>The token record is 32 bytes.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Offset</th>
+<th style="text-align: right;">Width</th>
+<th>Field</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0x00</code></td>
+<td style="text-align: right;">32</td>
+<td><code>token_id</code></td>
+</tr>
+<tr>
+<td><code>0x04</code></td>
+<td style="text-align: right;">32</td>
+<td><code>node_id</code></td>
+</tr>
+<tr>
+<td><code>0x08</code></td>
+<td style="text-align: right;">16</td>
+<td><code>port</code></td>
+</tr>
+<tr>
+<td><code>0x0A</code></td>
+<td style="text-align: right;">8</td>
+<td><code>state</code></td>
+</tr>
+<tr>
+<td><code>0x0B</code></td>
+<td style="text-align: right;">8</td>
+<td><code>refcount</code></td>
+</tr>
+<tr>
+<td><code>0x0C</code></td>
+<td style="text-align: right;">32</td>
+<td><code>generation</code></td>
+</tr>
+<tr>
+<td><code>0x10</code></td>
+<td style="text-align: right;">64</td>
+<td><code>payload</code></td>
+</tr>
+<tr>
+<td><code>0x18</code></td>
+<td style="text-align: right;">64</td>
+<td>reserved</td>
+</tr>
+</tbody>
+</table></div>
+<p>Token states:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th style="text-align: right;">Value</th>
+<th>State</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">0</td>
+<td><code>EMPTY</code></td>
+<td>Slot is free</td>
+</tr>
+<tr>
+<td style="text-align: right;">1</td>
+<td><code>READY</code></td>
+<td>Token is valid and waiting for its consumer</td>
+</tr>
+<tr>
+<td style="text-align: right;">2</td>
+<td><code>CONSUMED</code></td>
+<td>Consumer has taken the token</td>
+</tr>
+<tr>
+<td style="text-align: right;">3</td>
+<td><code>POISON</code></td>
+<td>Producer faulted; consumer must not use it</td>
+</tr>
+<tr>
+<td style="text-align: right;">4</td>
+<td><code>CANCELED</code></td>
+<td>Graph or node was canceled</td>
+</tr>
+</tbody>
+</table></div>
+<p>Token types:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th style="text-align: right;">Value</th>
+<th>Type</th>
+<th>Payload interpretation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">0</td>
+<td><code>NONE</code></td>
+<td>No payload</td>
+</tr>
+<tr>
+<td style="text-align: right;">1</td>
+<td><code>SCALAR</code></td>
+<td>Integer or floating-point value in <code>payload</code></td>
+</tr>
+<tr>
+<td style="text-align: right;">2</td>
+<td><code>BUFFER</code></td>
+<td><code>payload</code> encodes a 32-bit address and 32-bit byte length</td>
+</tr>
+<tr>
+<td style="text-align: right;">3</td>
+<td><code>COMPLETION</code></td>
+<td>Completion status and detail</td>
+</tr>
+<tr>
+<td style="text-align: right;">4</td>
+<td><code>CONTROL</code></td>
+<td>Control token; value is opcode-specific</td>
+</tr>
+<tr>
+<td style="text-align: right;">5-255</td>
+<td>reserved</td>
+<td>Rejected at admission</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>payload</code> is either a scalar value or an address/size descriptor for a buffer.
+The token type determines its interpretation. Tokens are fixed-size records;
+large data stays in memory and is referenced by address. A <code>BUFFER</code> token's
+address and length are validated against the context window when the token is
+created and again when it is consumed.</p>
+<h3 id="35-node-opcodes">3.5 Node opcodes</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th style="text-align: right;">Opcode</th>
+<th>Name</th>
+<th style="text-align: right;">Inputs</th>
+<th style="text-align: right;">Outputs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;"><code>0x0001</code></td>
+<td>CONST</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x0002</code></td>
+<td>ADD</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x0003</code></td>
+<td>MUL</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x0004</code></td>
+<td>MAC</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x0005</code></td>
+<td>RELU</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x0006</code></td>
+<td>COPY</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x0007</code></td>
+<td>LOAD</td>
+<td style="text-align: right;">1 (address)</td>
+<td style="text-align: right;">1 (data)</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x0008</code></td>
+<td>STORE</td>
+<td style="text-align: right;">2 (address, data)</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x0009</code></td>
+<td>DMA</td>
+<td style="text-align: right;">1 (descriptor)</td>
+<td style="text-align: right;">1 (completion)</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x000A</code></td>
+<td>BARRIER</td>
+<td style="text-align: right;">N</td>
+<td style="text-align: right;">N</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x000B</code></td>
+<td>SUBGRAPH</td>
+<td style="text-align: right;">N</td>
+<td style="text-align: right;">M</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x000C</code></td>
+<td>SINK</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x000D</code></td>
+<td>SOURCE</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x000E</code></td>
+<td>CONTROL</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x000F</code></td>
+<td>FENCE</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">1</td>
+</tr>
+</tbody>
+</table></div>
+<p>Engine classes: 0 CPU fallback, 1 NUL-E, 2 NUL-D PE, 3 NUL-V, 4 NUL-N,
+5 DMA, 6 control. A node whose engine class is not available is rejected at
+admission or returns <code>NOT_SUPPORTED</code>.</p>
+<p>NXD-1 implements ADD, MUL, MAC, RELU, COPY, LOAD, STORE, DMA, BARRIER, SINK,
+SOURCE, and FENCE. <code>CONST</code> is expressed as a SOURCE with a scalar config.
+<code>SUBGRAPH</code> and <code>CONTROL</code> are not supported in NXD-1 v0.1 and are rejected with
+<code>NOT_SUPPORTED</code>. NXD-1 supports INT8 and INT32 integer operations only; FP16,
+FP32, and vector nodes return <code>NOT_SUPPORTED</code>.</p>
+<h3 id="36-graph-limits">3.6 Graph limits</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Limit</th>
+<th style="text-align: right;">NXD-1</th>
+<th style="text-align: right;">Product target</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Nodes per graph</td>
+<td style="text-align: right;">96</td>
+<td style="text-align: right;">4096</td>
+</tr>
+<tr>
+<td>Edges per graph</td>
+<td style="text-align: right;">192</td>
+<td style="text-align: right;">16384</td>
+</tr>
+<tr>
+<td>Tokens per graph</td>
+<td style="text-align: right;">192</td>
+<td style="text-align: right;">65536</td>
+</tr>
+<tr>
+<td>Inputs per node</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">32</td>
+</tr>
+<tr>
+<td>Outputs per node</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">32</td>
+</tr>
+<tr>
+<td>Dependencies per node</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">64</td>
+</tr>
+</tbody>
+</table></div>
+<p>The limits are admission-control bounds, not performance targets. A graph that
+exceeds a limit is rejected before dispatch. The NXD-1 values are sized for the
+shared-SRAM metadata budget: 96 nodes x 64 bytes = 6 KiB, 192 edges x 32 bytes =
+6 KiB, and 192 tokens x 32 bytes = 6 KiB, for 18 KiB total plus headers and
+config blocks.</p>
+<h2 id="4-scheduling">4. Scheduling</h2>
+<h3 id="41-admission">4.1 Admission</h3>
+<p>When a graph is launched, the manager:</p>
+<ol>
+<li>validates the header, tables, checksum, and limits,</li>
+<li>builds the dependency graph and rejects cycles,</li>
+<li>verifies that every node has a supported engine and precision,</li>
+<li>re-checks that every memory range is internally consistent with the
+   NUL-XE-validated context windows; NUL-XE is the isolation boundary,</li>
+<li>reserves token and output-buffer capacity,</li>
+<li>marks source nodes ready,</li>
+<li>records the graph in the active graph table.</li>
+</ol>
+<p>Admission is all-or-nothing. A rejected graph produces no partial execution.</p>
+<h3 id="42-ready-queue">4.2 Ready queue</h3>
+<p>Each engine class has a ready queue. A node is inserted when all input tokens
+are present and output space exists. The scheduler selects among ready nodes
+using:</p>
+<ol>
+<li>priority (higher first),</li>
+<li>graph age (older first),</li>
+<li>node age (older first),</li>
+<li>round-robin within equal priority.</li>
+</ol>
+<p>NXD-1 uses fixed priority plus round-robin aging. Product NUL-X may add
+deadline and energy-budget scheduling.</p>
+<h3 id="43-dispatch">4.3 Dispatch</h3>
+<p>A dispatch is a reservation:</p>
+<ul>
+<li>the input tokens are marked <code>CONSUMED</code>,</li>
+<li>output slots are reserved,</li>
+<li>the engine is marked busy,</li>
+<li>the node state becomes <code>RUNNING</code>.</li>
+</ul>
+<p>If the engine faults, the reservation is released, outputs are marked
+<code>POISON</code>, and the fault propagates. If the node completes, output tokens become
+<code>READY</code>, the engine is released, and dependents are re-evaluated.</p>
+<h3 id="44-multiple-consumers">4.4 Multiple consumers</h3>
+<p>For v0.1, an edge has one producer and one consumer. Fan-out is represented by
+multiple edges from the same output port. Each edge receives a copy of the
+token. Mutable shared tokens are not supported. A future revision may add
+reference-counted shared buffers, but v0.1 copies token records, not payload
+data.</p>
+<h3 id="45-long-running-operations">4.5 Long-running operations</h3>
+<p>A long operation must expose safe points at:</p>
+<ul>
+<li>a DMA burst boundary,</li>
+<li>a tile boundary,</li>
+<li>a graph-node boundary.</li>
+</ul>
+<p>The scheduler may cancel or preempt at a safe point. It must not interrupt an
+operation that cannot be restarted or rolled back.</p>
+<h2 id="5-memory-hazards">5. Memory hazards</h2>
+<p>Dataflow dependencies order tokens, not memory. A LOAD and a STORE to the same
+address have no implicit order unless the graph expresses it.</p>
+<p>NUL-D v0.1 uses three mechanisms:</p>
+<ol>
+<li><strong>Explicit memory edges.</strong> A memory-producing node connects to a
+   memory-consuming node.</li>
+<li><strong>Declared ranges.</strong> Each memory node declares read and write ranges in its
+   config block. The scheduler prevents concurrent dispatch of nodes whose
+   ranges conflict.</li>
+<li><strong>Fences.</strong> A FENCE node orders all prior memory operations in its graph
+   against later operations.</li>
+</ol>
+<h3 id="51-declared-range-record">5.1 Declared range record</h3>
+<p>A memory node's config block may contain an array of 16-byte range records:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Offset</th>
+<th style="text-align: right;">Width</th>
+<th>Field</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0x00</code></td>
+<td style="text-align: right;">64</td>
+<td><code>base</code></td>
+</tr>
+<tr>
+<td><code>0x08</code></td>
+<td style="text-align: right;">32</td>
+<td><code>length</code></td>
+</tr>
+<tr>
+<td><code>0x0C</code></td>
+<td style="text-align: right;">8</td>
+<td><code>flags</code>: bit 0 read, bit 1 write, bit 2 exclusive</td>
+</tr>
+<tr>
+<td><code>0x0D</code></td>
+<td style="text-align: right;">24</td>
+<td>reserved</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>length</code> is in bytes and must be non-zero. <code>base + length</code> must not overflow.
+The config block header, if present, is 16 bytes:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Offset</th>
+<th style="text-align: right;">Width</th>
+<th>Field</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0x00</code></td>
+<td style="text-align: right;">16</td>
+<td><code>config_version</code> = 1</td>
+</tr>
+<tr>
+<td><code>0x02</code></td>
+<td style="text-align: right;">16</td>
+<td><code>range_count</code></td>
+</tr>
+<tr>
+<td><code>0x04</code></td>
+<td style="text-align: right;">32</td>
+<td><code>range_table_offset</code></td>
+</tr>
+<tr>
+<td><code>0x08</code></td>
+<td style="text-align: right;">32</td>
+<td><code>opcode_config_size</code></td>
+</tr>
+<tr>
+<td><code>0x0C</code></td>
+<td style="text-align: right;">32</td>
+<td>reserved</td>
+</tr>
+</tbody>
+</table></div>
+<p>The range table is relative to <code>config_addr</code>. A node with no config block has
+no declared ranges and is treated as conflicting with every memory node unless
+it is a pure compute node with no memory operands.</p>
+<p>Range checking is conservative:</p>
+<ul>
+<li>If two ranges overlap and at least one is a write, the nodes are serialized.</li>
+<li>If a range is unknown, the node is treated as conflicting with all memory
+  nodes unless it is marked exclusive.</li>
+<li>A node may declare an exclusive scratchpad range that no other node can
+  access.</li>
+<li>The conflict check happens before dispatch. A node is not dispatched while an
+  older in-flight node has a conflicting range. A dispatched node therefore
+  never waits on a later conflicting node, which prevents a memory-induced
+  priority inversion or deadlock.</li>
+<li>A graph that cannot declare its ranges is rejected or serialized.</li>
+</ul>
+<p>NXD-1 does not implement a full address alias predictor. It relies on declared
+ranges and explicit edges.</p>
+<h2 id="6-completion-and-errors">6. Completion and errors</h2>
+<h3 id="61-completion-record">6.1 Completion record</h3>
+<p>The graph completion record is 32 bytes:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Offset</th>
+<th style="text-align: right;">Width</th>
+<th>Field</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0x00</code></td>
+<td style="text-align: right;">32</td>
+<td><code>graph_id</code></td>
+</tr>
+<tr>
+<td><code>0x04</code></td>
+<td style="text-align: right;">16</td>
+<td><code>status</code></td>
+</tr>
+<tr>
+<td><code>0x06</code></td>
+<td style="text-align: right;">16</td>
+<td><code>error_node</code></td>
+</tr>
+<tr>
+<td><code>0x08</code></td>
+<td style="text-align: right;">32</td>
+<td><code>completed_nodes</code></td>
+</tr>
+<tr>
+<td><code>0x0C</code></td>
+<td style="text-align: right;">32</td>
+<td><code>total_nodes</code></td>
+</tr>
+<tr>
+<td><code>0x10</code></td>
+<td style="text-align: right;">64</td>
+<td><code>cycles</code></td>
+</tr>
+<tr>
+<td><code>0x18</code></td>
+<td style="text-align: right;">32</td>
+<td><code>energy_uJ</code></td>
+</tr>
+<tr>
+<td><code>0x1C</code></td>
+<td style="text-align: right;">32</td>
+<td>reserved</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>cycles</code> and <code>energy_uJ</code> are platform counters, not guarantees. A graph
+completes when all sink nodes have completed and all output writes are visible.</p>
+<p>NUL-D writes this record to the graph header's <code>completion_addr</code>. NUL-XE writes
+the standard 32-byte descriptor completion record to the CQ. Both records are
+required for an NDP LAUNCH: the graph record carries graph statistics, and the
+CQ record carries the descriptor status. <code>NO_COMPLETION</code> suppresses only the CQ
+success record; the graph record is always written.</p>
+<h3 id="62-error-propagation">6.2 Error propagation</h3>
+<p>A node fault:</p>
+<ol>
+<li>marks the node <code>FAULTED</code>,</li>
+<li>marks its outputs <code>POISON</code>,</li>
+<li>cancels dependent nodes that have not started,</li>
+<li>allows independent subgraphs to continue only if the graph flags permit
+   partial completion,</li>
+<li>writes a completion record with <code>status=FAULT</code>, <code>error_node</code>, and the fault
+   code.</li>
+</ol>
+<p>By default, a fault cancels the whole graph. Partial completion is opt-in and
+must be reported explicitly.</p>
+<h3 id="63-cancellation">6.3 Cancellation</h3>
+<p>Cancellation:</p>
+<ol>
+<li>stops admitting new nodes,</li>
+<li>stops dispatching ready nodes,</li>
+<li>allows in-flight nodes to reach a safe point,</li>
+<li>drains or poisons tokens,</li>
+<li>writes <code>CANCELED</code> completion,</li>
+<li>releases reserved resources.</li>
+</ol>
+<p>Cancellation must be idempotent. A second cancel request has no effect.</p>
+<h3 id="64-resource-exhaustion">6.4 Resource exhaustion</h3>
+<ul>
+<li>Token pool exhaustion blocks dispatch; it does not drop tokens.</li>
+<li>Output-buffer exhaustion blocks the producing node.</li>
+<li>Engine exhaustion queues ready nodes.</li>
+<li>Queue exhaustion is reported to NUL-XE as <code>NO_RESOURCE</code>.</li>
+<li>A graph that cannot make progress because all engines are blocked by
+  lower-priority graphs is a scheduler defect, not a deadlock; aging must
+  prevent it.</li>
+<li>Because v0.1 graphs are acyclic and resources are reserved before dispatch,
+  a true dependency deadlock is not possible. A memory-ordering deadlock is
+  prevented by conservative range serialization.</li>
+</ul>
+<h2 id="7-synchronization">7. Synchronization</h2>
+<ul>
+<li>Graph-internal ordering uses tokens.</li>
+<li>Graph-external ordering uses NUL-XE <code>NSY</code> descriptors and NUL-R fences.</li>
+<li>A <code>BARRIER</code> node waits for all inputs and releases all outputs together.</li>
+<li>A <code>FENCE</code> node orders memory operations within the graph.</li>
+<li>A graph completion is visible to NUL-R through the CQ record and an acquire
+  fence.</li>
+<li>Semaphores and events are NUL-XE <code>NSY</code> operations, not graph nodes, so that
+  they can synchronize across graphs and CPUs.</li>
+</ul>
+<h2 id="8-security-and-isolation">8. Security and isolation</h2>
+<ul>
+<li>A graph belongs to one NUL-XE context; NUL-XE checks the header's
+  <code>context_id</code> against the launching context.</li>
+<li>All graph addresses are validated against that context's windows by NUL-XE
+  before dispatch. NUL-D re-checks internal consistency but is not the isolation
+  boundary.</li>
+<li>The graph header, node table, edge table, and config blocks are immutable
+  while the graph is active; software must not modify them after the doorbell.
+  The token pool is mutable and is owned by NUL-D for the duration of the graph.</li>
+<li>A graph cannot reference another context's completion record or token pool.</li>
+<li>A node's engine mask is the intersection of the descriptor mask and the
+  context's allowed mask.</li>
+<li>A fault record must not disclose another context's data.</li>
+<li>Debug access to graph state requires debug authentication and context
+  permission.</li>
+</ul>
+<h2 id="9-comparison-with-cpu-execution">9. Comparison with CPU execution</h2>
+<p>Dataflow is not automatically more efficient. Phase 2 must compare a dataflow
+implementation with a matched CPU implementation of the same workload.</p>
+<p>The experiment must hold constant:</p>
+<ul>
+<li>input data and output tolerances,</li>
+<li>memory traffic accounting,</li>
+<li>clock and power constraints,</li>
+<li>compiler optimization level,</li>
+<li>measurement boundary,</li>
+<li>warm-up and repetition count.</li>
+</ul>
+<p>Metrics:</p>
+<ul>
+<li>execution time,</li>
+<li>energy per completed operation,</li>
+<li>energy per task,</li>
+<li>average and peak power,</li>
+<li>memory traffic,</li>
+<li>scheduler occupancy and engine utilization,</li>
+<li>token traffic,</li>
+<li>area estimate.</li>
+</ul>
+<p>A dataflow win is credible only if it survives the same memory system and the
+same measurement boundary. If the CPU path is better for a workload, the
+runtime must be able to choose it.</p>
+<h2 id="10-verification-requirements">10. Verification requirements</h2>
+<ul>
+<li>Graph parser tests for every header/table field and boundary.</li>
+<li>Cycle detection and rejection tests.</li>
+<li>Admission-limit tests.</li>
+<li>Token lifecycle tests: produce, consume, poison, cancel, reuse.</li>
+<li>Fan-out copy tests.</li>
+<li>Memory-range conflict and serialization tests.</li>
+<li>Fault propagation and partial-completion tests.</li>
+<li>Cancellation at each safe point.</li>
+<li>Scheduler priority, aging, and starvation tests.</li>
+<li>Randomized graph tests against a reference interpreter.</li>
+<li>Formal properties: no token double-consume, no output overwrite, acyclic
+  admission, and bounded resource use.</li>
+</ul>
+<h2 id="11-open-issues">11. Open issues</h2>
+<ul>
+<li>The graph binary format is a simulator format, not a final compiler ABI.</li>
+<li>Fan-out copies token records; large payload sharing is not specified.</li>
+<li>Cyclic graphs and feedback are deferred.</li>
+<li>The memory-range conflict model is conservative and may serialize too much.</li>
+<li>The energy model is not implemented.</li>
+<li>The NXD-1 tile's PE count and local buffer size are area-gated.</li>
+<li>The comparison baseline and workloads are not selected.</li>
+</ul></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

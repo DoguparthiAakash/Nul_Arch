@@ -1,0 +1,334 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NUL-XE class-extension annex and unified-SoC boundary proposal: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../../index.html">Overview</a><a href="../../architecture.html">Architecture</a><a href="../../isa.html">ISA</a><a href="../../resilience.html">Resilience</a><a href="../../silicon.html">Silicon</a><a href="../../verification.html">Verification</a><a href="../../roadmap.html">Roadmap</a><a href="../../docs/index.html" aria-current=page>Docs</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../../docs/index.html">All documents</a></p><h1 id="nul-xe-class-extension-annex-and-unified-soc-boundary-proposal">NUL-XE class-extension annex and unified-SoC boundary proposal</h1>
+<p><strong>Status:</strong> Proposal, Draft 0.1. <strong>Not part of the Phase 1 approval baseline and not normative.</strong> No Phase 1 document was edited.
+<strong>Evidence label:</strong> Specified (proposed text). Nothing here is Modeled, Implemented, Verified, Synthesized, Fabricated or Measured. No performance, power, area, security or capability claims.
+<strong>Date:</strong> 2026-12-05
+<strong>Addresses:</strong> the blockers listed against <code>NUL_X_PRODUCT_ARCHITECTURE.md</code> Part II: (1) NUL-N/NUL-G naming, (2) NUL-XE class extension, (3) NUL-S, (4) isolation and coherence layering, (5) product NUL-E, (6) NUL-V/NUL-T boundary.
+<strong>Depends on:</strong> <code>NUL_XE_SPEC.md</code> rev 1.0, <code>DATAFLOW_ARCHITECTURE.md</code> rev 1.0, <code>SYSTEM_ARCHITECTURE.md</code> rev 1.0, <code>POWER_ARCHITECTURE.md</code>, <code>MEMORY_ARCHITECTURE.md</code>, <code>NUL_X_PRODUCT_ARCHITECTURE.md</code> Draft 0.4, and <code>docs/reports/SPEC_REVISION_PROPOSAL.md</code>.</p>
+<h2 id="1-key-observation-most-new-blocks-need-no-new-class">1. Key observation: most new blocks need no new class</h2>
+<p>NUL-XE 1.0 already defines two accelerator classes that match the proposed blocks:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>NUL-XE 1.0 class</th>
+<th>Opcodes</th>
+<th>Owner in the unified SoC</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>NVX</code> (3)</td>
+<td><code>VADD</code>, <code>VMUL</code>, <code>VFMA</code>, <code>PERMUTE</code>, <code>REDUCE</code>, <code>MASK</code></td>
+<td><strong>NUL-V</strong> (vector/SIMD, Phase 4)</td>
+</tr>
+<tr>
+<td><code>NMX</code> (4)</td>
+<td><code>GEMM</code>, <code>CONV</code>, <code>ATTENTION</code>, <code>QUANTIZE</code>, <code>DEQUANTIZE</code></td>
+<td><strong>NUL-T</strong> (dense tensor, Part II)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Proposed rule (<strong>DR-24</strong>): NUL-T is the engine behind <code>NMX</code>, and NUL-V is the engine behind <code>NVX</code>. This settles the NUL-V/NUL-T boundary: <strong>vector element-wise, permute and reduction work goes to NUL-V; matrix and tensor contraction goes to NUL-T.</strong> NUL-D remains the irregular dataflow engine reached through <code>NDP</code>. A graph node may target either engine through its <code>engine_class</code>.</p>
+<p>Consequence: only three genuinely new command domains remain, GPU compute, media sessions and security operations. Those need new classes (section 4).</p>
+<h2 id="2-block-naming-resolves-the-nul-n-nul-g-overload">2. Block naming (resolves the NUL-N / NUL-G overload)</h2>
+<p>Phase 1 names <strong>NUL-N</strong> (neural complex) and <strong>NUL-G</strong> (graphics/media complex) but never specifies either (<code>NUL_XE_SPEC.md</code> §1 excludes their internal microarchitecture; NUL-N appears only as engine-mask bit 4 and dataflow engine class 4). Part II narrows them. Two options:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Change</th>
+<th>Risk</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>A. Re-partition (recommended)</strong></td>
+<td>Retire the unspecified NUL-N name in favour of NUL-T; narrow NUL-G to GPU; add NUL-M (media) and NUL-S (security). Edit <code>SYSTEM_ARCHITECTURE.md</code> §4, <code>NUL_XE_SPEC.md</code> §4.6, <code>DATAFLOW_ARCHITECTURE.md</code> §3.5, <code>POWER_ARCHITECTURE.md</code> §2.2.</td>
+<td>Requires approval; edits a frozen name. Safe because the retired block was never specified or implemented.</td>
+</tr>
+<tr>
+<td>B. Keep Phase 1 names, add new ones</td>
+<td>Keep NUL-N and NUL-G; call the new blocks NUL-T, NUL-GPU, NUL-M, NUL-S.</td>
+<td>NUL-N and NUL-G stay as empty placeholders and the two vocabularies coexist.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Option A requires these exact edits (proposed text, not yet applied):</p>
+<ol>
+<li><code>SYSTEM_ARCHITECTURE.md</code> §4 product configuration list. Replace</li>
+</ol>
+<blockquote>
+<ul>
+<li>NUL-N neural complex,</li>
+</ul>
+</blockquote>
+<p>with <code>- NUL-T tensor complex (with NUL-D, the system NPU),</code> and replace</p>
+<blockquote>
+<ul>
+<li>NUL-G graphics/media complex,</li>
+</ul>
+</blockquote>
+<p>with <code>- NUL-G GPU complex, NUL-M media complex and NUL-S security complex,</code>.
+2. <code>NUL_XE_SPEC.md</code> §4.6 engine mask: bit 4 name <code>NUL-N</code> becomes <code>NUL-T</code>; add bit 7 <code>NUL-G</code>, bit 8 <code>NUL-M</code>, bit 9 <code>NUL-S</code>; bits 10-31 remain reserved. Bit 4 keeps its position and meaning ("neural/matrix engine"), so this is a rename of an unspecified block, not a reinterpretation of an implemented field (<code>NUL_XE_SPEC.md</code> §10).
+3. <code>DATAFLOW_ARCHITECTURE.md</code> §3.5 engine classes: class 4 <code>NUL-N</code> becomes <code>NUL-T</code>; classes 7 <code>NUL-G</code>, 8 <code>NUL-M</code> are reserved and return <code>NOT_SUPPORTED</code> in v0.1.
+4. <code>POWER_ARCHITECTURE.md</code> §2.2: <code>PD_NPU</code> ("Neural/vector") splits into <code>PD_T</code> (tensor) and <code>PD_V</code> (vector); <code>PD_GPU</code> ("Graphics/media") becomes <code>PD_G</code> (GPU) with new <code>PD_M</code> (media) and <code>PD_S</code> (security, on or beside <code>PD_AON</code>). This is DR-21; its table revision should be written once, with these names.</p>
+<p>Until approved, the Phase 1 names remain normative.</p>
+<h2 id="3-class-registry-resolves-the-nul-xe-extension-gap">3. Class registry (resolves the NUL-XE extension gap)</h2>
+<p><code>NUL_XE_SPEC.md</code> §10 says “a future extension must use a new class or opcode, not a reinterpretation of an existing field.” The <code>class</code> field is 8 bits, so the registry below fits without a layout change.</p>
+<h3 id="31-class-number-ranges">3.1 Class number ranges</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th style="text-align: right;">Range</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;"><code>0x00</code></td>
+<td>Invalid; returns <code>BAD_CLASS</code></td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x01-0x08</code></td>
+<td>Core classes defined by NUL-XE 1.0 (NGR, NDP, NVX, NMX, NMT, NPR, NSY, NDB)</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x09-0x0F</code></td>
+<td>Reserved for core classes in a later NUL-XE revision</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x10-0x7F</code></td>
+<td><strong>Registered extension classes</strong>, allocated by this annex and its successors</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x80-0xFF</code></td>
+<td>Implementation-private; never interoperable; returns <code>BAD_CLASS</code> unless the implementation defines them</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="32-proposed-registrations">3.2 Proposed registrations</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Class</th>
+<th style="text-align: right;">Value</th>
+<th>Block</th>
+<th style="text-align: right;">Engine mask bit</th>
+<th>Payload model</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>NGX</code></td>
+<td style="text-align: right;"><code>0x10</code></td>
+<td>NUL-G (GPU compute)</td>
+<td style="text-align: right;">7</td>
+<td>Indirect</td>
+<td>Proposed</td>
+</tr>
+<tr>
+<td><code>NMV</code></td>
+<td style="text-align: right;"><code>0x11</code></td>
+<td>NUL-M (media sessions)</td>
+<td style="text-align: right;">8</td>
+<td>Indirect</td>
+<td>Proposed</td>
+</tr>
+<tr>
+<td><code>NSE</code></td>
+<td style="text-align: right;"><code>0x12</code></td>
+<td>NUL-S (security operations)</td>
+<td style="text-align: right;">9</td>
+<td>Direct, secure windows only</td>
+<td>Proposed</td>
+</tr>
+</tbody>
+</table></div>
+<p>Opcodes (exploration level, to be frozen only after the block specifications exist):</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Class</th>
+<th>Opcodes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>NGX</code></td>
+<td><code>0x01 SUBMIT</code> (run a command buffer), <code>0x02 QUERY</code>, <code>0x03 CANCEL</code></td>
+</tr>
+<tr>
+<td><code>NMV</code></td>
+<td><code>0x01 SESSION_CREATE</code>, <code>0x02 SESSION_DESTROY</code>, <code>0x03 SUBMIT_FRAME</code>, <code>0x04 QUERY</code></td>
+</tr>
+<tr>
+<td><code>NSE</code></td>
+<td><code>0x01 QUERY_LIFECYCLE</code>, <code>0x02 VERIFY_IMAGE</code>, <code>0x03 DERIVE_KEY_HANDLE</code>, <code>0x04 ATTEST</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="33-payload-models">3.3 Payload models</h3>
+<ul>
+<li><strong>Direct:</strong> the operation is fully described by the 128-byte descriptor fields, as for every NUL-XE 1.0 class.</li>
+<li><strong>Indirect:</strong> <code>src0_addr</code> points to a block-specific <strong>command buffer</strong> and <code>dim0</code> is its byte length. NUL-XE validates the pointer and length against the context windows, treats the buffer as opaque, and passes it to the target block. The block's own command processor parses it. A GPU command stream, a media session description or a bitstream does not fit 128 bytes, so this is the only workable form for <code>NGX</code> and <code>NMV</code>.</li>
+<li>An Indirect payload is <strong>not trusted</strong> to carry addresses safely. Every memory access the block makes from it passes through the IOMMU (section 6); NUL-XE's coarse check is defence in depth, not the isolation boundary, for these classes.</li>
+</ul>
+<h3 id="34-versioning-and-discovery">3.4 Versioning and discovery</h3>
+<ul>
+<li><strong>Version:</strong> register classes in NUL-XE <code>1.1</code> (<code>version_minor = 1</code>, <code>version_major = 1</code>). <code>NUL_XE_SPEC.md</code> §10 already lets a descriptor carry a minor version lower than or equal to the implementation's, so a 1.0 driver keeps working on a 1.1 device.</li>
+<li><strong>Backward behaviour:</strong> a 1.0 implementation returns <code>BAD_CLASS</code> for <code>0x10-0x7F</code>; a 1.1 implementation that lacks a given block returns <code>NOT_SUPPORTED</code> for that class (<code>NUL_XE_SPEC.md</code> §4.4, after the SF-3 wording fix).</li>
+<li><strong>Discovery:</strong> <code>CAPABILITIES0</code> bits 0-7 cover classes 1-8 only. Add four read-only 32-bit registers <code>CLASS_CAP0..3</code> at global offsets <code>0xF100-0xF10C</code>, a 128-bit bitmap where bit <em>n</em> of the 128 set means class <code>0x10 + n</code> is implemented; add <code>OPCODE_CAP_&lt;class&gt;</code> at <code>0xF120 + 4*n</code> (one word per class <code>0x10 + n</code>, bit <em>k</em> = opcode <em>k+1</em>). Offsets between the context area and <code>0xF000</code> stay reserved, and <code>0xF100</code> lies in the global area (<code>NUL_XE_SPEC.md</code> §5.7).</li>
+<li><strong>Registration process:</strong> a new class value is allocated only by a numbered decision record that names the block, its owner, its payload model, its isolation rules and its verification plan.</li>
+</ul>
+<h2 id="4-command-processor-architecture-for-the-new-classes">4. Command-processor architecture for the new classes</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Description</th>
+<th>Assessment</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A. NUL-XE parses everything</td>
+<td>The central command processor understands every class</td>
+<td>Rejected: NUL-XE becomes a GPU/media driver in hardware and its validation logic grows without bound</td>
+</tr>
+<tr>
+<td><strong>B. NUL-XE front end, block-local command processors (recommended)</strong></td>
+<td>NUL-XE validates the 128-byte descriptor, windows, privilege and dependencies, then forwards to the block, which parses an Indirect buffer itself</td>
+<td>Keeps NUL-XE small and uniform; block parsers sit behind the IOMMU</td>
+</tr>
+<tr>
+<td>C. Per-block queues, no NUL-XE</td>
+<td>Each block has its own doorbell and rings</td>
+<td>Rejected: loses the single command, isolation and completion model that Part II states</td>
+</tr>
+</tbody>
+</table></div>
+<p>Option B requires one fixed <strong>block interface</strong> (to be specified): descriptor handoff, completion/error return with the NUL-XE status codes, cancel at a safe point, and a quiesce/reset handshake used by <code>NUL_XE_SPEC.md</code> §8 and §7.3.</p>
+<h2 id="5-nul-s-minimum-architecture-before-any-claim-about-cr-24">5. NUL-S: minimum architecture before any claim about CR-24</h2>
+<p>The Part II text names NUL-S but no design. Before NUL-S can support a claim that addresses the product counterpart of CR-24 (secure boot; NXD-1 stays open), it needs at least these specified items. Each is a checklist entry for a later <code>NUL_S_ARCHITECTURE.md</code>, not a design:</p>
+<ol>
+<li>Root of trust: immutable boot ROM, its contents and the public-key or hash it anchors.</li>
+<li>Key hierarchy: device root key, derived keys, who may derive, and which keys never leave NUL-S.</li>
+<li>Key and fuse storage: OTP/e-fuse map, anti-rollback counters, and what is readable by which privilege.</li>
+<li>Lifecycle state machine: states (for example blank, provisioned, secured, debug-open, returned) and the legal transitions with who authorizes each.</li>
+<li>Boot chain: stages, signature format and algorithm, measured-boot register set, failure behaviour.</li>
+<li>Debug authentication: how JTAG/debug is gated per lifecycle state (<code>SECURITY_ARCHITECTURE.md</code> debug rules).</li>
+<li>Attestation format: what is measured, signing key, replay protection.</li>
+<li>Secure-world boundary: which NUL-XE contexts and windows are secure, and how <code>NSE</code> descriptors are accepted (secure windows only, <code>SECURE</code> flag, privilege 3).</li>
+<li>Side-channel and fault-injection scope: stated threat model and what is explicitly out of scope.</li>
+<li>Random-number source and its health tests.</li>
+</ol>
+<p>No security claim is permitted for NUL-S until items 1-8 are specified and verified.</p>
+<h2 id="6-isolation-translation-and-coherence-layering">6. Isolation, translation and coherence layering</h2>
+<p>Today three mechanisms overlap with no stated order. Proposed layering, from software down to memory (<strong>DR-26</strong>):</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>Mechanism</th>
+<th>Enforces</th>
+<th>Keyed by</th>
+<th>Trusted?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>NUL-XE context windows (<code>NUL_XE_SPEC.md</code> §7.1)</td>
+<td>Declared descriptor addresses, privilege, security domain, engine mask: <em>coarse, early rejection</em></td>
+<td><code>context_id</code></td>
+<td>Part of the command path</td>
+</tr>
+<tr>
+<td>2</td>
+<td><strong>IOMMU</strong> (RISC-V IOMMU baseline; <code>CAPABILITIES2</code> bit 1)</td>
+<td><strong>Every</strong> DMA and block-initiated access: translation and per-page permission. <em>This is the isolation boundary on the product SoC</em></td>
+<td>device ID + process ID (PASID)</td>
+<td>Hardware root</td>
+</tr>
+<tr>
+<td>3</td>
+<td>NUL-Fabric tagging</td>
+<td>Carries block ID, <code>context_id</code> and security metadata on every request; the block's network interface, not the block's software, sets the tag</td>
+<td>block ID</td>
+<td>Hardware</td>
+</tr>
+<tr>
+<td>4</td>
+<td>System-level cache (SLC)</td>
+<td>Coherence/caching behaviour only; never grants access</td>
+<td>none</td>
+<td>Not a security layer</td>
+</tr>
+</tbody>
+</table></div>
+<p>Rules:</p>
+<ol>
+<li><strong>Address spaces.</strong> With no IOMMU (NXD-1) descriptor and window addresses are physical. With an IOMMU they are IOVAs, and NUL-XE window checks run on IOVAs before translation.</li>
+<li><strong>Context mapping.</strong> Each NUL-XE context owns exactly one PASID, equal to its <code>ASID</code> register. The fabric tag (block ID, <code>context_id</code>) selects the IOMMU device/process context. A request whose tag does not match a programmed context faults and is dropped.</li>
+<li><strong>Defence in depth.</strong> For Direct classes layer 1 and layer 2 must agree; layer 2 always wins. For Indirect classes layer 2 alone is authoritative, because the command buffer is opaque to NUL-XE.</li>
+<li><strong>Faults.</strong> An IOMMU fault terminates the descriptor with <code>FAULT</code> (<code>fault_code</code> = IOMMU, <code>fault_info</code> = fault reason), cancels dependents, and never discloses another context's data (<code>DATAFLOW_ARCHITECTURE.md</code> §8).</li>
+<li><strong>Coherence.</strong> CPU cluster agents are hardware-coherent. Accelerator agents are <strong>non-coherent unless a block specification states I/O-coherent</strong> (U-30). For a non-coherent block the <strong>driver</strong> performs cache maintenance with the <code>Zicbom</code> instructions already in the NUL-P profile:</li>
+<li>before the doorbell: <code>cbo.clean</code> (or <code>cbo.flush</code>) every dirty line of every input range;</li>
+<li>after the completion is observed (acquire): <code>cbo.inval</code> every output range before the CPU reads it.
+   <code>FENCE_BEFORE</code>/<code>FENCE_AFTER</code> order accelerator-side memory operations and the completion record only; they do <strong>not</strong> clean or invalidate CPU caches. Accelerator writes are non-allocating in the SLC unless the block is marked I/O-coherent.</li>
+<li><strong>Reset and context switch.</strong> The window/range cache flush in <code>NUL_XE_SPEC.md</code> §7.3 step 7 extends to an IOMMU PASID invalidation and a block quiesce before a PASID is reused.</li>
+</ol>
+<h2 id="7-items-outside-this-annex-recorded-not-solved-here">7. Items outside this annex (recorded, not solved here)</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Item</th>
+<th>Why it matters</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>U-37</td>
+<td><strong>Product NUL-E core.</strong> Phase 1 specifies only the NUL-E0 demonstrator (<code>NXD1_SPEC.md</code>); the product configuration lists four NUL-E cores with a shared L2 but there is no product NUL-E microarchitecture, ISA profile or interface</td>
+<td>The big/little pair in Part II has no little core</td>
+</tr>
+<tr>
+<td>U-38</td>
+<td><strong>NUL-MC owner and spec.</strong> The memory controller and SLC are listed in Part II with no owner, decision record or interface</td>
+<td>Cache maintenance and IOMMU placement depend on it</td>
+</tr>
+<tr>
+<td>U-39</td>
+<td><strong>VP9 patent status.</strong> Part II calls AV1/VP9 “royalty-free”; treat VP9 as <strong>unverified</strong> until the legal review in U-35</td>
+<td>Contradicts the evidence rule if stated as fact</td>
+</tr>
+<tr>
+<td>U-40</td>
+<td><strong>Block interface specification</strong> between NUL-XE and a block-local command processor (section 4)</td>
+<td>Needed before any <code>NGX</code>/<code>NMV</code> opcode is frozen</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="8-proposed-decisions-to-add-to-docsdecisionsmd-if-approved">8. Proposed decisions (to add to <code>docs/DECISIONS.md</code> if approved)</h2>
+<p><strong>DR-24: NUL-T is the NMX engine; NUL-V is the NVX engine.</strong> <em>Context:</em> NUL-XE 1.0 already defines the NMX and NVX classes. <em>Decision:</em> no new class for tensor or vector work; the NUL-V/NUL-T boundary follows the class boundary. <em>Alternatives:</em> a separate <code>NTN</code> class. <em>Consequences:</em> smaller class space; NMX must be fully specified before NUL-T RTL. <em>Status:</em> Proposed.</p>
+<p><strong>DR-25: Class registry and NUL-XE 1.1.</strong> <em>Context:</em> the frozen 1.0 class space has no extension mechanism beyond the <code>class</code> byte. <em>Decision:</em> registered classes <code>0x10-0x7F</code>, minor version 1.1, <code>CLASS_CAP</code>/<code>OPCODE_CAP</code> discovery registers, allocation by decision record. <em>Alternatives:</em> a major-version bump; private classes only. <em>Consequences:</em> a 1.0 driver stays compatible; a registry must be maintained. <em>Status:</em> Proposed.</p>
+<p><strong>DR-26: Isolation layering.</strong> <em>Decision:</em> the IOMMU is the authoritative isolation boundary on the product SoC; NUL-XE windows are early rejection; fabric tags are set by hardware; the SLC grants nothing; non-coherent accelerators use driver-managed <code>Zicbom</code> maintenance. <em>Alternatives:</em> hardware-managed coherence for every block (DR-20 alternative). <em>Consequences:</em> simpler hardware, more driver responsibility. <em>Status:</em> Proposed.</p>
+<p><strong>DR-27: Block-local command processors behind a NUL-XE front end.</strong> <em>Decision:</em> Indirect command buffers for <code>NGX</code> and <code>NMV</code>; one fixed block interface (U-40). <em>Alternatives:</em> section 4 options A and C. <em>Status:</em> Proposed.</p>
+<p><strong>DR-28: Block naming (option A).</strong> <em>Decision:</em> NUL-N is retired in favour of NUL-T; NUL-G is the GPU; NUL-M and NUL-S are new; engine-mask bit 4 is renamed, bits 7-9 allocated, power domains <code>PD_T/PD_V/PD_G/PD_M/PD_S</code>. <em>Alternatives:</em> option B. <em>Status:</em> Proposed.</p>
+<h2 id="9-application-order-if-approved">9. Application order if approved</h2>
+<ol>
+<li>Decide DR-28 (naming) first; every other edit uses its names.</li>
+<li>Apply the <code>SPEC_REVISION_PROPOSAL.md</code> findings that change enums or layouts (SF-1, SF-11, SF-13) together with SF-17 from <code>SPEC_REVISION_REVIEW.md</code> as NUL-XE/NUL-D 1.1.</li>
+<li>Add the class registry and discovery registers (DR-25), then the block interface (U-40).</li>
+<li>Write <code>NUL_S_ARCHITECTURE.md</code> against section 5, and the NUL-E, NUL-MC and IOMMU specifications (U-37, U-38).</li>
+<li>Update the models: engine-mask bit names, class registry, <code>NGX</code>/<code>NMV</code>/<code>NSE</code> returning <code>NOT_SUPPORTED</code> until their blocks are specified.</li>
+</ol></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

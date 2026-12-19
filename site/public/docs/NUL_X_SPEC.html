@@ -1,0 +1,1089 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NUL-X architecture specification: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../index.html">Overview</a><a href="../architecture.html">Architecture</a><a href="../isa.html">ISA</a><a href="../resilience.html">Resilience</a><a href="../silicon.html">Silicon</a><a href="../verification.html">Verification</a><a href="../roadmap.html">Roadmap</a><a href="../docs/index.html" aria-current=page>Docs</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../docs/index.html">All documents</a></p><h1 id="nul-x-architecture-specification">NUL-X architecture specification</h1>
+<p>Revision 0.1, 2026-12-02.</p>
+<p>Status: <strong>architecture specification only</strong>. No NUL-X RTL, model, compiler,
+FPGA build, layout, or silicon exists yet. Every capability in this document
+is a requirement or a design target until it passes the evidence gates in
+<a href="../docs/ROADMAP.html">ROADMAP.md</a>.</p>
+<p>This is the Phase 0 concept document, revision 0.1. The Phase 1 set in
+<a href="https://github.com/DoguparthiAakash/Nul_Arch/blob/main/docs/architecture"><code>architecture/</code></a> and <a href="https://github.com/DoguparthiAakash/Nul_Arch/blob/main/docs/specifications"><code>specifications/</code></a> is
+normative where it differs; this document is retained as the original concept
+and decision history.</p>
+<h2 id="1-purpose">1. Purpose</h2>
+<p>NUL-X is a new heterogeneous computing architecture derived from the lessons of
+the NUL V0/V1 prototype, not a small extension of it.</p>
+<p>The intended differentiation is:</p>
+<blockquote>
+<p><strong>Dataflow-first execution + memory-local computation + energy-budgeted
+heterogeneous processing.</strong></p>
+</blockquote>
+<p>The optimization target is useful work per joule, not peak clock frequency,
+transistor count, core count, or synthetic TOPS. Sustained performance inside a
+controlled thermal and power envelope is the primary system metric.</p>
+<h2 id="2-goals">2. Goals</h2>
+<p>NUL-X must eventually support:</p>
+<ul>
+<li>laptops, desktops, and workstations,</li>
+<li>local AI training and inference,</li>
+<li>scientific and technical computing,</li>
+<li>computer vision,</li>
+<li>graphics and multimedia,</li>
+<li>embedded, edge, and industrial systems,</li>
+<li>high-performance parallel workloads.</li>
+</ul>
+<p>The architecture must scale across products without requiring a different
+programming model for every configuration.</p>
+<h2 id="3-non-goals-for-the-first-implementation">3. Non-goals for the first implementation</h2>
+<p>The first silicon demonstrator, NXD-1, will not include:</p>
+<ul>
+<li>a full performance CPU cluster,</li>
+<li>a large neural accelerator,</li>
+<li>a complete GPU,</li>
+<li>production multimedia IP,</li>
+<li>a high-speed LPDDR/HBM PHY,</li>
+<li>advanced packaging,</li>
+<li>a full operating-system ecosystem,</li>
+<li>commercial-class or leading-edge-node performance.</li>
+</ul>
+<p>NUL-X is also not an ARM-compatible architecture. NUL-R uses RISC-V compatibility
+for the management and general-purpose execution environment. NUL-XE is the
+NUL-specific heterogeneous interface. NUL V0/V1 remains an independent legacy
+baseline.</p>
+<h2 id="4-evidence-rules">4. Evidence rules</h2>
+<p>Every claim must be labeled as one of:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Label</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Specified</td>
+<td>Written requirement or interface</td>
+</tr>
+<tr>
+<td>Modeled</td>
+<td>Reproduced in a functional or performance model</td>
+</tr>
+<tr>
+<td>Implemented</td>
+<td>RTL exists and passes lint/unit tests</td>
+</tr>
+<tr>
+<td>Verified</td>
+<td>Passes the relevant regression, formal, or equivalence gate</td>
+</tr>
+<tr>
+<td>Synthesized</td>
+<td>Has a gate-level netlist and timing/area report</td>
+</tr>
+<tr>
+<td>Fabricated</td>
+<td>Has a manufactured die</td>
+</tr>
+<tr>
+<td>Measured</td>
+<td>Has silicon measurement data</td>
+</tr>
+</tbody>
+</table></div>
+<p>A lower label must never be presented as a higher one. Simulation cycles are
+not timing. Estimated power is not measured power. A GDSII is not a product.</p>
+<h2 id="5-system-overview">5. System overview</h2>
+<pre><code>+--------------------------------------------------------------------------------+
+|                              NUL-X SoC                                         |
+|                                                                                |
+|  +----------------------+   +----------------------------------------------+  |
+|  | NX-01 Control        |   | NX-02 Compute                                |  |
+|  |  NUL-R management    |   |  NUL-E efficiency cores                      |  |
+|  |  boot / interrupts   |   |  NUL-P performance cores                     |  |
+|  |  timers / watchdog   |   |  register files, caches, MMU                 |  |
+|  |  secure boot / debug |   +----------------------------------------------+  |
+|  +----------------------+                                                       |
+|                                                                                |
+|  +----------------------+   +----------------------------------------------+  |
+|  | NX-03 Vector         |   | NX-04 Neural                                 |  |
+|  |  SIMD / FP / FMA     |   |  matrix, quantize, activations, DMA           |  |
+|  +----------------------+   +----------------------------------------------+  |
+|                                                                                |
+|  +----------------------+   +----------------------------------------------+  |
+|  | NX-05 Dataflow       |   | NX-06 Graphics / Media                       |  |
+|  |  graph, tokens,      |   |  2D, display, image, video, DSP               |  |
+|  |  dependency, dispatch|   |  shader engine later                          |  |
+|  +----------------------+   +----------------------------------------------+  |
+|                                                                                |
+|  +----------------------+   +----------------------------------------------+  |
+|  | NX-07 Memory         |   | NX-08 Unified Fabric                         |  |
+|  |  L1/L2/L3, SRAM,     |   |  packet NoC, QoS, credits, CDC                |  |
+|  |  DRAM, IOMMU, ECC    |   |  request/response channels                    |  |
+|  +----------------------+   +----------------------------------------------+  |
+|                                                                                |
+|  +----------------------------------------------------------------------------+ |
+|  | NX-09 System: EPM, clock/reset, thermal, security, crypto, RNG, debug, I/O | |
+|  +----------------------------------------------------------------------------+ |
++--------------------------------------------------------------------------------+
+</code></pre>
+<p>The CPU complexes are not the only compute engines. NUL-X treats scalar CPUs,
+vector units, matrix engines, and dataflow tiles as peers that receive work
+through a common command and memory system.</p>
+<h2 id="6-nx-01-nul-control-complex">6. NX-01: NUL Control Complex</h2>
+<p>Responsibilities:</p>
+<ul>
+<li>RISC-V-compatible management processor (NUL-R),</li>
+<li>boot ROM and boot controller,</li>
+<li>interrupt controller,</li>
+<li>timers and watchdog,</li>
+<li>configuration and capability registers,</li>
+<li>performance counters,</li>
+<li>secure boot and root of trust,</li>
+<li>system management,</li>
+<li>hardware error reporting,</li>
+<li>debug and trace access.</li>
+</ul>
+<p>The control complex must remain available when the compute, vector, neural,
+and graphics domains are clock-gated or power-gated.</p>
+<h3 id="61-nul-r-profile">6.1 NUL-R profile</h3>
+<p>NUL-R is the RISC-V-compatible control and general-purpose architecture. The
+exact ratified profile must be pinned in Phase 1. The candidate for the first
+implementation is:</p>
+<ul>
+<li>RV64GC: base integer, multiply/divide, atomics, single/double floating point,
+  compressed instructions,</li>
+<li><code>Zicsr</code> and <code>Zifencei</code>,</li>
+<li>a ratified privileged architecture with machine and supervisor modes,</li>
+<li>Sv39 virtual memory for the Linux-capable profile,</li>
+<li>LP64D ABI.</li>
+</ul>
+<p>The profile must document:</p>
+<ul>
+<li>supported and unsupported extensions,</li>
+<li>privilege levels and CSR set,</li>
+<li>exception and interrupt behavior,</li>
+<li>memory ordering and fences,</li>
+<li>virtual-memory and protection model,</li>
+<li>debug architecture,</li>
+<li>ABI and calling convention,</li>
+<li>boot and firmware interface,</li>
+<li>compatibility and versioning policy.</li>
+</ul>
+<p>Do not invent incompatible replacements for ratified RISC-V instructions. If a
+NUL-specific operation is needed, place it in a documented custom extension or
+in NUL-XE, not in an altered standard encoding.</p>
+<h3 id="62-management-core-scope">6.2 Management core scope</h3>
+<p>The NUL-R management core may be a compact in-order implementation. It does not
+need to be the highest-performance core. Its jobs are boot, system management,
+interrupt handling, secure services, and control of the heterogeneous engines.</p>
+<p>The make-or-buy decision for NUL-R is open:</p>
+<ul>
+<li>independently develop a small RV64 core, or</li>
+<li>license/integrate a proven open-source RV64 core and focus NUL engineering on
+  NUL-XE, memory locality, and the heterogeneous fabric.</li>
+</ul>
+<p>The decision must record license, verification, security, and long-term
+maintenance consequences.</p>
+<h2 id="7-nx-02-nul-compute-complex">7. NX-02: NUL Compute Complex</h2>
+<p>NUL-X defines two CPU classes.</p>
+<h3 id="71-nul-e-efficiency-core">7.1 NUL-E efficiency core</h3>
+<p>Requirements:</p>
+<ul>
+<li>RV64-compatible execution environment,</li>
+<li>in-order execution initially,</li>
+<li>short pipeline,</li>
+<li>low switching activity,</li>
+<li>efficient branch handling,</li>
+<li>compact register and execution structures,</li>
+<li>small private caches,</li>
+<li>low-power modes,</li>
+<li>efficient background and latency-tolerant execution.</li>
+</ul>
+<p>Candidate targets, to be validated by modeling and synthesis:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Candidate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Issue width</td>
+<td>1-2 instructions per cycle</td>
+</tr>
+<tr>
+<td>Pipeline</td>
+<td>8-12 stages</td>
+</tr>
+<tr>
+<td>L1 instruction cache</td>
+<td>32-64 KiB</td>
+</tr>
+<tr>
+<td>L1 data cache</td>
+<td>32-64 KiB</td>
+</tr>
+<tr>
+<td>Private L2</td>
+<td>256-512 KiB</td>
+</tr>
+<tr>
+<td>Floating point</td>
+<td>RV64 D, optional vector later</td>
+</tr>
+<tr>
+<td>MMU</td>
+<td>Sv39</td>
+</tr>
+<tr>
+<td>Coherence</td>
+<td>Cluster-coherent L1</td>
+</tr>
+</tbody>
+</table></div>
+<p>These are targets, not commitments. Area, timing, and energy must decide the
+final configuration.</p>
+<h3 id="72-nul-p-performance-core">7.2 NUL-P performance core</h3>
+<p>Requirements:</p>
+<ul>
+<li>RV64-compatible execution environment,</li>
+<li>out-of-order execution,</li>
+<li>register renaming,</li>
+<li>dynamic scheduling,</li>
+<li>branch prediction,</li>
+<li>multiple execution pipelines,</li>
+<li>larger caches,</li>
+<li>high single-thread throughput,</li>
+<li>energy-aware and thermal-aware execution.</li>
+</ul>
+<p>Candidate targets:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Candidate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Issue width</td>
+<td>4-6 instructions per cycle</td>
+</tr>
+<tr>
+<td>Reorder capacity</td>
+<td>128-256 entries</td>
+</tr>
+<tr>
+<td>Load/store ports</td>
+<td>2-4 per cycle</td>
+</tr>
+<tr>
+<td>L1 instruction cache</td>
+<td>64 KiB</td>
+</tr>
+<tr>
+<td>L1 data cache</td>
+<td>64 KiB</td>
+</tr>
+<tr>
+<td>Private L2</td>
+<td>1-2 MiB</td>
+</tr>
+<tr>
+<td>Branch prediction</td>
+<td>TAGE-style plus return stack</td>
+</tr>
+<tr>
+<td>MMU</td>
+<td>Sv39/Sv48</td>
+</tr>
+<tr>
+<td>Coherence</td>
+<td>Cluster-coherent L1</td>
+</tr>
+</tbody>
+</table></div>
+<p>NUL-P is a multi-year engineering effort. It must be modeled before RTL and
+must not be promised for NXD-1.</p>
+<h3 id="73-product-configuration">7.3 Product configuration</h3>
+<p>The long-term product target is four NUL-E cores and two NUL-P cores. This
+configuration is not the first chip. NXD-1 uses a reduced set determined by
+synthesis area and macro availability.</p>
+<h2 id="8-nx-03-nul-vector-complex">8. NX-03: NUL Vector Complex</h2>
+<p>The vector engine is configurable and targets energy efficiency over maximum
+width.</p>
+<p>Required capabilities:</p>
+<ul>
+<li>SIMD integer operations,</li>
+<li>configurable vector width,</li>
+<li>FP16, BF16, and FP32,</li>
+<li>fused multiply-add,</li>
+<li>vector reductions,</li>
+<li>masked execution,</li>
+<li>saturating arithmetic,</li>
+<li>permutation and shuffle,</li>
+<li>vector memory operations,</li>
+<li>efficient streaming.</li>
+</ul>
+<p>Candidate width: 128-512 bits per vector register, configurable per product.
+The first implementation should start narrow and prove the compiler and memory
+path before widening.</p>
+<p>Do not claim support for a format until its arithmetic, rounding, exception,
+and verification behavior are implemented.</p>
+<h2 id="9-nx-04-nul-neural-complex">9. NX-04: NUL Neural Complex</h2>
+<p>The neural complex is a programmable matrix and tensor accelerator.</p>
+<p>Required components:</p>
+<ul>
+<li>matrix multiplication engine,</li>
+<li>accumulator registers,</li>
+<li>weight buffers,</li>
+<li>activation SRAM,</li>
+<li>quantization engine,</li>
+<li>dequantization engine,</li>
+<li>activation functions,</li>
+<li>sparse computation support,</li>
+<li>DMA interface,</li>
+<li>programmable operation scheduling.</li>
+</ul>
+<p>Precision roadmap:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Format</th>
+<th>Status rule</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>INT4</td>
+<td>Implement and verify before claiming</td>
+</tr>
+<tr>
+<td>INT8</td>
+<td>First useful target</td>
+</tr>
+<tr>
+<td>INT16</td>
+<td>Implement and verify before claiming</td>
+</tr>
+<tr>
+<td>FP16</td>
+<td>Implement and verify before claiming</td>
+</tr>
+<tr>
+<td>BF16</td>
+<td>Implement and verify before claiming</td>
+</tr>
+<tr>
+<td>FP32</td>
+<td>Selected operations only; do not claim full-rate FP32</td>
+</tr>
+</tbody>
+</table></div>
+<p>The architecture prioritizes local data reuse and reduced external-memory
+traffic. A matrix engine that stalls on memory movement does not deliver the
+energy target.</p>
+<h2 id="10-nx-05-nul-dataflow-complex">10. NX-05: NUL Dataflow Complex</h2>
+<p>The dataflow complex is the primary architectural research subsystem.</p>
+<h3 id="101-components">10.1 Components</h3>
+<ul>
+<li>graph manager,</li>
+<li>dependency tracker,</li>
+<li>token manager,</li>
+<li>operand buffers,</li>
+<li>execution dispatcher,</li>
+<li>local data buffers,</li>
+<li>completion manager,</li>
+<li>synchronization engine,</li>
+<li>energy-aware dispatch controller.</li>
+</ul>
+<h3 id="102-firing-rule">10.2 Firing rule</h3>
+<p>An operation may execute when all of the following are true:</p>
+<ol>
+<li>Required operands are available.</li>
+<li>Dependencies are satisfied.</li>
+<li>A suitable execution resource is available.</li>
+<li>Memory requirements are satisfied.</li>
+<li>Power, thermal, and safety constraints permit execution.</li>
+</ol>
+<p>This is a guarded dataflow model, not an unconstrained "fire when ready" model.
+Resource and energy constraints are part of correctness and safety.</p>
+<h3 id="103-execution-model">10.3 Execution model</h3>
+<p>A program may be represented as a graph of operations with explicit or
+compiler-inferred dependencies. The graph manager maps nodes to execution
+resources, the token manager tracks operand readiness, and the dispatcher
+issues ready nodes to local buffers and execution units.</p>
+<p>The model must support:</p>
+<ul>
+<li>streaming and tiled execution,</li>
+<li>local scratchpad operands,</li>
+<li>explicit synchronization,</li>
+<li>bounded out-of-order execution inside a graph,</li>
+<li>deterministic completion and error reporting,</li>
+<li>context switching and isolation.</li>
+</ul>
+<h3 id="104-comparison-with-cpu-execution">10.4 Comparison with CPU execution</h3>
+<p>Dataflow is not automatically more efficient. The program must measure:</p>
+<ul>
+<li>scheduler overhead versus instruction issue overhead,</li>
+<li>operand-buffer and token traffic,</li>
+<li>local-memory reuse,</li>
+<li>utilization of execution resources,</li>
+<li>energy per completed operation,</li>
+<li>latency and throughput on real workloads.</li>
+</ul>
+<p>If a CPU or vector engine is better for a workload, the runtime must be able to
+choose it.</p>
+<h2 id="11-nx-06-nul-graphics-and-media-complex">11. NX-06: NUL Graphics and Media Complex</h2>
+<p>Roadmap:</p>
+<ol>
+<li>2D rendering.</li>
+<li>Display controller.</li>
+<li>Image processing.</li>
+<li>Video decode.</li>
+<li>Video encode.</li>
+<li>Signal processing.</li>
+<li>Parallel graphics computation.</li>
+<li>Shader-capable engine in a future revision.</li>
+<li>Camera and image-signal-processing interfaces.</li>
+</ol>
+<p>The first implementation must not attempt a complete high-end GPU. Graphics
+and media are separate product phases, not NXD-1 requirements.</p>
+<h2 id="12-nx-07-nul-memory-complex">12. NX-07: NUL Memory Complex</h2>
+<h3 id="121-hierarchy">12.1 Hierarchy</h3>
+<ul>
+<li>registers,</li>
+<li>execution-local buffers and scratchpads,</li>
+<li>L1 instruction and data caches,</li>
+<li>cluster-local L2 caches,</li>
+<li>shared L3 cache,</li>
+<li>accelerator scratchpad SRAM,</li>
+<li>external DRAM.</li>
+</ul>
+<h3 id="122-requirements">12.2 Requirements</h3>
+<ul>
+<li>cache hierarchy with defined inclusion and coherence rules,</li>
+<li>memory protection,</li>
+<li>address translation,</li>
+<li>cache coherence for selected CPU agents,</li>
+<li>DMA,</li>
+<li>IOMMU or equivalent isolation,</li>
+<li>ECC where appropriate,</li>
+<li>configurable prefetching,</li>
+<li>cache maintenance operations,</li>
+<li>memory-bandwidth monitoring,</li>
+<li>memory-access optimization.</li>
+</ul>
+<h3 id="123-coherence-scope">12.3 Coherence scope</h3>
+<p>The first implementation should define a bounded coherence domain:</p>
+<ul>
+<li>CPU cores in a cluster are coherent,</li>
+<li>accelerators use explicit acquire/release synchronization and IOMMU
+  isolation unless they are brought into the coherent domain,</li>
+<li>DMA is fenced and IOMMU-protected,</li>
+<li>the NoC provides ordering only where the architecture requires it.</li>
+</ul>
+<p>Do not claim full-system coherence until the protocol, directory, and
+verification exist.</p>
+<h3 id="124-capacity-targets">12.4 Capacity targets</h3>
+<p>The long-term product target is 8-16 MiB of aggregate on-chip SRAM, subject to
+area, power, macro availability, and fabrication feasibility. This is not an
+NXD-1 target. NXD-1 uses a small SRAM/ROM configuration supported by SKY130.</p>
+<h2 id="13-nx-08-nul-unified-fabric">13. NX-08: NUL Unified Fabric</h2>
+<p>Requirements:</p>
+<ul>
+<li>packet-based communication,</li>
+<li>hierarchical routing,</li>
+<li>request and response channels,</li>
+<li>credit-based flow control,</li>
+<li>quality of service,</li>
+<li>address-based routing,</li>
+<li>virtual channels where justified,</li>
+<li>clock-domain crossing,</li>
+<li>power-domain isolation,</li>
+<li>error detection,</li>
+<li>deadlock-free routing.</li>
+</ul>
+<p>Start with a simple hierarchical crossbar or ring for NXD-1. Evaluate a mesh
+only when the number of agents and bandwidth requirements justify it. A NoC
+that is not measured against a simpler interconnect is not automatically an
+improvement.</p>
+<h2 id="14-nx-09-nul-system-complex">14. NX-09: NUL System Complex</h2>
+<h3 id="141-nul-epm-energy-and-power-manager">14.1 NUL-EPM energy and power manager</h3>
+<p>Responsibilities:</p>
+<ul>
+<li>dynamic voltage and frequency scaling,</li>
+<li>clock gating,</li>
+<li>power gating,</li>
+<li>independent voltage and clock domains,</li>
+<li>retention memory,</li>
+<li>thermal monitoring,</li>
+<li>thermal-aware task placement,</li>
+<li>power-aware execution scheduling,</li>
+<li>workload migration,</li>
+<li>memory-traffic control,</li>
+<li>inactive accelerator shutdown,</li>
+<li>power-state transition management.</li>
+</ul>
+<p>Operating modes:</p>
+<ol>
+<li>Deep Idle.</li>
+<li>Standby.</li>
+<li>Efficiency.</li>
+<li>Balanced.</li>
+<li>Performance.</li>
+<li>Thermal Protection.</li>
+</ol>
+<p>Hardware must enforce safety constraints independently of the operating
+system. The OS may request a mode; it may not override a thermal or electrical
+limit.</p>
+<p>The approximate dynamic-power relationship is:</p>
+<pre><code>P_dynamic = alpha * C * V^2 * f
+</code></pre>
+<p>Optimize switching activity, capacitance, voltage, frequency, leakage, and data
+movement together. Lowering clock frequency alone does not guarantee lower
+energy per task.</p>
+<h3 id="142-security">14.2 Security</h3>
+<p>Required architecture:</p>
+<ul>
+<li>secure boot and root of trust,</li>
+<li>cryptographic acceleration,</li>
+<li>random number generation,</li>
+<li>debug authentication,</li>
+<li>isolation between security domains,</li>
+<li>attestation,</li>
+<li>fault and tamper reporting,</li>
+<li>secure firmware update.</li>
+</ul>
+<p>NXD-1 may implement only a minimal subset. Do not claim a security property
+until it has a threat model, implementation, and verification.</p>
+<h3 id="143-debug-trace-reset-and-io">14.3 Debug, trace, reset, and I/O</h3>
+<ul>
+<li>debug access with authentication,</li>
+<li>trace and performance counters,</li>
+<li>reset management,</li>
+<li>error reporting,</li>
+<li>external I/O and test interfaces.</li>
+</ul>
+<h2 id="15-hybrid-instruction-architecture">15. Hybrid instruction architecture</h2>
+<p>NUL-X has two software-visible instruction families.</p>
+<h3 id="151-nul-r">15.1 NUL-R</h3>
+<p>NUL-R is the RISC-V-compatible control and general-purpose architecture
+described in Section 6.1. It provides the ecosystem path: compilers, operating
+systems, debuggers, and standard software.</p>
+<h3 id="152-nul-xe">15.2 NUL-XE</h3>
+<p>NUL-XE is the NUL execution interface for descriptor-based heterogeneous
+execution. It is not a replacement for NUL-R. It is the command and
+synchronization layer for engines that do not fit a scalar instruction stream.</p>
+<h4 id="operation-classes">Operation classes</h4>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Class</th>
+<th>Name</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NGR</td>
+<td>Graph operations</td>
+<td>Create, connect, launch, and query dataflow graphs</td>
+</tr>
+<tr>
+<td>NDP</td>
+<td>Dataflow operations</td>
+<td>Token production, consumption, firing, and completion</td>
+</tr>
+<tr>
+<td>NVX</td>
+<td>Vector operations</td>
+<td>Vector arithmetic, permutation, masks, reductions</td>
+</tr>
+<tr>
+<td>NMX</td>
+<td>Matrix operations</td>
+<td>GEMM, convolution, attention, and tensor primitives</td>
+</tr>
+<tr>
+<td>NMT</td>
+<td>Memory operations</td>
+<td>DMA, prefetch, scratchpad copy, fences</td>
+</tr>
+<tr>
+<td>NPR</td>
+<td>Power operations</td>
+<td>Budgets, hints, mode requests, energy accounting</td>
+</tr>
+<tr>
+<td>NSY</td>
+<td>Synchronization</td>
+<td>Barriers, semaphores, events, acquire/release</td>
+</tr>
+<tr>
+<td>NDB</td>
+<td>Debug and trace</td>
+<td>Markers, timestamps, counters, fault injection</td>
+</tr>
+</tbody>
+</table></div>
+<h4 id="descriptor-semantics">Descriptor semantics</h4>
+<p>A NUL-XE command is a versioned descriptor. The exact bit encoding is
+<strong>deliberately not finalized</strong> in this revision. The semantic fields are:</p>
+<ul>
+<li>header: version, class, opcode, flags, descriptor length,</li>
+<li>identity: context/ASID, graph or stream ID, sequence number,</li>
+<li>operands: address-space ID, base addresses, dimensions, strides, element
+  type, precision,</li>
+<li>dependencies: producer/consumer tokens, barriers, fences,</li>
+<li>resources: target engine mask, priority/QoS, scratchpad hints,</li>
+<li>energy: power budget, deadline, DVFS hint,</li>
+<li>completion: completion-queue slot, error/fault record,</li>
+<li>security: privilege, isolation domain, access rights.</li>
+</ul>
+<p>The first implementation may use a fixed-size command record and an MMIO
+doorbell. That is an implementation ABI, not a final ISA encoding. The ABI must
+be versioned and documented before software depends on it.</p>
+<h4 id="execution-and-synchronization">Execution and synchronization</h4>
+<ul>
+<li>Commands are submitted to a queue and acknowledged by a doorbell.</li>
+<li>Completion is reported through a completion queue or event.</li>
+<li>Operations are asynchronous unless explicitly synchronous.</li>
+<li>Memory ordering uses explicit acquire/release fences; no implicit
+  full-system ordering is assumed.</li>
+<li>IOMMU or an equivalent isolation unit validates descriptor addresses.</li>
+<li>A fault produces a fault record and stops the affected context without
+  corrupting unrelated contexts.</li>
+<li>Context switches quiesce or save the queue state, flush/invalidate
+  translation caches, and restore the new context.</li>
+</ul>
+<h4 id="versioning">Versioning</h4>
+<ul>
+<li>The descriptor header carries a version.</li>
+<li>Capability registers advertise supported classes and formats.</li>
+<li>Unknown classes or versions fail safely.</li>
+<li>A compiler intrinsic or runtime API must not emit a descriptor unless the
+  target capability is present.</li>
+</ul>
+<h4 id="compiler-interface">Compiler interface</h4>
+<p>NUL-XE should be exposed through:</p>
+<ul>
+<li>runtime APIs for command queues and synchronization,</li>
+<li>compiler intrinsics for vector and matrix operations,</li>
+<li>graph-building APIs for dataflow,</li>
+<li>profiling and trace hooks.</li>
+</ul>
+<p>The first compiler target is LLVM. NUL-XE integration is incremental; it must
+not block NUL-R bring-up.</p>
+<h2 id="16-nul-x-programming-and-execution-model">16. NUL-X programming and execution model</h2>
+<p>The system executes work in four modes:</p>
+<ol>
+<li><strong>Scalar control:</strong> NUL-R runs the OS, drivers, and control code.</li>
+<li><strong>CPU compute:</strong> NUL-E and NUL-P run general-purpose threads.</li>
+<li><strong>Explicit acceleration:</strong> the runtime submits NUL-XE commands to vector,
+   neural, or graphics engines.</li>
+<li><strong>Dataflow execution:</strong> the graph manager dispatches ready operations to
+   local resources under energy and dependency constraints.</li>
+</ol>
+<p>The runtime chooses a mode based on:</p>
+<ul>
+<li>operation type and precision,</li>
+<li>data locality and reuse,</li>
+<li>parallelism and dependency structure,</li>
+<li>latency and throughput requirements,</li>
+<li>energy budget and thermal state,</li>
+<li>availability of the target engine.</li>
+</ul>
+<p>The compiler and runtime must be able to fall back to a CPU path. A workload
+must not require a specific accelerator to be correct.</p>
+<h2 id="17-memory-local-computation">17. Memory-local computation</h2>
+<p>NUL-X treats data movement as a first-class cost.</p>
+<p>Required mechanisms:</p>
+<ul>
+<li>software-managed scratchpads,</li>
+<li>data reuse and tiling,</li>
+<li>memory compression where justified,</li>
+<li>DMA scheduling,</li>
+<li>cache bypass,</li>
+<li>memory banking,</li>
+<li>near-memory computation research,</li>
+<li>prefetching,</li>
+<li>local operand storage,</li>
+<li>SRAM power management.</li>
+</ul>
+<p>The measurable goal is to reduce energy per useful operation by keeping
+operands close to execution units and eliminating redundant transfers. Every
+claim must report memory traffic alongside compute throughput.</p>
+<h2 id="18-nxd-1-first-silicon-demonstrator">18. NXD-1 first silicon demonstrator</h2>
+<p>NXD-1 is the reduced physical demonstrator. Its scope is intentionally smaller
+than the NUL-X product vision.</p>
+<h3 id="181-baseline-contents">18.1 Baseline contents</h3>
+<ul>
+<li>one NUL-R management core,</li>
+<li>one experimental NUL-E core,</li>
+<li>a simplified NUL-D dataflow execution engine,</li>
+<li>NUL-XE command interface,</li>
+<li>small SRAM,</li>
+<li>basic DMA,</li>
+<li>simple NoC or crossbar,</li>
+<li>interrupt controller,</li>
+<li>clock gating,</li>
+<li>basic power-control experiments,</li>
+<li>debug and test interfaces.</li>
+</ul>
+<h3 id="182-deferred">18.2 Deferred</h3>
+<ul>
+<li>full NUL-P performance cluster,</li>
+<li>large NPU,</li>
+<li>full GPU,</li>
+<li>production multimedia IP,</li>
+<li>high-speed external LPDDR/HBM PHY,</li>
+<li>advanced packaging,</li>
+<li>full security stack,</li>
+<li>Linux product enablement.</li>
+</ul>
+<h3 id="183-area-and-feasibility-gate">18.3 Area and feasibility gate</h3>
+<p>A full RV64 core plus a second core plus a dataflow tile plus SRAM may exceed a
+small SKY130 shuttle die. Before committing to NXD-1, run a synthesis and area
+experiment.</p>
+<p>If the baseline does not fit, use a documented reduced variant:</p>
+<ul>
+<li>NXD-1A: one RV64 core, one dataflow tile, small SRAM, DMA, crossbar, debug.</li>
+<li>NUL-R management functions run on an FPGA or host during bring-up.</li>
+<li>The full two-core NXD-1 moves to a larger shuttle or a later node.</li>
+</ul>
+<p>Do not silently shrink the architecture without recording the decision.</p>
+<h3 id="184-nxd-1-deliverables">18.4 NXD-1 deliverables</h3>
+<ul>
+<li>synthesizable SoC top,</li>
+<li>SRAM/ROM subsystem with wait states,</li>
+<li>clock/reset/pad architecture,</li>
+<li>NUL-XE command interface,</li>
+<li>basic DMA and crossbar,</li>
+<li>interrupt controller and timer,</li>
+<li>debug/test access,</li>
+<li>lint, simulation, formal checks for critical control,</li>
+<li>synthesis area/timing report,</li>
+<li>floorplan, placement, CTS, routing,</li>
+<li>DRC/LVS/antenna/IR-drop checks,</li>
+<li>GDSII if all checks pass,</li>
+<li>package and board design,</li>
+<li>bring-up program and measurement plan.</li>
+</ul>
+<h2 id="19-software-ecosystem">19. Software ecosystem</h2>
+<p>Planned components:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Purpose</th>
+<th>Current status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NUL-SIM</td>
+<td>Functional and cycle simulation</td>
+<td>Not started</td>
+</tr>
+<tr>
+<td>NUL-ASM</td>
+<td>Assembler and linker</td>
+<td>V0/V1 assembler exists; no linker</td>
+</tr>
+<tr>
+<td>NUL-LLVM</td>
+<td>LLVM backend and intrinsics</td>
+<td>Not started</td>
+</tr>
+<tr>
+<td>NUL-RUNTIME</td>
+<td>Command queues, graphs, synchronization</td>
+<td>Not started</td>
+</tr>
+<tr>
+<td>NUL-EPM-SW</td>
+<td>Power and thermal policy</td>
+<td>Not started</td>
+</tr>
+<tr>
+<td>NUL-KERNEL</td>
+<td>Linux port and drivers</td>
+<td>Not started</td>
+</tr>
+<tr>
+<td>NUL-SDK</td>
+<td>Developer tools and libraries</td>
+<td>Not started</td>
+</tr>
+<tr>
+<td>NUL-PROFILER</td>
+<td>Performance and energy profiling</td>
+<td>Not started</td>
+</tr>
+<tr>
+<td>NUL-TRACE</td>
+<td>Trace capture and analysis</td>
+<td>Not started</td>
+</tr>
+<tr>
+<td>NUL-TEST</td>
+<td>Test framework and benchmarks</td>
+<td>Partial: directed V0/V1 tests</td>
+</tr>
+</tbody>
+</table></div>
+<p>Linux is the first operating-system target. Required work:</p>
+<ul>
+<li>boot firmware,</li>
+<li>device tree,</li>
+<li>interrupt controller and timer drivers,</li>
+<li>memory management and MMU support,</li>
+<li>cache maintenance,</li>
+<li>DMA and IOMMU,</li>
+<li>accelerator runtime,</li>
+<li>power-management interfaces.</li>
+</ul>
+<p>A native NUL operating environment is a later project.</p>
+<h2 id="20-performance-and-energy-benchmarking">20. Performance and energy benchmarking</h2>
+<h3 id="201-categories">20.1 Categories</h3>
+<ul>
+<li>single-thread CPU,</li>
+<li>multithread CPU,</li>
+<li>integer computation,</li>
+<li>floating-point computation,</li>
+<li>matrix multiplication,</li>
+<li>AI inference,</li>
+<li>computer vision,</li>
+<li>memory bandwidth,</li>
+<li>networking,</li>
+<li>graphics,</li>
+<li>idle power,</li>
+<li>sustained power,</li>
+<li>thermal stability.</li>
+</ul>
+<h3 id="202-reference-workloads">20.2 Reference workloads</h3>
+<p>Use suitable, clearly licensed workloads such as:</p>
+<ul>
+<li>CoreMark,</li>
+<li>SPEC-style benchmarks where licensing permits,</li>
+<li>GEMM,</li>
+<li>STREAM-style memory benchmarks,</li>
+<li>MLPerf Tiny-style workloads.</li>
+</ul>
+<h3 id="203-recorded-metrics">20.3 Recorded metrics</h3>
+<ul>
+<li>execution time,</li>
+<li>energy per operation,</li>
+<li>energy per task,</li>
+<li>average power,</li>
+<li>peak power,</li>
+<li>sustained throughput,</li>
+<li>temperature,</li>
+<li>memory traffic,</li>
+<li>area,</li>
+<li>timing,</li>
+<li>compiler settings.</li>
+</ul>
+<h3 id="204-baseline-policy">20.4 Baseline policy</h3>
+<p>The baseline must be defined before measurement:</p>
+<ul>
+<li>same process or a documented process difference,</li>
+<li>same clock and power constraints,</li>
+<li>same workload and input size,</li>
+<li>same compiler and optimization level where applicable,</li>
+<li>same measurement boundary and cooling conditions,</li>
+<li>same inclusion of memory, I/O, and idle power.</li>
+</ul>
+<p>The stretch objective is at least 2x performance per watt against a selected,
+clearly defined conventional baseline on at least one target workload. This is a
+research target, not an existing result or a universal guarantee.</p>
+<p>Do not compare simulated NUL results directly against measured commercial silicon
+results. Do not compare a small prototype against a product SoC without
+matching workloads, measurement boundaries, and implementation maturity.</p>
+<h2 id="21-development-phases">21. Development phases</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Phase</th>
+<th>Name</th>
+<th>Main output</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>NUL V1 audit</td>
+<td>Baseline, audit, migration plan, NUL-X spec</td>
+</tr>
+<tr>
+<td>1</td>
+<td>Architecture specification</td>
+<td>ISA/ABI, system, memory, power, security, verification plans</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Architecture simulation</td>
+<td>Functional model, cycle model, energy model, tradeoff studies</td>
+</tr>
+<tr>
+<td>3</td>
+<td>CPU and ISA RTL</td>
+<td>NUL-R, NUL-E, NUL-XE, exceptions/interrupts, formal checks</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Heterogeneous engines</td>
+<td>Vector, neural, dataflow, DMA, dispatch</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Memory, NoC, EPM</td>
+<td>Caches, SRAM, NoC, synchronization, clock/power domains</td>
+</tr>
+<tr>
+<td>6</td>
+<td>FPGA demonstrator</td>
+<td>RTL port, workloads, measured throughput and power</td>
+</tr>
+<tr>
+<td>7</td>
+<td>SKY130 demonstrator</td>
+<td>NXD-1 synthesis, place-and-route, DRC/LVS, GDSII</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Commercial preparation</td>
+<td>PDK/EDA/IP access, cost model, funding, foundry relationships</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Product silicon</td>
+<td>Fabrication, bring-up, validation, qualification</td>
+</tr>
+</tbody>
+</table></div>
+<p>Phases may overlap in research, but a phase cannot be declared complete without
+its exit evidence.</p>
+<h2 id="22-open-decisions">22. Open decisions</h2>
+<p>The following decisions are unresolved and must be recorded before the
+affected implementation:</p>
+<ol>
+<li>Exact RV64 profile and privileged-architecture version for NUL-R.</li>
+<li>Whether NUL-R is independently developed or based on a licensed/open-source
+   RV64 core.</li>
+<li>NUL-XE descriptor size, encoding, and queue ABI.</li>
+<li>Whether the first NUL-XE implementation is hardware-interpreted or
+   CPU-emulated.</li>
+<li>Coherence domain and accelerator cacheability rules.</li>
+<li>NUL-D graph programming model and compiler representation.</li>
+<li>NUL-E and NUL-P pipeline/width/cache targets after modeling.</li>
+<li>On-chip SRAM capacity and macro strategy.</li>
+<li>NXD-1 scope and area budget after synthesis.</li>
+<li>Security threat model and NXD-1 security subset.</li>
+<li>Commercial PDK, EDA, IP, foundry, and funding access.</li>
+<li>Product definition: initial market, performance/power envelope, and cost.</li>
+</ol>
+<h2 id="23-current-status">23. Current status</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Area</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NUL V0 ISA/core</td>
+<td>Implemented; directed tests pass</td>
+</tr>
+<tr>
+<td>NUL V1 ISA/core</td>
+<td>Implemented; directed tests pass</td>
+</tr>
+<tr>
+<td>V0 QEMU</td>
+<td>Implemented; smoke tests pass</td>
+</tr>
+<tr>
+<td>V1 QEMU</td>
+<td>Not started</td>
+</tr>
+<tr>
+<td>NUL-X specification</td>
+<td>This document; revision 0.1</td>
+</tr>
+<tr>
+<td>NUL-X functional model</td>
+<td>Not started</td>
+</tr>
+<tr>
+<td>NUL-X cycle/energy model</td>
+<td>Not started</td>
+</tr>
+<tr>
+<td>NUL-R RTL</td>
+<td>Not started</td>
+</tr>
+<tr>
+<td>NUL-E/NUL-P RTL</td>
+<td>Not started</td>
+</tr>
+<tr>
+<td>NUL-XE RTL</td>
+<td>Not started</td>
+</tr>
+<tr>
+<td>Vector/neural/dataflow RTL</td>
+<td>Not started</td>
+</tr>
+<tr>
+<td>Memory/NoC/EPM RTL</td>
+<td>Not started</td>
+</tr>
+<tr>
+<td>FPGA demonstrator</td>
+<td>Not started</td>
+</tr>
+<tr>
+<td>SKY130 NXD-1</td>
+<td>Not started; flow not installed</td>
+</tr>
+<tr>
+<td>Commercial PDK/EDA/IP</td>
+<td>Blocked: no access</td>
+</tr>
+<tr>
+<td>GDSII/silicon</td>
+<td>Not started</td>
+</tr>
+<tr>
+<td>Compiler/Linux/SDK</td>
+<td>Not started</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="24-revision-history">24. Revision history</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Revision</th>
+<th>Date</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0.1</td>
+<td>2026-12-02</td>
+<td>Initial Phase 0 architecture specification; no implementation claimed</td>
+</tr>
+</tbody>
+</table></div></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

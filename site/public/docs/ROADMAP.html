@@ -1,0 +1,305 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NUL-X roadmap: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../index.html">Overview</a><a href="../architecture.html">Architecture</a><a href="../isa.html">ISA</a><a href="../resilience.html">Resilience</a><a href="../silicon.html">Silicon</a><a href="../verification.html">Verification</a><a href="../roadmap.html">Roadmap</a><a href="../docs/index.html" aria-current=page>Docs</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../docs/index.html">All documents</a></p><h1 id="nul-x-roadmap">NUL-X roadmap</h1>
+<p>Updated 2026-12-04.</p>
+<p>This roadmap is evidence-gated. A phase is complete only when its exit criteria
+are met, not when a document or placeholder module exists.</p>
+<h2 id="phase-0-nul-v1-audit">Phase 0: NUL V1 audit</h2>
+<p>Status: <strong>complete</strong>.</p>
+<p>Deliverables:</p>
+<ul>
+<li>repository and RTL audit,</li>
+<li>reproducible V0/V1 baseline,</li>
+<li>architecture description,</li>
+<li>migration plan,</li>
+<li>NUL-X specification,</li>
+<li>status, decisions, and TODO updates.</li>
+</ul>
+<p>Evidence:</p>
+<ul>
+<li><code>make lint</code> and <code>make lint-v1</code> pass,</li>
+<li><code>make test-all</code> passes,</li>
+<li><code>make compare</code> passes,</li>
+<li><code>make qemu-test</code> passes,</li>
+<li>no NUL-X implementation is claimed.</li>
+</ul>
+<p>Baseline evidence:</p>
+<ul>
+<li>commit <code>430e9f5</code>, annotated tag <code>nul-v1-baseline</code>,</li>
+<li>V0/V1 lint and tests pass,</li>
+<li><code>make compare</code> and <code>make qemu-test</code> pass,</li>
+<li>no NUL-X implementation is claimed.</li>
+</ul>
+<h2 id="phase-1-architecture-specification">Phase 1: Architecture specification</h2>
+<p>Status: <strong>complete pending approval</strong> (revision 1.0).</p>
+<p>Deliverables:</p>
+<ul>
+<li><a href="../docs/architecture/NUL_X_OVERVIEW.html">NUL-X overview</a>,</li>
+<li><a href="../docs/architecture/SYSTEM_ARCHITECTURE.html">system architecture</a>,</li>
+<li><a href="../docs/architecture/NUL_R_ARCHITECTURE.html">NUL-R profile and implementation strategy</a>,</li>
+<li><a href="../docs/architecture/HYBRID_ISA.html">hybrid ISA model</a>,</li>
+<li><a href="../docs/architecture/DATAFLOW_ARCHITECTURE.html">dataflow architecture</a>,</li>
+<li><a href="../docs/architecture/MEMORY_ARCHITECTURE.html">memory architecture</a>,</li>
+<li><a href="../docs/architecture/NOC_ARCHITECTURE.html">NoC architecture</a>,</li>
+<li><a href="../docs/architecture/POWER_ARCHITECTURE.html">power architecture</a>,</li>
+<li><a href="../docs/architecture/SECURITY_ARCHITECTURE.html">security architecture</a>,</li>
+<li><a href="../docs/architecture/NXD1_SPEC.html">NXD-1 specification</a>,</li>
+<li><a href="../docs/specifications/NUL_XE_SPEC.html">NUL-XE specification</a>,</li>
+<li><a href="../docs/specifications/ISA_SPEC.html">ISA specification</a>,</li>
+<li><a href="../docs/specifications/INTERFACE_SPEC.html">interface specification</a>,</li>
+<li><a href="../docs/specifications/MEMORY_SPEC.html">memory specification</a>,</li>
+<li><a href="../docs/specifications/POWER_SPEC.html">power specification</a>,</li>
+<li><a href="../docs/specifications/VERIFICATION_REQUIREMENTS.html">verification requirements</a>,</li>
+<li><a href="../docs/reports/ARCHITECTURE_CONSISTENCY_REPORT.html">architecture consistency report</a>.</li>
+</ul>
+<p>Exit criteria:</p>
+<ul>
+<li>interfaces are versioned and reviewed,</li>
+<li>performance and energy models have defined inputs,</li>
+<li>open decisions have owners and dates,</li>
+<li>no RTL is written against an unstable encoding,</li>
+<li>the consistency report is reviewed and accepted,</li>
+<li>Phase 1 is explicitly approved.</li>
+</ul>
+<p>Phase 1 evidence is <strong>Specified</strong> only. It does not include a model, RTL,
+synthesis, FPGA, or silicon result.</p>
+<h2 id="phase-2-architecture-simulation">Phase 2: Architecture simulation</h2>
+<p>Status: not started.</p>
+<p>Deliverables:</p>
+<ul>
+<li>functional simulator for NUL-R, NUL-XE, and the heterogeneous engines,</li>
+<li>cycle-level model for the CPU and dataflow tile,</li>
+<li>memory-traffic and energy model,</li>
+<li>design-space exploration of width, depth, cache size, and vector width,</li>
+<li>comparison against a defined conventional baseline.</li>
+</ul>
+<p>Exit criteria:</p>
+<ul>
+<li>the model reproduces the intended NUL-X semantics,</li>
+<li>tradeoff studies are reproducible,</li>
+<li>predicted gains are separated from measured gains,</li>
+<li>a workload demonstrates that dataflow or memory-local execution is worth
+  implementing.</li>
+</ul>
+<h2 id="phase-3-cpu-and-isa-rtl">Phase 3: CPU and ISA RTL</h2>
+<p>Status: not started.</p>
+<p>Deliverables:</p>
+<ul>
+<li>NUL-R management core integration,</li>
+<li>NUL-E core,</li>
+<li>NUL-XE command interface,</li>
+<li>traps, interrupts, CSRs, and MMU,</li>
+<li>formal properties for critical control,</li>
+<li>unit and randomized tests.</li>
+</ul>
+<p>Exit criteria:</p>
+<ul>
+<li>lint and simulation clean,</li>
+<li>formal checks pass,</li>
+<li>Linux-capable privileged profile is validated in a model,</li>
+<li>QEMU or an equivalent software model matches RTL.</li>
+</ul>
+<h2 id="phase-4-heterogeneous-engines">Phase 4: Heterogeneous engines</h2>
+<p>Status: not started.</p>
+<p>Deliverables:</p>
+<ul>
+<li>NUL-V vector engine,</li>
+<li>NUL-N neural engine,</li>
+<li>NUL-D dataflow engine,</li>
+<li>DMA,</li>
+<li>dispatch and completion logic,</li>
+<li>compiler/runtime interface.</li>
+</ul>
+<p>Exit criteria:</p>
+<ul>
+<li>each engine has a standalone test suite,</li>
+<li>integration tests cover synchronization and faults,</li>
+<li>measured model results justify the resource cost,</li>
+<li>no unsupported precision is claimed.</li>
+</ul>
+<h2 id="phase-5-memory-noc-and-epm">Phase 5: Memory, NoC, and EPM</h2>
+<p>Status: not started.</p>
+<p>Deliverables:</p>
+<ul>
+<li>cache hierarchy and coherence,</li>
+<li>SRAM/ROM subsystem,</li>
+<li>NoC or crossbar,</li>
+<li>synchronization and memory ordering,</li>
+<li>clock gating and power domains,</li>
+<li>thermal and power control,</li>
+<li>performance counters.</li>
+</ul>
+<p>Exit criteria:</p>
+<ul>
+<li>system tests pass under backpressure and faults,</li>
+<li>coherence and ordering tests pass,</li>
+<li>power-state transitions are verified,</li>
+<li>memory traffic is measured.</li>
+</ul>
+<h2 id="phase-6-fpga-demonstrator">Phase 6: FPGA demonstrator</h2>
+<p>Status: not started.</p>
+<p>Deliverables:</p>
+<ul>
+<li>FPGA port,</li>
+<li>software bring-up,</li>
+<li>workload execution,</li>
+<li>throughput and power measurement,</li>
+<li>runtime and driver validation.</li>
+</ul>
+<p>Exit criteria:</p>
+<ul>
+<li>real workloads run,</li>
+<li>measurements are reproducible,</li>
+<li>results are reported with the FPGA platform and toolchain,</li>
+<li>limitations are documented.</li>
+</ul>
+<h2 id="phase-7-sky130-physical-demonstrator">Phase 7: SKY130 physical demonstrator</h2>
+<p>Status: not started. Tools and PDK are not installed.</p>
+<p>Deliverables:</p>
+<ul>
+<li>NXD-1 SoC top,</li>
+<li>SRAM/ROM and pad integration,</li>
+<li>synthesis and timing,</li>
+<li>floorplan, placement, CTS, routing,</li>
+<li>DRC/LVS/antenna/IR-drop,</li>
+<li>GDSII if all checks pass,</li>
+<li>package and board,</li>
+<li>bring-up.</li>
+</ul>
+<p>Exit criteria:</p>
+<ul>
+<li>clean synthesis and STA at the target clock,</li>
+<li>clean DRC/LVS/antenna,</li>
+<li>gate-level and post-layout simulation pass,</li>
+<li>GDSII is generated and reviewed,</li>
+<li>fabrication is funded and scheduled.</li>
+</ul>
+<h2 id="phase-8-commercial-preparation">Phase 8: Commercial preparation</h2>
+<p>Status: blocked by access, funding, and team prerequisites.</p>
+<p>Deliverables:</p>
+<ul>
+<li>product requirements,</li>
+<li>commercial PDK access,</li>
+<li>EDA licenses,</li>
+<li>IP make/buy plan,</li>
+<li>foundry relationships,</li>
+<li>cost model and funding proposal,</li>
+<li>staffing plan.</li>
+</ul>
+<p>Exit criteria:</p>
+<ul>
+<li>the decision gates in <a href="../docs/COMMERCIAL_SOC_SCOPING.html">COMMERCIAL_SOC_SCOPING.md</a> are
+  satisfied,</li>
+<li>a commercial-node test chip is funded,</li>
+<li>the organization can support the program.</li>
+</ul>
+<h2 id="phase-9-product-silicon">Phase 9: Product silicon</h2>
+<p>Status: not started.</p>
+<p>Deliverables:</p>
+<ul>
+<li>final architecture,</li>
+<li>complete verification and signoff,</li>
+<li>fabricated samples,</li>
+<li>silicon bring-up,</li>
+<li>power/performance validation,</li>
+<li>manufacturing qualification.</li>
+</ul>
+<p>Exit criteria:</p>
+<ul>
+<li>measured silicon meets the defined product requirements,</li>
+<li>software and drivers are production-ready,</li>
+<li>reliability and security validation pass,</li>
+<li>volume manufacturing is qualified.</li>
+</ul>
+<h2 id="near-term-milestones">Near-term milestones</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Milestone</th>
+<th>Owner</th>
+<th>Gate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>V1 baseline freeze</td>
+<td>Repository owner</td>
+<td>Complete: <code>430e9f5</code>, tag <code>nul-v1-baseline</code></td>
+</tr>
+<tr>
+<td>Phase 1 specification set</td>
+<td>Architecture</td>
+<td>Complete pending approval</td>
+</tr>
+<tr>
+<td>Approve Phase 1 and DR-01..DR-10</td>
+<td>Program/architecture</td>
+<td>Review record and explicit approval</td>
+</tr>
+<tr>
+<td>Build functional model</td>
+<td>Simulation</td>
+<td>Reproduces directed semantics</td>
+</tr>
+<tr>
+<td>Build cycle/energy model</td>
+<td>Simulation</td>
+<td>Matches baseline trends and declared inputs</td>
+</tr>
+<tr>
+<td>NXD-1 area experiment</td>
+<td>Physical design</td>
+<td>Fits shuttle budget or triggers NXD-1A</td>
+</tr>
+<tr>
+<td>Install SKY130 flow</td>
+<td>Physical design</td>
+<td>Yosys/OpenROAD/KLayout smoke test</td>
+</tr>
+<tr>
+<td>CVA6 release/license/debug audit</td>
+<td>NUL-R lead</td>
+<td>Written audit record</td>
+</tr>
+<tr>
+<td>NUL-R make/buy decision</td>
+<td>Program</td>
+<td>License, verification, security review</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="current-recommendation">Current recommendation</h2>
+<p>Approve the Phase 1 specification set, then start Phase 2 with the functional
+model. Do not start NUL-X RTL, a compiler, a Linux port, floorplanning, or GDSII
+work before approval. The first physical target remains a small SKY130
+de-risking chip, not an advanced-node product.</p>
+<h2 id="phase-2a-pre-approval-reference-models-2026-12-05">Phase 2a: pre-approval reference models (2026-12-05)</h2>
+<p>Status: <strong>complete for the DR-23 model scope only</strong>.</p>
+<p>Deliverables:</p>
+<ul>
+<li>NUL-D v0.1 graph admission, scheduling, memory-hazard, fault, and completion
+  model,</li>
+<li>NUL-XE 1.0 descriptor, queue, context, register, security, completion, and
+  interrupt model,</li>
+<li>NUL-XE plus NUL-D integration and seeded fuzzing,</li>
+<li>NUL-P0/P1 trace-driven cycle model and a 288-row parameter sweep,</li>
+<li>requirement-to-test map and 19-finding specification review.</li>
+</ul>
+<p>Evidence:</p>
+<ul>
+<li><code>make models-test</code> equivalent: 354 tests pass,</li>
+<li><code>make models-sweep</code> equivalent: 288 rows, energy and power columns all <code>0</code>,</li>
+<li><code>models/COVERAGE.md</code> maps requirements to tests,</li>
+<li><code>models/SPEC_FINDINGS.md</code> records 6 High, 9 Medium, and 4 Low findings.</li>
+</ul>
+<p>These are <strong>Modeled (Phase 2a, pre-approval, DR-23)</strong> artifacts, not an approved
+Phase 2 baseline and not performance, power, area, thermal, security, or Linux
+evidence. Phase 1 approval remains the next gate. After approval, use the models
+as review input and discard or revise them if the baseline changes. NUL-X RTL,
+compiler, Linux port, floorplanning, and GDSII work remain gated on approval.</p></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

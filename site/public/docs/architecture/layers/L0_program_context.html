@@ -1,0 +1,36 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>L0: Program context (where NXD-0 sits): NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../../../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../../../index.html">Overview</a><a href="../../../architecture.html">Architecture</a><a href="../../../isa.html">ISA</a><a href="../../../resilience.html">Resilience</a><a href="../../../silicon.html">Silicon</a><a href="../../../verification.html">Verification</a><a href="../../../roadmap.html">Roadmap</a><a href="../../../docs/index.html" aria-current=page>Docs</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../../../docs/index.html">All documents</a></p><h1 id="l0-program-context-where-nxd-0-sits">L0: Program context (where NXD-0 sits)</h1>
+<p>Layer purpose: show how the prototype relates to the NUL-X family. Everything
+outside the green box is specified or planned, <strong>not built</strong>.</p>
+<pre><code class="language-mermaid">flowchart TB
+  subgraph NULX[&quot;NUL-X family (specified in docs/architecture, mostly not built)&quot;]
+    direction TB
+    R[&quot;NUL-R  RV64GC application core&quot;]
+    E[&quot;NUL-E  efficiency core&quot;]
+    P[&quot;NUL-P  out-of-order performance core&quot;]
+    XE[&quot;NUL-XE  accelerator command front end&quot;]
+    D[&quot;NUL-D  dataflow engine&quot;]
+    F[&quot;NUL-Fabric / NUL-EPM&quot;]
+    R --- F
+    E --- F
+    P --- F
+    XE --- F
+    D --- F
+  end
+  NXD0[&quot;NXD-0 prototype slice\nNUL-mini RV-lite core + ROM + RAM + debug port\n(RTL, synthesized, simulated)&quot;]
+  NXD1[&quot;NXD-1 SoC demonstrator\n(planned)&quot;]
+  NXD0 -. &quot;toolchain and verification method proven first&quot; .-&gt; NXD1
+  NXD1 -. &quot;implements a subset of&quot; .-&gt; NULX
+  style NXD0 fill:#cfe8cf,stroke:#2b7a2b
+  style NULX fill:#f2f2f2,stroke:#999
+</code></pre>
+<p>Evidence: NUL-X blocks are <em>Specified</em> (docs/architecture). NXD-0 is <em>Verified
+in simulation</em> and <em>Synthesized pre-layout</em>; see <a href="../../../docs/architecture/layers/L1_chip.html">L1</a>.
+Diagram: <a href="https://github.com/DoguparthiAakash/Nul_Arch/blob/main/docs/architecture/diagrams/L0_context.svg">L0_context.svg</a></p></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../../verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

@@ -1,0 +1,384 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NUL V1 audit: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../index.html">Overview</a><a href="../architecture.html">Architecture</a><a href="../isa.html">ISA</a><a href="../resilience.html">Resilience</a><a href="../silicon.html">Silicon</a><a href="../verification.html">Verification</a><a href="../roadmap.html">Roadmap</a><a href="../docs/index.html" aria-current=page>Docs</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../docs/index.html">All documents</a></p><h1 id="nul-v1-audit">NUL V1 audit</h1>
+<p>Updated 2026-12-02.</p>
+<p>This is the Phase 0 audit required before NUL-X work begins. It describes what
+is actually implemented, what is reusable, what is only conceptual, and what
+must not be claimed.</p>
+<h2 id="1-executive-summary">1. Executive summary</h2>
+<p>The repository contains a small, working, independently encoded 32-bit CPU
+prototype:</p>
+<ul>
+<li><strong>NUL CISC V0</strong>: a single-issue, in-order microsequencer with eight 32-bit
+  registers, a two-address ISA, memory operands, branches, stack operations,
+  and a 16 KiB flat-memory simulation SoC.</li>
+<li><strong>NUL Hybrid V1</strong>: a parallel prototype that preserves every V0 encoding and
+  adds a fixed 256-entry opcode map, a two-entry fetch queue, fused
+  compare/branch, indexed load/store, memory read-modify-write, load-effective
+  address, and conditional move.</li>
+</ul>
+<p>V0 and V1 pass lint, directed RTL tests, instruction-by-instruction comparison
+against a Python ISS, and a V0-only QEMU smoke test.</p>
+<p>The repository does <strong>not</strong> contain:</p>
+<ul>
+<li>a NUL-X implementation,</li>
+<li>a synthesizable chip top,</li>
+<li>a real SRAM/ROM subsystem,</li>
+<li>caches, MMU, privilege levels, traps, interrupts, or CSRs,</li>
+<li>a compiler, linker, operating system, or Linux port,</li>
+<li>synthesis, timing, power, thermal, GDSII, package, board, or silicon
+  results.</li>
+</ul>
+<p>The existing V1 is a useful front-end/ISA prototype. It is not a
+high-performance core and not a product SoC. NUL-X must be developed as a new,
+parallel program with its own specifications, models, RTL, verification, and
+physical-design gates.</p>
+<h2 id="2-method-and-evidence">2. Method and evidence</h2>
+<p>Inspected:</p>
+<ul>
+<li>repository history and working-tree state,</li>
+<li>active RTL, testbenches, harness, assembler, ISS, and Makefile,</li>
+<li>V0/V1 ISA documents and status/decision records,</li>
+<li>QEMU target source and smoke tests,</li>
+<li>legacy RTL, board, layout, and documentation artifacts,</li>
+<li>installed tool availability.</li>
+</ul>
+<p>Executed:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>make lint</code></td>
+<td>Passed with Verilator <code>-Wall</code></td>
+</tr>
+<tr>
+<td><code>make lint-v1</code></td>
+<td>Passed with Verilator <code>-Wall</code></td>
+</tr>
+<tr>
+<td><code>make test-all</code></td>
+<td>Passed: V0 105 commits, V1 83 commits, V0-on-V1 105 commits, illegal instruction rejected after 3 cycles</td>
+</tr>
+<tr>
+<td><code>make compare</code></td>
+<td>Passed: smoke 243 V0 / 220 V1 cycles; ALU 139 V0 / 93 V1 cycles</td>
+</tr>
+<tr>
+<td><code>make qemu-test</code></td>
+<td>Passed: arithmetic, CMP/JCC, LDIL, tohost exit; illegal instruction rejected once</td>
+</tr>
+</tbody>
+</table></div>
+<p>Not executed:</p>
+<ul>
+<li>synthesis,</li>
+<li>static timing analysis,</li>
+<li>formal verification,</li>
+<li>randomized RTL/ISS equivalence,</li>
+<li>coverage collection,</li>
+<li>gate-level or post-layout simulation,</li>
+<li>power/energy/thermal analysis,</li>
+<li>DRC, LVS, antenna, or IR-drop checks,</li>
+<li>GDSII generation or fabrication.</li>
+</ul>
+<p>The cycle figures are functional-simulation counts from a flat-memory
+testbench. They are not IPC on a pipelined product core, synthesis timing,
+energy, or thermal evidence.</p>
+<h2 id="3-repository-snapshot">3. Repository snapshot</h2>
+<ul>
+<li>Branch: <code>main</code></li>
+<li>Last commit: <code>6c2fc0d</code> (<code>Updates</code>)</li>
+<li>Working tree: dirty. The V1 RTL, V1 testbench, assembler/ISS updates,
+  documentation, and build outputs are not committed.</li>
+<li>Verilator is not installed system-wide. A working 5.032 binary was extracted
+  to <code>~/.local/codex-tools/verilator</code>. The Makefile auto-detects that path.</li>
+<li>Yosys, OpenROAD, KLayout, Magic, Netgen, OpenLane, Icarus Verilog, GTKWave,
+  cocotb, and SymbiYosys are not installed.</li>
+<li><code>Nul_Cpu/qemu-upstream</code> is an untracked upstream QEMU checkout on branch
+  <code>nul-cisc-v0</code>. QEMU 11.1.50 builds a <code>qemu-system-nul32</code> target that models
+  V0 only.</li>
+</ul>
+<h2 id="4-active-implementation-inventory">4. Active implementation inventory</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>File</th>
+<th style="text-align: right;">Lines</th>
+<th>Role</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Nul_Cpu/rtl/nul_core_top.v</code></td>
+<td style="text-align: right;">648</td>
+<td>V0 in-order microsequencer</td>
+<td>Implemented, lint-clean, directed tests pass</td>
+</tr>
+<tr>
+<td><code>Nul_Cpu/rtl/nul_core_v1.v</code></td>
+<td style="text-align: right;">1019</td>
+<td>V1 fetch queue, map-driven decode, execute, LSU, stack</td>
+<td>Implemented, lint-clean, directed tests pass</td>
+</tr>
+<tr>
+<td><code>Nul_Cpu/rtl/nul_decode_map.v</code></td>
+<td style="text-align: right;">91</td>
+<td>Fixed 256-entry opcode length/class/legality map</td>
+<td>Implemented</td>
+</tr>
+<tr>
+<td><code>Nul_Cpu/tb/nul_soc.v</code></td>
+<td style="text-align: right;">107</td>
+<td>V0 flat-RAM simulation SoC</td>
+<td>Simulation only</td>
+</tr>
+<tr>
+<td><code>Nul_Cpu/tb/nul_soc_v1.v</code></td>
+<td style="text-align: right;">113</td>
+<td>V1 flat-RAM simulation SoC</td>
+<td>Simulation only</td>
+</tr>
+<tr>
+<td><code>Nul_Cpu/tb/nul_harness.cpp</code></td>
+<td style="text-align: right;">110</td>
+<td>Clock/reset driver, trace, pass/fail checks</td>
+<td>Simulation only</td>
+</tr>
+<tr>
+<td><code>Nul_Cpu/tb/nul_asm.py</code></td>
+<td style="text-align: right;">241</td>
+<td>Two-pass V0/V1 assembler</td>
+<td>Implemented, limited</td>
+</tr>
+<tr>
+<td><code>Nul_Cpu/tb/nul_iss.py</code></td>
+<td style="text-align: right;">338</td>
+<td>Reference interpreter and trace comparator</td>
+<td>Implemented</td>
+</tr>
+<tr>
+<td><code>Nul_Cpu/tb/compare_cycles.py</code></td>
+<td style="text-align: right;">58</td>
+<td>V0/V1 cycle comparison</td>
+<td>Implemented</td>
+</tr>
+<tr>
+<td><code>Nul_Cpu/tb/programs/*.nul</code></td>
+<td style="text-align: right;">-</td>
+<td>Directed smoke, illegal, and ALU benchmark programs</td>
+<td>Implemented</td>
+</tr>
+<tr>
+<td><code>Nul_Cpu/qemu-upstream/target/nul32</code></td>
+<td style="text-align: right;">~20 KiB</td>
+<td>QEMU V0 TCG target</td>
+<td>V0 only</td>
+</tr>
+<tr>
+<td><code>Nul_Cpu/qemu-upstream/hw/nul32</code></td>
+<td style="text-align: right;">~3 KiB</td>
+<td>QEMU <code>nul32-sim</code> board</td>
+<td>V0 only</td>
+</tr>
+</tbody>
+</table></div>
+<p>The active Makefile compiles only the V0 or V1 core, its test SoC, and the
+harness. No other RTL directory is part of the baseline build.</p>
+<h2 id="5-what-actually-works">5. What actually works</h2>
+<h3 id="v0">V0</h3>
+<ul>
+<li>32-bit word-granular instruction stream with a two-word <code>LDIL</code>.</li>
+<li>Eight writable 32-bit registers; <code>R7</code> is the stack pointer by convention.</li>
+<li>Flags <code>{V, C, N, Z}</code>.</li>
+<li>Arithmetic, logic, shifts, compare, byte/half/word loads and stores,
+  read-modify-write <code>ADDM</code>, PC-relative jumps and branches, calls, returns,
+  push, and pop.</li>
+<li>A six-state microsequencer: fetch, execute, extended fetch, memory, RMW
+  write, halted.</li>
+<li>A same-cycle ready/valid instruction and data memory interface.</li>
+<li>Misalignment, illegal encoding, and <code>POP R7</code> halt with <code>illegal_instr</code>.</li>
+<li>A flat 16 KiB simulation memory with periodic ready backpressure.</li>
+</ul>
+<h3 id="v1">V1</h3>
+<ul>
+<li>Every V0 encoding and behavior.</li>
+<li>A fixed 256-entry map that returns instruction length, unit class, control
+  barrier, and legality from the first word.</li>
+<li>A two-entry instruction queue that overlaps fetch with execute for simple
+  instructions.</li>
+<li>Fetch stops after a control instruction and resumes on redirect.</li>
+<li>Only mapped payload words are fetched and written into the queue.</li>
+<li>New one-word forms: <code>CMPBR</code>, <code>LDWX</code>, <code>STWX</code>, <code>RMEM</code>, <code>LEA</code>, <code>CMOV</code>.</li>
+<li>New two-word form: <code>CMPBRL</code>.</li>
+<li>Directed test covers all new forms plus V0 compatibility.</li>
+</ul>
+<h3 id="tooling-and-models">Tooling and models</h3>
+<ul>
+<li>Assembler supports V0 and V1 mnemonics used by the tests.</li>
+<li>Python ISS compares retired PC, encoding, register writeback, and memory
+  effect.</li>
+<li>QEMU <code>nul32</code> executes V0 bare-metal images and rejects an illegal opcode.</li>
+<li>The QEMU board loads a flat image at address zero and exposes a test-exit
+  register at <code>0x10000000</code>.</li>
+</ul>
+<h2 id="6-reusable-components">6. Reusable components</h2>
+<p>Reusable now, with qualification:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Reuse</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>nul_core_top.v</code>, <code>nul_core_v1.v</code></td>
+<td>ISA/behavior reference and regression baseline</td>
+</tr>
+<tr>
+<td><code>nul_decode_map.v</code></td>
+<td>Starting point for a reviewed NUL-X decode map, not a final NUL-X encoding</td>
+</tr>
+<tr>
+<td><code>nul_soc.v</code>, <code>nul_soc_v1.v</code>, <code>nul_harness.cpp</code></td>
+<td>Simulation methodology and trace format</td>
+</tr>
+<tr>
+<td><code>nul_asm.py</code>, <code>nul_iss.py</code>, <code>compare_cycles.py</code></td>
+<td>Test-generation and differential-checking patterns</td>
+</tr>
+<tr>
+<td>QEMU <code>target/nul32</code>, <code>hw/nul32</code></td>
+<td>V0 software model; must be extended or replaced for NUL-X</td>
+</tr>
+<tr>
+<td><code>rtl/gates/*</code></td>
+<td>Educational gate/ALU/register building blocks; not a verified production library</td>
+</tr>
+<tr>
+<td><code>rtl/tiny_gpu/*</code>, <code>rtl/simple_tpu/*</code>, <code>rtl/glacier_fusion/*</code>, <code>rtl/glacier_xt/*</code></td>
+<td>Candidate accelerator experiments; unverified, unintegrated, and not interface-compatible with NUL-X</td>
+</tr>
+</tbody>
+</table></div>
+<p>Not reusable as evidence:</p>
+<ul>
+<li><code>rtl/core/nul_logos_engine.v</code>, <code>nul_axiomatic_gate.v</code>, <code>nul_quantum*</code>,
+  <code>nul_entanglement*</code>, <code>nul_omega_point*</code>, and similar modules. These are
+  conceptual or satirical RTL, not implemented computing mechanisms.</li>
+<li><code>board/glacier_die_viewer.html</code> and other Glacier die/board visuals. These
+  are conceptual renderings, not fabricated or placed-and-routed designs.</li>
+<li><code>Nul_Cpu/docs/*.svg</code> and <code>*.png</code>. These describe the historical Glacier
+  concept, not NUL V1.</li>
+</ul>
+<h2 id="7-deficiencies-and-risks">7. Deficiencies and risks</h2>
+<h3 id="critical">Critical</h3>
+<ol>
+<li><strong>No reproducible committed baseline.</strong> The V1 work is uncommitted, and the
+   working tree contains build outputs and generated files. A baseline tag must
+   be created before NUL-X development.</li>
+<li><strong>Legacy documentation makes unsupported product claims.</strong> <code>Nul_Cpu/README.md</code>,
+   <code>PROJECT_OVERVIEW.md</code>, <code>LATEST_DEVELOPMENTS.md</code>, and the board/die viewer
+   claim production readiness, 320 TOPS, 3 nm, 400 mm², and commercial-product
+   competitiveness. No such silicon, layout, measurement, or product exists.
+   These files are now marked historical.</li>
+</ol>
+<h3 id="high">High</h3>
+<ol>
+<li><strong>No chip top.</strong> The SoC is a simulation wrapper with <code>initial</code> blocks,
+   <code>$readmemh</code>, and flat register arrays. It cannot be taped out as-is.</li>
+<li><strong>No real memory subsystem.</strong> The 16 KiB flat RAM is a testbench model. A
+   chip needs SRAM/ROM macros, registered read latency, wait states, boot
+   loading, and memory protection.</li>
+<li><strong>No privileged architecture.</strong> There are no traps, interrupt vectors,
+   CSRs, privilege levels, timers, or MMU. Linux cannot run.</li>
+<li><strong>No compiler or operating system.</strong> Only a limited assembler and ISS exist.
+   There is no C compiler, linker, libc, kernel port, driver, or firmware.</li>
+<li><strong>No NUL-X RTL.</strong> The NUL-X architecture is a specification only. No
+   NUL-R, NUL-E, NUL-P, vector, neural, dataflow, NoC, or EPM hardware exists.</li>
+<li><strong>No synthesis or physical evidence.</strong> There is no gate-level netlist,
+   timing report, area report, power report, floorplan, GDSII, DRC/LVS result,
+   package, or board.</li>
+</ol>
+<h3 id="medium">Medium</h3>
+<ol>
+<li><strong>V1 is not a pipeline.</strong> It is a two-entry fetch queue plus a multi-cycle
+   execute FSM. It has no forwarding, branch prediction, cache, or speculation.
+   Do not describe it as superscalar or out-of-order.</li>
+<li><strong>Directed testing only.</strong> There is no randomized differential testing,
+    formal verification, functional coverage, or assertion suite.</li>
+<li><strong>QEMU models V0 only.</strong> V1 opcodes are absent from the QEMU decoder.</li>
+<li><strong>Limited performance evidence.</strong> Two small directed images cannot support
+    general IPC, workload, energy, or thermal claims.</li>
+<li><strong>Legacy RTL is unverified.</strong> Some modules contain embedded <code>initial</code>
+    testbenches, <code>$display</code>, duplicate module names, or incomplete TODOs. They
+    are not a qualified IP library.</li>
+<li><strong>No multicore, coherence, atomics, or memory ordering model.</strong> NUL-X
+    requires all of these.</li>
+<li><strong>No security architecture.</strong> No secure boot, root of trust, debug
+    authentication, isolation, or fault handling.</li>
+</ol>
+<h3 id="low">Low</h3>
+<ol>
+<li><strong>Code duplication.</strong> V0 and V1 duplicate ALU, flag, branch, and memory
+    logic. This is acceptable for a baseline but should not be copied into
+    NUL-X.</li>
+<li><strong>Magic numbers and narrow interfaces.</strong> Opcodes, state encodings, and
+    widths are local constants. NUL-X needs versioned, documented interfaces.</li>
+<li><strong>Repository hygiene.</strong> <code>__pycache__</code>, build trees, generated hex files,
+    and the QEMU checkout are untracked or modified. A <code>.gitignore</code> and a
+    clean baseline are needed.</li>
+</ol>
+<h2 id="8-documentation-corrections">8. Documentation corrections</h2>
+<p>The following legacy files are retained for history but are not current
+status:</p>
+<ul>
+<li><code>Nul_Cpu/README.md</code> - historical Glacier product concept.</li>
+<li><code>Nul_Cpu/PROJECT_OVERVIEW.md</code> - conceptual "Logos" narrative.</li>
+<li><code>Nul_Cpu/LATEST_DEVELOPMENTS.md</code> - unverified marketing claims.</li>
+<li><code>Nul_Cpu/docs/</code> - legacy Glacier diagrams.</li>
+<li><code>Nul_Cpu/board/</code> - conceptual board and die renderings.</li>
+<li><code>Nul_Cpu/layouts/</code> - simple CMOS cell experiments, not NUL layouts.</li>
+</ul>
+<p>Current, evidence-backed status is in <a href="../docs/STATUS.html">STATUS.md</a>,
+<a href="../docs/NUL_ISA_V0.html">NUL_ISA_V0.md</a>, <a href="../docs/NUL_ISA_V1.html">NUL_ISA_V1.md</a>, and
+<a href="../docs/NUL_BASELINE.html">NUL_BASELINE.md</a>.</p>
+<h2 id="9-phase-0-exit-criteria">9. Phase 0 exit criteria</h2>
+<p>Phase 0 is complete when:</p>
+<ul>
+<li>[x] The active V0/V1 implementation is identified.</li>
+<li>[x] Existing tests are run and recorded.</li>
+<li>[x] Reusable components are separated from conceptual artifacts.</li>
+<li>[x] Architectural deficiencies are documented.</li>
+<li>[x] A reproducible baseline procedure exists.</li>
+<li>[x] A migration plan preserves the working baseline.</li>
+<li>[x] A NUL-X architecture specification exists.</li>
+<li>[x] Status, decisions, roadmap, and TODO are updated.</li>
+<li>[ ] The V1 baseline is committed and tagged. This requires an explicit
+      version-control action and is not done by this audit.</li>
+</ul>
+<h2 id="10-recommended-immediate-actions">10. Recommended immediate actions</h2>
+<ol>
+<li>Commit the V1 working tree and tag it <code>nul-v1-baseline</code>.</li>
+<li>Add a <code>.gitignore</code> for build outputs, <code>__pycache__</code>, and the QEMU checkout.</li>
+<li>Freeze V0/V1 behavior and keep their Makefile targets working.</li>
+<li>Start Phase 1 with the NUL-R profile, NUL-XE descriptor ABI, memory model,
+   and performance/energy model.</li>
+<li>Do not write NUL-X RTL until the Phase 1 specifications and models have
+   passed review.</li>
+<li>Install and validate the SKY130 open-source flow only for the de-risking
+   track, not as a substitute for commercial advanced-node access.</li>
+</ol>
+<p>See <a href="../docs/MIGRATION_PLAN.html">MIGRATION_PLAN.md</a> and <a href="../docs/NUL_X_SPEC.html">NUL_X_SPEC.md</a>.</p></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

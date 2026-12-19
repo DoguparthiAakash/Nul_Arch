@@ -1,0 +1,123 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NUL-X project updates (running log): NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../index.html">Overview</a><a href="../architecture.html">Architecture</a><a href="../isa.html">ISA</a><a href="../resilience.html">Resilience</a><a href="../silicon.html">Silicon</a><a href="../verification.html">Verification</a><a href="../roadmap.html">Roadmap</a><a href="../docs/index.html" aria-current=page>Docs</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../docs/index.html">All documents</a></p><h1 id="nul-x-project-updates-running-log">NUL-X project updates (running log)</h1>
+<p>One repo, one branch (<code>main</code>), newest entry on top. Every
+work session appends an entry here and commits to this branch; no new repos
+and no new branches per task. Older side branches (<code>phase2a-models</code>,
+<code>claude/spec-annex-review</code>, <code>claude/spec-revision</code>) are historical and can be
+merged or deleted by the owner.</p>
+<p>Evidence labels: Specified, Modeled, Implemented, Verified, Synthesized,
+Fabricated, Measured. Nothing here is Fabricated or Measured.</p>
+<h2 id="2026-12-19-nul-cluster-core-loss-survival-demo-p1-v3-timing">2026-12-19 (NUL-CLUSTER: core-loss survival demo; P1 v3 timing)</h2>
+<ul>
+<li>Added <code>rtl/nul_cluster.v</code> + <code>rtl/tb/tb_nul_cluster.v</code> (behavioral, simulation only): 4 cores (high, medium, medium, low) under
+  NUL-PHM with a hardware job scheduler. Six jobs (sum 1..n); demand = unfinished jobs; running cores are protected from power-down
+  (new PHM <code>keep</code> input). Verified in Icarus: all results correct with no failure; with core 0 killed mid-job, with the leader
+  killed mid-job (new leader elected, job re-run on a survivor, 91 -&gt; 111 cycles), and with 3 of 4 cores killed (1 survivor finishes
+  all jobs). Powered core-cycles 328 vs 364 for always-on in the normal run (small, jobs are short); light load 89 vs 112.
+  Two injected bugs (failed job not returned to pool; running core not protected) are caught.</li>
+<li>Bugs found by the new test: PHM <code>present_r</code> was uninitialized when classes never changed (sim-only race); the PHM leader loop
+  was not synthesizable (non-constant loop bound). Both fixed; NUL-PHM now synthesizes (generic Yosys: 737 cells, 80 flops, N=4).</li>
+<li>Limits: heartbeat is modeled (clock-enabled and not dead), jobs restart from scratch (no checkpoint), per-core RAM only,
+  no shared-resource redundancy. This shows the mechanism, not hardware durability.</li>
+<li>NUL-P1 v3 CI (run 50442914612, SKY130, XLEN=32, 10 ns): worst setup slack -1.72 ns at the slow corner (+3.7 ns typical),
+  DRC/LVS 0, antenna 4 nets. This is WORSE than v2 (-0.94 ns): the ID-stage jal and predictor did not help timing there (CPI is better,
+  clock is not). Not published as a GDS release. Several CI jobs failed on GitHub API rate limits or stop-in-flow at tight periods.</li>
+</ul>
+<h2 id="2026-12-19-architecture-goal-demand-driven-power-fault-tolerance-docs-site">2026-12-19 (architecture goal: demand-driven power, fault tolerance; docs + site)</h2>
+<ul>
+<li>Added <code>rtl/nul_phm.v</code> (NUL-PHM): per-core power/clock/isolation sequencing driven by a demand count, heartbeat/fault health
+  tracking with sticky failure, leader election (medium &gt; high &gt; low). Testbench <code>rtl/tb/tb_nul_phm.v</code>: 8 scenarios pass in Icarus.
+  Label: Implemented (simulation only). Not synthesized; power gating is modeled (no switch cells in SKY130 HD).</li>
+<li>Voltage regulation: specification only, with limits (<code>docs/architecture/NUL_RESILIENCE_POWER.md</code>).</li>
+<li>Added directed predictor test (seed 7) for NUL-P1. Correction: an earlier note said all three predictor mutants were caught by
+  random seeds; two were not. With seed 7 all three are caught.</li>
+<li>Docs set: <code>docs/index.md</code>, <code>PROGRAMMERS_GUIDE.md</code>, <code>VERIFICATION.md</code>, <code>INDUSTRY_GAP.md</code>; static site builder <code>site/build.py</code>
+  and <code>.github/workflows/pages.yml</code> (GitHub Pages).</li>
+<li>Note: <code>docs/STATUS.md</code> predates the RTL/GDS work and is outdated; see <code>docs/index.md</code> and <code>VERIFICATION.md</code>.</li>
+</ul>
+<h2 id="2026-12-18-nul-p1-v3">2026-12-18 (NUL-P1 v3)</h2>
+<ul>
+<li>NUL-P1 v3: <code>jal</code> resolved in ID (1 bubble) and a static predictor (backward branches predicted taken, resolved in EX; mispredict 2 bubbles). 0 mismatches at XLEN 8 and 32 over 12 runs. Correction: my first mutation run showed two predictor bugs surviving the random seeds; a directed predictor test (seed 7) now catches all three injected predictor/recovery bugs. CPI on the random programs falls from up to 2.86 to 1.96 (directed branch seed) and 1.26 to 1.64 elsewhere (random code, not a benchmark). Frequency is not expected to change; CI re-measures it.</li>
+</ul>
+<h2 id="2026-12-18-layout-readability">2026-12-18 (layout readability)</h2>
+<ul>
+<li>Owner saw the GDS: random look, can't tell units apart. Explained in <code>docs/architecture/CHIP_MAP.md</code>: auto-placed standard cells always look like that; stripes are tap cells/power. NUL-P1 refactored into <code>nulp1_rf</code> / <code>nulp1_exu</code> / control top (still 0 mismatches, 8 and 32 bit), hierarchical synthesis (<code>prototype/synth_hier.sh</code>) gives block areas: control + pipeline regs 16,517 um^2 (44%), register file 13,240 (35%), execute unit 7,601 (20%). Labelled block picture and an honest chip map: only a CPU is in any GDS; NPU/TPU/GPU are not built.</li>
+</ul>
+<h2 id="2026-12-18-nul-p1-pipeline">2026-12-18 (NUL-P1 pipeline)</h2>
+<ul>
+<li>NUL-P1 v2 hardened (run 50285615425): XLEN=32 slow-corner slack at 10 ns improved from -2.87 to -0.94 ns (about 11 ns achievable, about 90 MHz), XLEN=8 at 5 ns from -3.85 to -2.77. DRC/LVS 0. Table in <code>NXD0_PROTOTYPE.md</code> 6e. Not a GDS-release candidate yet (does not close timing at the slow corner). Next: read the new critical path and shorten it again.</li>
+<li>NUL-P1 retime (v2): the probe showed the critical path m_lw -&gt; forwarding compare -&gt; ALU/branch compare -&gt; redirect -&gt; select of ~60 pipeline-register muxes. Changes: forwarding selects are computed in ID and registered (EX only has a 2-level mux), and the wide data registers no longer depend on the late redirect (only valid bits and PC do). Still 0 mismatches at XLEN 8 and 32 (6 seeds x 500 commits), same CPI, four injected hazard bugs still caught. Timing re-measured by CI next.</li>
+<li>NUL-P1 first CI hardening (run 50242464194): timing is worse than hoped. XLEN=32 slow-corner slack -2.87 ns at 10 ns (about 13 ns achievable), XLEN=8 -3.85 ns at 5 ns; DRC/LVS 0, antenna violations 1 and 5 at XLEN=32. Details in <code>NXD0_PROTOTYPE.md</code> 6d. Next: read the critical path (probe workflow), rebalance stages, re-run. GDS releases <code>gds-core-20ns-a8f23fd</code> and <code>gds-chip-10ns-a8f23fd</code> exist (first rollback points; CI publish had one transient 403 earlier).</li>
+<li>NUL-P1 (<code>rtl/nulp1.v</code>): 5-stage in-order pipeline (IF ID EX MEM WB), same ISA subset as NUL-mini rev 3, MEM/WB forwarding into EX, WB bypass in ID, one-cycle load-use stall, branches and jumps resolved in EX (2 bubbles). <code>prototype/pipe_check.py</code> compares every committed instruction and the store sequence with the sequential reference at XLEN 8 and 32, directed seed plus 5 random seeds, 500 commits each: 0 mismatches. Four injected hazard bugs (no MEM forward, no load-use stall, one-stage flush, no WB bypass) are all caught. CPI on the random programs 1.26 to 2.86 (branch-heavy random code, not a benchmark).</li>
+<li>Synthesized area (SKY130 HD, cells only): XLEN=32 36,693 um^2 vs 21,840 single-cycle (1.7x); XLEN=8 11,106 um^2. Not yet formally checked or gate-simulated. Timing is not known until CI hardens it (jobs p1x32 at 10/7/5 ns and p1x8 at 5/3 ns added); I do not yet know the achievable clock.</li>
+</ul>
+<h2 id="2026-12-18-gds-records">2026-12-18 (gds records)</h2>
+<ul>
+<li>Owner direction: target GHz-class speed, produce a GDSII on every improvement for record and rollback. CI now publishes a GitHub Release (GDS, metrics, final/ archive, SHA256SUMS) for each design that closes timing; ledger and rollback steps in <code>docs/GDS_LEDGER.md</code>. Honest GHz plan in <code>docs/architecture/GHZ_ROADMAP.md</code> (SKY130 will not reach GHz; pipeline for low hundreds of MHz, Model scaling on ASAP7). Owner is collecting public research data; I continue with the pipelined core NUL-P1.</li>
+</ul>
+<h2 id="2026-12-18-flow">2026-12-18 (flow)</h2>
+<ul>
+<li>Rev 3 hardened in OpenLane CI (run 50105697169, all jobs green): DRC/LVS/antenna clean; chip meets setup at all corners at 10 ns (+1.87 ns), core at 20 ns (+4.60 ns). Table in <code>NXD0_PROTOTYPE.md</code> 6c.</li>
+<li>Staged flow written down in <code>docs/FLOW.md</code> (RTL sim, Yosys, formal, OpenLane P&amp;R, DRC/LVS, GDSII, shuttle) with commands and pass criteria. Stage 1 now also runs on Icarus Verilog and Verilator: self-checking testbench <code>rtl/tb/tb_nxd0_chip.v</code> PASS at XLEN 8 and 32 on both, Verilator -Wall lint clean, a broken branch makes it FAIL.</li>
+<li>PDK note: no open manufacturable PDK exists below 130 nm; SKY130/IHP130 are the real-silicon path, ASAP7/Nangate45 only for a Modeled scaling study. Next: re-harden rev 3 in CI, add the scaling jobs, then the NUL-ISA RTL core.</li>
+</ul>
+<h2 id="2026-12-18-later">2026-12-18 (later)</h2>
+<ul>
+<li>Direction change (owner): own ISA instead of plain RISC-V. NUL-ISA v0.1 drafted (<code>docs/architecture/NUL_ISA.md</code>, <code>isa/</code>): 32-bit fixed width, shifted-operand ALU, scaled/post-increment addressing, csel, madd, sdot4, bit ops, cbz/cbnz, own encoding. Assembler + reference simulator running the real encodings; 6 programs match a Python oracle and QEMU (translated to RV32). Negative control caught.</li>
+<li>Honest result: instruction counts vs clang -O2 RV32IM+Zbb are equal or worse on scalar kernels (fib 125/125, bsort 2622/1531, matmul 788/748) and 3.9x better only on int8 dot (190/735, sdot4). No RTL, no performance claim yet.</li>
+</ul>
+<h2 id="2026-12-18">2026-12-18</h2>
+<ul>
+<li>NUL-mini rev 3 (adds bne/blt/bge/bltu/bgeu and jalr): RTL vs reference (incl. directed branch seed 0 that kills four injected mutations), gate-level sim, formal equivalence at XLEN 8 and 32 all pass. Synthesized cell area (SKY130 HD): 5,497 um^2 (XLEN=8), 21,840 um^2 (XLEN=32) vs rev 2 5,172 / 20,844.</li>
+<li>QEMU co-simulation (<code>qemu/</code>): 7 kernels (fib, checksum, bsort, gcd, mulloop, primes, calls) run on <code>qemu-system-riscv32 -M virt</code> and on the NUL RTL (and on the synthesized gate netlist); final RAM and registers match each other and an independent Python oracle; retired-instruction count from the QEMU trace equals RTL cycles (single-cycle core, CPI 1). A broken <code>bne</code> is caught. QEMU is functional only; it gives no timing and no CPU performance comparison.</li>
+</ul>
+<h2 id="2026-12-17">2026-12-17</h2>
+<ul>
+<li>Reference cleanup: removed named-vendor comparisons and benchmark claims, renamed the Apple-class scoping doc to <code>COMMERCIAL_SOC_SCOPING.md</code>, neutralized vendor mentions in RTL comments and docs, added <code>docs/REFERENCES_AND_TRADEMARKS.md</code>. <code>baselines/</code> untouched.</li>
+<li>Consolidation: everything is now on <code>main</code>. Merged <code>claude/transistor-level</code>, <code>claude/spec-annex-review</code>, <code>claude/spec-revision</code> and <code>codex/rv32i-baseline</code> (history kept). Conflicts: annex and TODO took the annex-review versions; the second spec-revision draft is kept as <code>docs/reports/SPEC_REVISION_PROPOSAL_ALT.md</code>; the Codex RV32I core differs from <code>Nul_Cpu/</code> file by file, so its changed files are kept in <code>baselines/rv32i_codex/</code> (see <code>baselines/README.md</code>) and are not reconciled. Owner decision: <code>Nul_Cpu/</code> is the canonical core; <code>baselines/rv32i_codex/</code> is a reference archive. The old branches are left in place and can be deleted. The OpenLane workflow now triggers on <code>main</code>.</li>
+</ul>
+<h2 id="2026-12-17_1">2026-12-17</h2>
+<ul>
+<li>Full chip top <code>nxd0_chip</code> hardened in OpenLane CI (run 49803260723) with the real SDC: DRC/LVS/antenna clean at 20/10/6/4 ns. Setup closes at all corners at 10 ns (+1.16 ns), slow corner fails at 6 ns (-1.25), 4 ns fails (-3.3 at slow, +0.14 typical). Hold about +0.11 ns. First real reg-to-reg numbers. Details and caveats (assumed SDC, vectorless power, area smaller than core run and unexplained) in <code>NXD0_PROTOTYPE.md</code> 6b.</li>
+</ul>
+<h2 id="2026-12-16">2026-12-16</h2>
+<ul>
+<li>Full chip top <code>nxd0_chip</code> (SoC + ROM compiled to logic via <code>tools/gen_rom.py</code>), <code>chip_check.py</code> verifies the Fibonacci demo through GPIO at XLEN 8 and 32. Real SDC (<code>prototype/openlane/chip.sdc</code>, assumptions stated) and a CI sweep hardening the chip at 20/10/6/4 ns; results to be recorded after the run.</li>
+</ul>
+<h2 id="2026-12-12">2026-12-12</h2>
+<ul>
+<li><strong>First real back-end result:</strong> OpenLane 2.3.10 ran in GitHub Actions on the XLEN=8 core: DRC 0 (Magic and KLayout), LVS clean, antenna clean at 20/10/6 ns; typical-corner timing closes at 6 ns, slow corner at about 11 ns; 4 ns fails. Numbers and caveats in <code>NXD0_PROTOTYPE.md</code> section 6.</li>
+<li>OpenLane via GitHub Actions (<code>.github/workflows/openlane.yml</code>) so no local Docker/PDK is needed; local Windows install failed on Python 3.14 (klayout/libparse have no wheels). Workflow is untested until its first run finishes.</li>
+<li>Single-branch policy and this log.</li>
+<li>Chip view: placed-but-unrouted SKY130 layout of the synthesized core
+  (real cell polygons, GDS + images). Not mask data: no routing, no DRC.</li>
+<li>Top level gains memory-mapped GPIO (0x80) and a cycle counter (0x84); <code>prototype/top_check.py</code> passes at XLEN 8 and 32 and a mutation is caught.</li>
+<li>Layer L6 physical view added to the architecture docs (floorplan and mask-layer zooms).</li>
+<li>Found and fixed a wrong GDS boundary layer in my first placement attempt (236/0, not 235/4); placed area now equals synthesis area.</li>
+</ul>
+<h2 id="2026-12-10">2026-12-10</h2>
+<ul>
+<li>NUL-mini rev 2 (lw/sw/lui/jal, data-RAM port, XLEN=8 and 32): RTL vs
+  reference, gate-level simulation, formal equivalence (105/105 and 417/417).</li>
+<li>Layered architecture docs L0-L5 with generated diagrams (<code>docs/architecture/layers/</code>).</li>
+<li>OpenLane config written but not run (registry/cache hosts blocked here).</li>
+</ul>
+<h2 id="2026-12-08">2026-12-08</h2>
+<ul>
+<li>Transistor-level library: gates, adders (ripple, Kogge-Stone), multiplier,
+  ALU, decoder, mux tree, shifter, comparator, latch/flop, clock gate,
+  register file; NUL-mini rev 1 core (5,130 transistors) at switch level.</li>
+<li>NXD-0 prototype RTL, SKY130 synthesis, TRANSISTOR_BUDGET.md.</li>
+</ul>
+<h2 id="earlier">Earlier</h2>
+<ul>
+<li>Phase 2a models (opencode), NUL-XE class-extension annex, spec-revision
+  review, NUL-P / unified SoC specs. See <code>docs/architecture/</code> and <code>docs/reports/</code>.</li>
+</ul></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

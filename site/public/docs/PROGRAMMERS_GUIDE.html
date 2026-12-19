@@ -1,0 +1,72 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NUL programmer's guide (v0.1, draft): NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../index.html">Overview</a><a href="../architecture.html">Architecture</a><a href="../isa.html">ISA</a><a href="../resilience.html">Resilience</a><a href="../silicon.html">Silicon</a><a href="../verification.html">Verification</a><a href="../roadmap.html">Roadmap</a><a href="../docs/index.html" aria-current=page>Docs</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../docs/index.html">All documents</a></p><h1 id="nul-programmers-guide-v01-draft">NUL programmer's guide (v0.1, draft)</h1>
+<p>Covers NUL-ISA v0.1 (<code>docs/architecture/NUL_ISA.md</code>). Other ISAs in this repo: the legacy independent NUL CISC V0/V1
+(<code>docs/NUL_ISA_V0.md</code>, <code>docs/NUL_ISA_V1.md</code>, core in <code>Nul_Cpu/</code>) and the RISC-V subset NUL-mini used for early silicon
+experiments. Which one is the long-term mainline is an owner decision (see <code>docs/index.md</code>).</p>
+<h2 id="registers-and-conventions-proposal">Registers and conventions (proposal)</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Reg</th>
+<th>Role</th>
+<th>Saved by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>r0</td>
+<td>zero</td>
+<td>-</td>
+</tr>
+<tr>
+<td>r1..r4</td>
+<td>arguments and return values</td>
+<td>caller</td>
+</tr>
+<tr>
+<td>r5..r15</td>
+<td>temporaries</td>
+<td>caller</td>
+</tr>
+<tr>
+<td>r16..r29</td>
+<td>saved registers</td>
+<td>callee</td>
+</tr>
+<tr>
+<td>r30 (lr)</td>
+<td>return address (<code>bl</code> writes it)</td>
+<td>callee saves if it calls</td>
+</tr>
+<tr>
+<td>r31 (sp)</td>
+<td>stack pointer, grows down, 8-byte aligned</td>
+<td>callee</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="assembly-syntax">Assembly syntax</h2>
+<pre><code>loop:   lwp   r4, [r1], 4            ; load word, then r1 += 4
+        add   r3, r3, r4, lsl 2      ; shifted second operand
+        sdot4 r7, r8, r9, r7         ; r7 += 4 x int8 products
+        csel  r5, r1, r2, r6         ; r5 = r6 != 0 ? r1 : r2
+        cbnz  r4, loop
+        ret
+</code></pre>
+<p>Pseudo-ops: <code>nop</code>, <code>mov rd, rs</code>, <code>li rd, imm32</code>, <code>ret</code>. Comments start with <code>;</code> or <code>//</code>.</p>
+<h2 id="running-code-today">Running code today</h2>
+<ul>
+<li>Reference simulator: <code>python3 -c "import isa.nulisa as n; ..."</code> or see <code>isa/cosim.py</code> for a complete example.</li>
+<li>Check against QEMU: <code>python3 isa/cosim.py</code> (needs qemu-system-riscv32, clang, ld.lld).</li>
+<li>Memory model in the simulator: flat RAM at <code>0x80000000</code> (code at the start, data window at <code>0x80010000</code>).</li>
+</ul>
+<h2 id="not-yet-available">Not yet available</h2>
+<p>Compiler, assembler binary format (ELF), debugger, interrupts/traps, system registers, floating point. These are on the roadmap
+(<code>docs/ROADMAP.md</code>); until then programs are hand-written assembly.</p></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

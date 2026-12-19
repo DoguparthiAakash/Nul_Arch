@@ -1,0 +1,424 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NUL-X memory specification: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../../index.html">Overview</a><a href="../../architecture.html">Architecture</a><a href="../../isa.html">ISA</a><a href="../../resilience.html">Resilience</a><a href="../../silicon.html">Silicon</a><a href="../../verification.html">Verification</a><a href="../../roadmap.html">Roadmap</a><a href="../../docs/index.html" aria-current=page>Docs</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../../docs/index.html">All documents</a></p><h1 id="nul-x-memory-specification">NUL-X memory specification</h1>
+<p>Revision 1.0, 2026-12-02.</p>
+<p>This document is normative for NUL-X address maps, memory attributes, address
+validation, ordering, cache maintenance, ECC, and boot memory. The
+architectural rationale is in
+<a href="../../docs/architecture/MEMORY_ARCHITECTURE.html"><code>MEMORY_ARCHITECTURE.md</code></a>.</p>
+<h2 id="1-address-widths">1. Address widths</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Platform</th>
+<th style="text-align: right;">Physical address</th>
+<th style="text-align: right;">Virtual address</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NXD-1</td>
+<td style="text-align: right;">32 bits</td>
+<td style="text-align: right;">39 bits (NUL-R Sv39)</td>
+<td>Upper PA bits must be zero</td>
+</tr>
+<tr>
+<td>Product</td>
+<td style="text-align: right;">48 bits (target)</td>
+<td style="text-align: right;">39/48 bits</td>
+<td>Sv48 optional in a later profile</td>
+</tr>
+</tbody>
+</table></div>
+<p>NUL-XE descriptor address fields are 64 bits so that the same ABI can be used
+on both platforms. On NXD-1, bits 63:32 must be zero for every descriptor
+address. A non-zero upper field returns <code>BAD_ADDRESS</code>.</p>
+<h2 id="2-nxd-1-physical-map">2. NXD-1 physical map</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Start</th>
+<th>End</th>
+<th style="text-align: right;">Size</th>
+<th>Region</th>
+<th>Type</th>
+<th>Permissions</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0x0000_0000</code></td>
+<td><code>0x0000_FFFF</code></td>
+<td style="text-align: right;">64 KiB</td>
+<td>Boot ROM</td>
+<td>ROM</td>
+<td>RX, read-only</td>
+</tr>
+<tr>
+<td><code>0x0001_0000</code></td>
+<td><code>0x0001_FFFF</code></td>
+<td style="text-align: right;">64 KiB</td>
+<td>NUL-R private SRAM</td>
+<td>Normal, cacheable</td>
+<td>RWX, NUL-R only</td>
+</tr>
+<tr>
+<td><code>0x0002_0000</code></td>
+<td><code>0x0002_FFFF</code></td>
+<td style="text-align: right;">64 KiB</td>
+<td>Shared SRAM</td>
+<td>Normal, non-cacheable</td>
+<td>RWX; partitioned by firmware</td>
+</tr>
+<tr>
+<td><code>0x0003_0000</code></td>
+<td><code>0x0003_7FFF</code></td>
+<td style="text-align: right;">32 KiB</td>
+<td>NUL-D scratchpad</td>
+<td>Normal, non-cacheable</td>
+<td>RW, NUL-D/DMA</td>
+</tr>
+<tr>
+<td><code>0x0003_8000</code></td>
+<td><code>0x0003_FFFF</code></td>
+<td style="text-align: right;">32 KiB</td>
+<td>Reserved</td>
+<td>Device</td>
+<td>Fault</td>
+</tr>
+<tr>
+<td><code>0x1000_0000</code></td>
+<td><code>0x1000_FFFF</code></td>
+<td style="text-align: right;">64 KiB</td>
+<td>CLINT</td>
+<td>Device</td>
+<td>RW</td>
+</tr>
+<tr>
+<td><code>0x1001_0000</code></td>
+<td><code>0x1001_FFFF</code></td>
+<td style="text-align: right;">64 KiB</td>
+<td>PLIC</td>
+<td>Device</td>
+<td>RW</td>
+</tr>
+<tr>
+<td><code>0x1002_0000</code></td>
+<td><code>0x1002_FFFF</code></td>
+<td style="text-align: right;">64 KiB</td>
+<td>NUL-XE</td>
+<td>Device</td>
+<td>RW</td>
+</tr>
+<tr>
+<td><code>0x1003_0000</code></td>
+<td><code>0x1003_0FFF</code></td>
+<td style="text-align: right;">4 KiB</td>
+<td>UART</td>
+<td>Device</td>
+<td>RW</td>
+</tr>
+<tr>
+<td><code>0x1004_0000</code></td>
+<td><code>0x1004_FFFF</code></td>
+<td style="text-align: right;">64 KiB</td>
+<td>Debug</td>
+<td>Device</td>
+<td>RW</td>
+</tr>
+<tr>
+<td><code>0x1005_0000</code></td>
+<td><code>0x1005_0FFF</code></td>
+<td style="text-align: right;">4 KiB</td>
+<td>EPM</td>
+<td>Device</td>
+<td>RW</td>
+</tr>
+<tr>
+<td><code>0x1006_0000</code></td>
+<td><code>0x1006_0FFF</code></td>
+<td style="text-align: right;">4 KiB</td>
+<td>DMA</td>
+<td>Device</td>
+<td>RW</td>
+</tr>
+<tr>
+<td><code>0x1007_0000</code></td>
+<td><code>0x1007_0FFF</code></td>
+<td style="text-align: right;">4 KiB</td>
+<td>NUL-D control</td>
+<td>Device</td>
+<td>RW</td>
+</tr>
+<tr>
+<td><code>0x1008_0000</code></td>
+<td><code>0x1008_0FFF</code></td>
+<td style="text-align: right;">4 KiB</td>
+<td>Counters</td>
+<td>Device</td>
+<td>RW</td>
+</tr>
+<tr>
+<td><code>0x2000_0000</code></td>
+<td><code>0x2FFF_FFFF</code></td>
+<td style="text-align: right;">256 MiB</td>
+<td>DRAM window</td>
+<td>Normal, non-cacheable</td>
+<td>RWX, optional</td>
+</tr>
+<tr>
+<td><code>0x4000_0000</code></td>
+<td><code>0x40FF_FFFF</code></td>
+<td style="text-align: right;">16 MiB</td>
+<td>SPI flash</td>
+<td>Device</td>
+<td>RX, optional</td>
+</tr>
+</tbody>
+</table></div>
+<p>Any address not decoded by this table returns <code>DECERR</code>. A reserved region must
+not be used as scratch space.</p>
+<p>Shared SRAM is not one undifferentiated pool. Firmware partitions it into a
+16 KiB NUL-E0 code/data window, NUL-XE queue rings, NUL-D graph metadata, and
+shared buffers. The NUL-E0 window is locked by PMP and excluded from every
+NUL-XE context and DMA window before NUL-E0 is released. The partition is
+software policy, not a fixed hardware decode, but it must respect the total
+64 KiB capacity and the queue alignment rules.</p>
+<h2 id="3-product-physical-map">3. Product physical map</h2>
+<p>The product map is a target, not a fixed ABI:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Region</th>
+<th>Base (indicative)</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Boot ROM</td>
+<td><code>0x0000_0000</code></td>
+<td>Immutable</td>
+</tr>
+<tr>
+<td>On-chip SRAM</td>
+<td><code>0x0001_0000</code></td>
+<td>Multiple banks</td>
+</tr>
+<tr>
+<td>MMIO</td>
+<td><code>0x1000_0000</code></td>
+<td>Per-device windows</td>
+</tr>
+<tr>
+<td>DRAM</td>
+<td><code>0x8000_0000</code></td>
+<td>Memory controller</td>
+</tr>
+<tr>
+<td>High MMIO/PCIe</td>
+<td><code>0x1_0000_0000</code></td>
+<td>64-bit window</td>
+</tr>
+</tbody>
+</table></div>
+<p>The final product map is fixed before the first product firmware release.</p>
+<h2 id="4-memory-types">4. Memory types</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Cacheable</th>
+<th>Coherent</th>
+<th>Ordering</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>NORMAL_WB</code></td>
+<td>Yes</td>
+<td>CPU cluster</td>
+<td>RVWMO</td>
+<td>CPU code/data</td>
+</tr>
+<tr>
+<td><code>NORMAL_WT</code></td>
+<td>Yes</td>
+<td>CPU cluster</td>
+<td>RVWMO</td>
+<td>Shared CPU data</td>
+</tr>
+<tr>
+<td><code>NON_CACHEABLE</code></td>
+<td>No</td>
+<td>No</td>
+<td>Weak, fenced</td>
+<td>Shared SRAM, DMA</td>
+</tr>
+<tr>
+<td><code>DEVICE</code></td>
+<td>No</td>
+<td>No</td>
+<td>Strong within device</td>
+<td>MMIO</td>
+</tr>
+<tr>
+<td><code>ROM</code></td>
+<td>No</td>
+<td>No</td>
+<td>Read-only</td>
+<td>Boot</td>
+</tr>
+<tr>
+<td><code>RESERVED</code></td>
+<td>No</td>
+<td>No</td>
+<td>Fault</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<p>NXD-1 has a fixed map; software cannot change memory types at runtime. Product
+NUL-X uses PMA configuration registers and, where available, page-table
+attributes. A device region must never be mapped cacheable.</p>
+<h2 id="5-page-tables-and-pmp">5. Page tables and PMP</h2>
+<ul>
+<li>NUL-R uses Sv39 with 4 KiB pages, 2 MiB superpages, and 1 GiB gigapages.</li>
+<li><code>satp.MODE</code> is Bare or Sv39.</li>
+<li>PMP applies to both physical and translated accesses.</li>
+<li>PMP entries are 4 KiB granularity in NUL-R.</li>
+<li>M-mode firmware locks the boot ROM and firmware PMP entries before S-mode.</li>
+<li>A page-table walk is a memory access and is subject to PMP.</li>
+<li>The page-table walker must not speculate into a page the hardware cannot
+  permission-check.</li>
+</ul>
+<h2 id="6-nul-xe-address-validation">6. NUL-XE address validation</h2>
+<p>For every descriptor:</p>
+<ol>
+<li><code>descriptor_len</code> must be 128.</li>
+<li>Every field that the class semantics define as an address (<code>src0_addr</code>,
+   <code>src1_addr</code>, <code>dst0_addr</code>, <code>dst1_addr</code>, or <code>dep_list_addr</code>) must be within a
+   context window with the required permission when its associated length,
+   count, or dimension is non-zero. Fields reused as patterns or scalar values
+   are not address-checked; unused address fields must be zero.</li>
+<li><code>base + length</code> and <code>base + (dim-1)*stride + element_size</code> must not overflow
+   the 64-bit address space.</li>
+<li>Dimensions, strides, rank, and element size must be consistent.</li>
+<li><code>dep_count</code> must not exceed 64.</li>
+<li>The descriptor itself must be in the SQ window.</li>
+<li><code>completion_slot</code> must be zero in v1.0; the CQ slot is assigned by NUL-XE.</li>
+<li>The engine mask must be a subset of the context mask.</li>
+<li>The security domain and privilege must be allowed.</li>
+<li>For <code>NDP LAUNCH</code>, the graph header, node/edge/token tables, each node
+    config block, and the completion record must be within the context windows
+    with the required permissions. NUL-XE performs this check before dispatch;
+    NUL-D is not the isolation boundary.</li>
+</ol>
+<p>A failure returns <code>BAD_ADDRESS</code> or <code>BAD_PERMISSION</code> and no engine access occurs.</p>
+<h2 id="7-ordering">7. Ordering</h2>
+<h3 id="71-nul-r">7.1 NUL-R</h3>
+<p>RVWMO 2.0. <code>fence</code> orders memory; <code>fence.i</code> orders instruction fetch. MMIO
+accesses are strongly ordered within a device. A release fence is required
+before a NUL-XE doorbell; an acquire fence is required after completion.</p>
+<h3 id="72-nul-xe">7.2 NUL-XE</h3>
+<ul>
+<li>Descriptor writes are ordered before the doorbell by a release fence.</li>
+<li>Engine writes are ordered before the completion record by a release fence.</li>
+<li>Software observes completion with an acquire fence.</li>
+<li><code>FENCE_BEFORE</code> and <code>FENCE_AFTER</code> add device-side ordering.</li>
+<li><code>ORDERED</code> descriptors in the same stream execute in order.</li>
+<li>Different streams may overlap.</li>
+</ul>
+<h3 id="73-dma">7.3 DMA</h3>
+<ul>
+<li>A DMA write is visible after its completion record and a fence.</li>
+<li>A CPU must not read a DMA destination buffer before completion.</li>
+<li>A CPU must not write a DMA source buffer while a transfer is in flight.</li>
+<li>A canceled DMA reports <code>bytes_done</code>; the destination may be partially
+  written.</li>
+</ul>
+<h3 id="74-nul-d">7.4 NUL-D</h3>
+<ul>
+<li>Token edges order data dependencies.</li>
+<li>Memory edges or declared ranges order memory hazards.</li>
+<li>A <code>FENCE</code> node orders prior memory operations in the graph.</li>
+<li>A graph completion is visible after the CQ record and an acquire fence.</li>
+</ul>
+<h2 id="8-cache-maintenance">8. Cache maintenance</h2>
+<p>NXD-1:</p>
+<ul>
+<li>Shared SRAM and NUL-D scratchpad are non-cacheable.</li>
+<li>NUL-R private SRAM is cacheable but not shared.</li>
+<li>No cache maintenance is required for NUL-XE or DMA in NXD-1.</li>
+<li><code>fence.i</code> is required after NUL-R modifies code.</li>
+</ul>
+<p>Product:</p>
+<ul>
+<li>Non-coherent DMA requires clean/invalidate by VA or PA.</li>
+<li>The <code>Zicbom</code>/<code>Zicboz</code> extensions are candidates for a profile revision.</li>
+<li>IOMMU IOTLB invalidation is required after page-table changes.</li>
+<li>A cache maintenance operation must be ordered before the DMA doorbell.</li>
+</ul>
+<h2 id="9-ecc-and-error-reporting">9. ECC and error reporting</h2>
+<p>Product:</p>
+<ul>
+<li>SECDED on SRAM and DRAM.</li>
+<li>Corrected errors increment a counter; uncorrectable errors raise a fatal
+  fault.</li>
+<li>ECC syndrome and address are logged.</li>
+<li>A poisoned cache line must not be consumed silently.</li>
+</ul>
+<p>NXD-1:</p>
+<ul>
+<li>Boot ROM CRC.</li>
+<li>Optional SECDED if the SRAM macro supports it.</li>
+<li>Otherwise parity or no ECC; this must be recorded in the NXD-1 test report.</li>
+<li>No ECC claim is made until the macro and RTL exist.</li>
+</ul>
+<h2 id="10-boot-memory">10. Boot memory</h2>
+<ul>
+<li>Boot ROM is read-only, executable, and uncached.</li>
+<li>The ROM image is part of the chip; it cannot be updated in the field.</li>
+<li>The boot image header is defined in
+  <a href="../../docs/architecture/NXD1_SPEC.html"><code>NXD1_SPEC.md</code></a>.</li>
+<li>The payload is copied to NUL-R private SRAM or executed from SPI/DRAM if the
+  platform supports it.</li>
+<li>The boot ROM must not jump to an unverified image in a production device.</li>
+</ul>
+<h2 id="11-memory-mapped-register-rules">11. Memory-mapped register rules</h2>
+<ul>
+<li>Registers are 32-bit unless specified otherwise.</li>
+<li>Reserved bits read as zero and ignore writes unless specified.</li>
+<li>A write to a read-only register has no effect or raises a bus error,
+  per the device specification.</li>
+<li>Read-modify-write of a register with write-one-to-clear bits is forbidden.</li>
+<li>MMIO accesses must not be speculative or reordered across a device fence.</li>
+<li>A device must return a response for every access; a timeout is an error.</li>
+</ul>
+<h2 id="12-verification-requirements">12. Verification requirements</h2>
+<ul>
+<li>Address decode for every region and boundary.</li>
+<li>Unmapped access returns <code>DECERR</code>.</li>
+<li>PMP and page permission negative tests.</li>
+<li>Descriptor window, overflow, alignment, and upper-bit tests.</li>
+<li>Ordering litmus tests for doorbell, completion, DMA, and graph edges.</li>
+<li>Cache maintenance and <code>fence.i</code> tests.</li>
+<li>ECC injection and reporting tests.</li>
+<li>Boot ROM read-only and CRC failure tests.</li>
+</ul>
+<h2 id="13-open-issues">13. Open issues</h2>
+<ul>
+<li>Product memory map and DRAM type are not fixed.</li>
+<li>NXD-1 ECC depends on macro availability.</li>
+<li>Product cache maintenance extension is not selected.</li>
+<li>IOMMU page-table format and invalidation are not implemented.</li>
+<li>The 48-bit product physical address width is a target.</li>
+</ul></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

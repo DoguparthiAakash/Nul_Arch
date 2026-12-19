@@ -1,0 +1,260 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NUL CISC V0 ISA: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../index.html">Overview</a><a href="../architecture.html">Architecture</a><a href="../isa.html">ISA</a><a href="../resilience.html">Resilience</a><a href="../silicon.html">Silicon</a><a href="../verification.html">Verification</a><a href="../roadmap.html">Roadmap</a><a href="../docs/index.html" aria-current=page>Docs</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../docs/index.html">All documents</a></p><h1 id="nul-cisc-v0-isa">NUL CISC V0 ISA</h1>
+<p>NUL CISC V0 is an independent 32-bit architecture. It is not an ARM-compatible ISA and it does not reuse RISC-V instruction encodings. The V0 implementation is the in-order microsequencer in <code>Nul_Cpu/rtl/nul_core_top.v</code>.</p>
+<h2 id="programmer-visible-state">Programmer-visible state</h2>
+<ul>
+<li>Eight general registers, <code>R0</code> through <code>R7</code>, each 32 bits wide. <code>R0</code> is writable; it is not a zero register.</li>
+<li><code>R7</code> is the stack pointer by convention. <code>PUSH</code>, <code>POP</code>, <code>CALL</code>, and <code>RET</code> update it.</li>
+<li>A 32-bit byte-addressed program counter, reset to zero. Instructions and extended-instruction payloads are 32-bit aligned.</li>
+<li>Four condition flags, <code>V</code>, <code>C</code>, <code>N</code>, and <code>Z</code>, updated by arithmetic, logical, shift, and compare instructions. Branch condition codes are defined below.</li>
+<li>Little-endian, byte-addressed memory.</li>
+</ul>
+<h2 id="instruction-formats">Instruction formats</h2>
+<p>Every instruction begins with a 32-bit word. <code>LDIL</code> is an 8-byte instruction: its first word is followed by a 32-bit literal word.</p>
+<h3 id="two-address-alu-format">Two-address ALU format</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Bits</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>31:24</td>
+<td>Opcode</td>
+</tr>
+<tr>
+<td>23:21</td>
+<td>Destination and first source (<code>Rd</code>)</td>
+</tr>
+<tr>
+<td>20:18</td>
+<td>Memory base (<code>Ra</code>) when mode is memory</td>
+</tr>
+<tr>
+<td>17:15</td>
+<td>Register source (<code>Rb</code>) when mode is register</td>
+</tr>
+<tr>
+<td>14:13</td>
+<td>Address/source mode</td>
+</tr>
+<tr>
+<td>12:0</td>
+<td>Signed immediate or memory displacement</td>
+</tr>
+</tbody>
+</table></div>
+<p>Mode <code>00</code> selects <code>Rb</code>; mode <code>01</code> selects the sign-extended 13-bit immediate; mode <code>10</code> reads a 32-bit memory operand at <code>R[Ra] + sign_extend(imm13)</code>. Mode <code>11</code> is illegal. The ALU result is written back to <code>Rd</code>, so an operation such as <code>ADD R3,R5</code> means <code>R3 = R3 + R5</code>. <code>CMP</code> only updates flags.</p>
+<h3 id="loadstore-format">Load/store format</h3>
+<p>Bits 31:24 select the operation, bits 23:21 name the load destination or store source, bits 20:18 name the base register, and bits 12:0 contain a signed byte displacement. Bits 17:13 are reserved. The effective address is <code>R[base] + sign_extend(displacement)</code>.</p>
+<h3 id="control-formats">Control formats</h3>
+<ul>
+<li><code>JMP</code> and <code>CALL</code>: bits 23:0 are a signed displacement in 32-bit words, relative to the address of the instruction.</li>
+<li><code>JCC</code>: bits 23:20 are the condition code and bits 19:0 are a signed displacement in words, relative to the instruction address.</li>
+<li><code>PUSH</code> and <code>POP</code>: bits 23:21 name the register. <code>RET</code> has no operands.</li>
+</ul>
+<h2 id="defined-instruction-set">Defined instruction set</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Mnemonic</th>
+<th>Encoding</th>
+<th>V0 implementation</th>
+<th>Semantics</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>NOP</code></td>
+<td><code>00</code></td>
+<td>Implemented</td>
+<td>Retire without changing architectural state.</td>
+</tr>
+<tr>
+<td><code>HALT</code></td>
+<td><code>01</code></td>
+<td>Implemented</td>
+<td>Retire and stop the core.</td>
+</tr>
+<tr>
+<td><code>LDI Rd,imm21</code></td>
+<td><code>10</code></td>
+<td>Implemented</td>
+<td>Sign-extend a 21-bit immediate into <code>Rd</code>.</td>
+</tr>
+<tr>
+<td><code>LDIL Rd,imm32</code></td>
+<td><code>11</code></td>
+<td>Implemented</td>
+<td>Load the following 32-bit literal into <code>Rd</code>; 8-byte instruction.</td>
+</tr>
+<tr>
+<td><code>MOV Rd,Ra</code></td>
+<td><code>12</code></td>
+<td>Implemented</td>
+<td>Copy <code>Ra</code> to <code>Rd</code>; flags unchanged.</td>
+</tr>
+<tr>
+<td><code>ADD Rd,src</code></td>
+<td><code>20</code></td>
+<td>Implemented</td>
+<td>Two-address add; register, immediate, or memory source.</td>
+</tr>
+<tr>
+<td><code>SUB Rd,src</code></td>
+<td><code>21</code></td>
+<td>Implemented</td>
+<td>Two-address subtract; register, immediate, or memory source.</td>
+</tr>
+<tr>
+<td><code>AND Rd,src</code></td>
+<td><code>22</code></td>
+<td>Implemented</td>
+<td>Two-address AND; register, immediate, or memory source.</td>
+</tr>
+<tr>
+<td><code>OR Rd,src</code></td>
+<td><code>23</code></td>
+<td>Implemented</td>
+<td>Two-address OR; register, immediate, or memory source.</td>
+</tr>
+<tr>
+<td><code>XOR Rd,src</code></td>
+<td><code>24</code></td>
+<td>Implemented</td>
+<td>Two-address XOR; register, immediate, or memory source.</td>
+</tr>
+<tr>
+<td><code>CMP Rd,src</code></td>
+<td><code>25</code></td>
+<td>Implemented</td>
+<td>Set flags from <code>Rd - src</code>; do not write a register.</td>
+</tr>
+<tr>
+<td><code>SHL Rd,count</code></td>
+<td><code>26</code></td>
+<td>Implemented</td>
+<td>Shift <code>Rd</code> left by low five bits of source.</td>
+</tr>
+<tr>
+<td><code>SHR Rd,count</code></td>
+<td><code>27</code></td>
+<td>Implemented</td>
+<td>Logical right shift.</td>
+</tr>
+<tr>
+<td><code>SAR Rd,count</code></td>
+<td><code>28</code></td>
+<td>Implemented</td>
+<td>Arithmetic right shift.</td>
+</tr>
+<tr>
+<td><code>LDB Rd,[Ra+disp]</code></td>
+<td><code>30</code></td>
+<td>Implemented</td>
+<td>Load and sign-extend one byte.</td>
+</tr>
+<tr>
+<td><code>LDH Rd,[Ra+disp]</code></td>
+<td><code>31</code></td>
+<td>Implemented</td>
+<td>Load and sign-extend one halfword.</td>
+</tr>
+<tr>
+<td><code>LDW Rd,[Ra+disp]</code></td>
+<td><code>32</code></td>
+<td>Implemented</td>
+<td>Load one word.</td>
+</tr>
+<tr>
+<td><code>LDBU Rd,[Ra+disp]</code></td>
+<td><code>33</code></td>
+<td>Implemented</td>
+<td>Load and zero-extend one byte.</td>
+</tr>
+<tr>
+<td><code>LDHU Rd,[Ra+disp]</code></td>
+<td><code>34</code></td>
+<td>Implemented</td>
+<td>Load and zero-extend one halfword.</td>
+</tr>
+<tr>
+<td><code>STB Rs,[Ra+disp]</code></td>
+<td><code>38</code></td>
+<td>Implemented</td>
+<td>Store one byte using a byte lane enable.</td>
+</tr>
+<tr>
+<td><code>STH Rs,[Ra+disp]</code></td>
+<td><code>39</code></td>
+<td>Implemented</td>
+<td>Store one halfword using byte lane enables.</td>
+</tr>
+<tr>
+<td><code>STW Rs,[Ra+disp]</code></td>
+<td><code>3A</code></td>
+<td>Implemented</td>
+<td>Store one word.</td>
+</tr>
+<tr>
+<td><code>ADDM [Ra+disp],Rs</code></td>
+<td><code>3B</code></td>
+<td>Implemented</td>
+<td>Read, add <code>Rs</code>, and write back one aligned memory word.</td>
+</tr>
+<tr>
+<td><code>JMP target</code></td>
+<td><code>40</code></td>
+<td>Implemented</td>
+<td>Unconditional PC-relative jump.</td>
+</tr>
+<tr>
+<td><code>JCC condition,target</code></td>
+<td><code>41</code></td>
+<td>Implemented</td>
+<td>Conditional PC-relative branch; condition codes below.</td>
+</tr>
+<tr>
+<td><code>CALL target</code></td>
+<td><code>48</code></td>
+<td>Implemented</td>
+<td>Push the sequential PC to <code>[R7-4]</code>, then branch.</td>
+</tr>
+<tr>
+<td><code>RET</code></td>
+<td><code>49</code></td>
+<td>Implemented</td>
+<td>Load PC from <code>[R7]</code>, then increment <code>R7</code> by four.</td>
+</tr>
+<tr>
+<td><code>PUSH Rs</code></td>
+<td><code>4A</code></td>
+<td>Implemented</td>
+<td>Store <code>Rs</code> at <code>[R7-4]</code> and decrement <code>R7</code>.</td>
+</tr>
+<tr>
+<td><code>POP Rd</code></td>
+<td><code>4B</code></td>
+<td>Implemented</td>
+<td>Load from <code>[R7]</code> and increment <code>R7</code>; <code>Rd=R7</code> is illegal.</td>
+</tr>
+</tbody>
+</table></div>
+<p>All other opcodes are unimplemented and cause <code>illegal_instr</code> to assert and the baseline core to halt without a register or memory write. The custom extension space is reserved at opcodes <code>70</code> through <code>7F</code>; no custom operations are implemented in V0.</p>
+<h2 id="conditions-and-flags">Conditions and flags</h2>
+<p>Conditions are <code>EQ</code> (Z), <code>NE</code> (!Z), <code>LT</code> (N xor V), <code>GE</code> (!(N xor V)), <code>LTU</code> (!C), <code>GEU</code> (C), <code>GT</code> (!Z and !(N xor V)), and <code>LE</code> (Z or (N xor V)). Addition sets C to carry out and V to signed overflow. Subtraction and comparison set C when no borrow occurred and V to signed overflow. Logical and shift operations clear C and V. <code>MOV</code> and memory operations leave flags unchanged, except <code>ADDM</code>, which updates them as an addition.</p>
+<h2 id="memory-and-baseline-exception-behavior">Memory and baseline exception behavior</h2>
+<p>Instruction and data requests use same-cycle ready/valid transfers: a transfer occurs when <code>valid &amp;&amp; ready</code>; address, write direction, data, and byte enables remain stable while waiting. Read data is returned on the same handshake. The SoC's flat RAM is zero-wait-state; external systems may deassert ready to add wait states.</p>
+<p>Halfword accesses must be two-byte aligned and word accesses must be four-byte aligned. A misaligned access, an illegal encoding, or <code>POP R7</code> halts the baseline and sets <code>illegal_instr</code>. V0 has no architected exception vector or recovery path yet. This is a development contract, not a complete privileged architecture.</p>
+<p>The <code>make test</code> directed suite exercises every defined opcode at least once, verifies byte and halfword lanes, and runs under periodic request backpressure. Its Python ISS compares each retired PC, encoding, register result, and memory effect. A separate bad-opcode program verifies that an unsupported opcode halts without retiring that opcode.</p>
+<h2 id="explicitly-unimplemented">Explicitly unimplemented</h2>
+<p>Multiply/divide, atomics, interrupts, privilege levels, CSRs, virtual memory, caches, SIMD/vector operations, and custom extension opcodes are not implemented. There is no binary compatibility or compiler/toolchain compatibility with ARM.</p></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

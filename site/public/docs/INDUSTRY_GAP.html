@@ -1,0 +1,98 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Industry-level chip design: what exists, what we use, what is missing: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../index.html">Overview</a><a href="../architecture.html">Architecture</a><a href="../isa.html">ISA</a><a href="../resilience.html">Resilience</a><a href="../silicon.html">Silicon</a><a href="../verification.html">Verification</a><a href="../roadmap.html">Roadmap</a><a href="../docs/index.html" aria-current=page>Docs</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../docs/index.html">All documents</a></p><h1 id="industry-level-chip-design-what-exists-what-we-use-what-is-missing">Industry-level chip design: what exists, what we use, what is missing</h1>
+<p>You asked which chip-design system is industry level and whether we can match it. Short, honest answer: the industry flow
+is a set of proprietary tools plus foundry-controlled kits; we cannot rebuild those, but we can run a disciplined open flow that
+covers the same steps at small scale and say exactly where it falls short.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Industry tools (commercial)</th>
+<th>What we use (open)</th>
+<th>Gap</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RTL simulation / verification</td>
+<td>Synopsys VCS, Cadence Xcelium, UVM, hardware emulators (Palladium, ZeBu)</td>
+<td>Icarus, Verilator, Yosys CXXRTL, QEMU, Python reference models</td>
+<td>no UVM-scale constrained-random coverage, no emulation</td>
+</tr>
+<tr>
+<td>Formal</td>
+<td>Cadence JasperGold, Synopsys VC Formal, Conformal/Formality</td>
+<td>Yosys <code>equiv</code>, SymbiYosys available</td>
+<td>little property checking so far</td>
+</tr>
+<tr>
+<td>Synthesis</td>
+<td>Synopsys Design Compiler / Fusion Compiler, Cadence Genus</td>
+<td>Yosys + ABC</td>
+<td>larger area/timing penalty on hard designs</td>
+</tr>
+<tr>
+<td>Place and route</td>
+<td>Cadence Innovus, Synopsys IC Compiler II / Fusion Compiler</td>
+<td>OpenROAD (via OpenLane)</td>
+<td>weaker timing-driven optimization, CTS and routing at scale</td>
+</tr>
+<tr>
+<td>Static timing and signoff</td>
+<td>Synopsys PrimeTime, Cadence Tempus</td>
+<td>OpenSTA (inside OpenROAD)</td>
+<td>fewer variation/OCV models, no foundry-certified signoff</td>
+</tr>
+<tr>
+<td>Physical verification</td>
+<td>Siemens Calibre, Synopsys IC Validator</td>
+<td>Magic, KLayout, Netgen</td>
+<td>decks exist for SKY130/GF180/IHP only; no advanced-node decks</td>
+</tr>
+<tr>
+<td>Extraction / IR / power</td>
+<td>Ansys RedHawk, Cadence Voltus, StarRC</td>
+<td>OpenROAD parasitics, PDN analysis (limited)</td>
+<td>accuracy and coverage</td>
+</tr>
+<tr>
+<td>DFT / test</td>
+<td>Synopsys DFT Compiler, Tessent</td>
+<td>none wired in yet</td>
+<td>scan insertion/ATPG missing</td>
+</tr>
+<tr>
+<td>Analog / mixed signal</td>
+<td>Cadence Virtuoso, Spectre</td>
+<td>ngspice, Magic, xschem, OpenFASOC</td>
+<td>needed for the voltage regulator</td>
+</tr>
+<tr>
+<td>PDK</td>
+<td>foundry NDA kits (TSMC, Samsung, Intel, GF)</td>
+<td>SKY130, GF180MCU, IHP SG13G2 (open)</td>
+<td>nothing below 130 nm is open and fabricable</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="what-industry-level-really-needs-beyond-tools">What "industry level" really needs beyond tools</h2>
+<p>Teams of hundreds, years of verification, silicon-proven IP (memories, SerDes, PLLs), foundry relationships and tapeout
+budgets. A large share of a modern chip's schedule is verification and physical closure, not RTL.</p>
+<h2 id="what-we-can-do-to-be-as-disciplined-as-possible-with-open-tools">What we can do to be as disciplined as possible with open tools</h2>
+<ol>
+<li>Regression in CI on every push (done: OpenLane jobs, GDS releases, ledger).</li>
+<li>Reference-model checking, mutation testing of the testbench (done; found real test holes, which we fixed).</li>
+<li>Multi-corner STA with a real SDC (done for the chip top); add OCV-style derates and report them.</li>
+<li>Formal equivalence RTL to netlist (done for NUL-mini; extend to NUL-P1 and NUL-PHM).</li>
+<li>Add: scan/DFT experiment, activity-based power (from simulation VCD), IR-drop run, SRAM macros, hierarchical floorplan.</li>
+<li>Add: SPICE-level checks for any analog block, and a foundry-style precheck before any shuttle.</li>
+</ol>
+<p>Bottom line: we can reach "disciplined and traceable open-source flow on 130 nm" and keep improving it. We cannot match
+the commercial flows' capability on advanced nodes, and we will not claim to.</p></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

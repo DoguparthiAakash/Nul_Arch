@@ -1,0 +1,427 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NUL-X migration plan: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../index.html">Overview</a><a href="../architecture.html">Architecture</a><a href="../isa.html">ISA</a><a href="../resilience.html">Resilience</a><a href="../silicon.html">Silicon</a><a href="../verification.html">Verification</a><a href="../roadmap.html">Roadmap</a><a href="../docs/index.html" aria-current=page>Docs</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../docs/index.html">All documents</a></p><h1 id="nul-x-migration-plan">NUL-X migration plan</h1>
+<p>Updated 2026-12-04.</p>
+<p>This plan moves the project from the NUL V0/V1 prototype to NUL-X without
+destroying the working baseline. It is deliberately incremental. No existing
+RTL or test path is removed until a replacement has passed its evidence gates.</p>
+<h2 id="1-principles">1. Principles</h2>
+<ol>
+<li><strong>Preserve V0/V1.</strong> The independent NUL CISC baseline stays buildable and
+   testable for the life of the program.</li>
+<li><strong>Parallel development.</strong> NUL-X lives in a separate tree until its
+   interfaces and tests are stable.</li>
+<li><strong>Specify before implementing.</strong> No NUL-X RTL before the Phase 1
+   specification and models are reviewed.</li>
+<li><strong>Measure before claiming.</strong> Simulation, synthesis, and silicon results are
+   separate evidence classes.</li>
+<li><strong>No fabricated artifacts.</strong> Conceptual diagrams, legacy marketing pages,
+   and unverified RTL are not product evidence.</li>
+<li><strong>One change, one gate.</strong> Each phase has explicit exit criteria and a
+   rollback path.</li>
+</ol>
+<h2 id="2-what-must-not-change-during-migration">2. What must not change during migration</h2>
+<ul>
+<li>V0 and V1 instruction encodings and architectural behavior.</li>
+<li>The <code>valid &amp;&amp; ready</code> memory contract and stable-request rule.</li>
+<li>The V0/V1 Makefile targets and directed tests.</li>
+<li>The ISS trace format and comparison method.</li>
+<li>The QEMU V0 model until a verified V1 or NUL-X model replaces it.</li>
+</ul>
+<h2 id="3-baseline-freeze">3. Baseline freeze</h2>
+<p>Before the first NUL-X commit:</p>
+<ol>
+<li>Review the V1 working-tree diff.</li>
+<li>Remove or ignore generated build outputs, <code>__pycache__</code>, and the QEMU
+   checkout.</li>
+<li>Commit the V1 RTL, tests, and documentation.</li>
+<li>Tag <code>nul-v1-baseline</code>.</li>
+<li>Record the tag in <a href="../docs/NUL_BASELINE.html">NUL_BASELINE.md</a>.</li>
+</ol>
+<p>This is a prerequisite, not an optional cleanup. The current V1 work is
+uncommitted and therefore not a reproducible release.</p>
+<h2 id="4-target-repository-layout">4. Target repository layout</h2>
+<p>The long-term layout is:</p>
+<pre><code>NUL/
+  README.md
+  STATUS.md
+  DECISIONS.md
+  ROADMAP.md
+  docs/
+    architecture/
+    specifications/
+    physical-design/
+    verification/
+    benchmarks/
+    reports/
+  rtl/
+    nul_control/
+    nul_cpu/
+      nul_e/
+      nul_p/
+    nul_vector/
+    nul_neural/
+    nul_dataflow/
+    nul_graphics/
+    nul_memory/
+    nul_noc/
+    nul_epm/
+    nul_security/
+    nul_soc/
+  sim/
+    functional/
+    cycle_model/
+    system/
+    power/
+  verification/
+    unit/
+    integration/
+    formal/
+    regression/
+  software/
+    compiler/
+    assembler/
+    runtime/
+    firmware/
+    linux/
+    sdk/
+  physical/
+    sky130/
+    constraints/
+    floorplan/
+    scripts/
+    reports/
+  benchmarks/
+    cpu/
+    vector/
+    ai/
+    dataflow/
+    memory/
+    power/
+  tools/
+    nul-sim/
+    nul-asm/
+    nul-profiler/
+    nul-trace/
+</code></pre>
+<p>Do not create empty directories to look complete. Create each directory when
+it has a reviewed deliverable.</p>
+<h2 id="5-current-to-target-mapping">5. Current-to-target mapping</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Current path</th>
+<th>Target path</th>
+<th>Migration rule</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Nul_Cpu/rtl/nul_core_top.v</code></td>
+<td><code>rtl/nul_cpu/legacy/v0/</code></td>
+<td>Keep as baseline; copy only when the legacy tree is created</td>
+</tr>
+<tr>
+<td><code>Nul_Cpu/rtl/nul_core_v1.v</code></td>
+<td><code>rtl/nul_cpu/legacy/v1/</code></td>
+<td>Keep as baseline; do not modify for NUL-X</td>
+</tr>
+<tr>
+<td><code>Nul_Cpu/rtl/nul_decode_map.v</code></td>
+<td><code>rtl/nul_cpu/legacy/v1/</code></td>
+<td>Keep; NUL-X gets a new, reviewed map</td>
+</tr>
+<tr>
+<td><code>Nul_Cpu/tb/</code></td>
+<td><code>verification/legacy/v0_v1/</code></td>
+<td>Keep working Makefile targets until replacement</td>
+</tr>
+<tr>
+<td><code>Nul_Cpu/qemu-upstream/</code></td>
+<td><code>software/qemu/</code></td>
+<td>Keep external checkout; do not vendor by default</td>
+</tr>
+<tr>
+<td><code>Nul_Cpu/rtl/core/glacier_*</code></td>
+<td><code>rtl/legacy/glacier/</code></td>
+<td>Quarantine; reuse only after independent verification</td>
+</tr>
+<tr>
+<td><code>Nul_Cpu/rtl/core/nul_*</code></td>
+<td><code>rtl/legacy/conceptual/</code></td>
+<td>Quarantine; not computing mechanisms</td>
+</tr>
+<tr>
+<td><code>Nul_Cpu/rtl/gates/</code></td>
+<td><code>rtl/legacy/gates/</code></td>
+<td>Quarantine; educational blocks with testbenches</td>
+</tr>
+<tr>
+<td><code>Nul_Cpu/rtl/tiny_gpu/</code>, <code>simple_tpu/</code></td>
+<td><code>rtl/legacy/accelerators/</code></td>
+<td>Candidate experiments; require new interfaces and tests</td>
+</tr>
+<tr>
+<td><code>Nul_Cpu/board/</code>, <code>layouts/</code>, <code>docs/</code></td>
+<td><code>docs/legacy/</code></td>
+<td>Keep as history, clearly marked non-evidence</td>
+</tr>
+<tr>
+<td><code>docs/</code></td>
+<td><code>docs/</code></td>
+<td>Keep as the current program documentation root</td>
+</tr>
+</tbody>
+</table></div>
+<p>The mapping is a destination, not an instruction to move files now.</p>
+<h2 id="6-new-nul-x-tree">6. New NUL-X tree</h2>
+<p>Until the legacy tree is retired, create new work under a separate root, for
+example:</p>
+<pre><code>Nul_Cpu/nul_x/
+  rtl/
+  sim/
+  verification/
+  software/
+  physical/
+  benchmarks/
+  tools/
+</code></pre>
+<p>This keeps the existing <code>make lint</code>, <code>make test</code>, <code>make test-v1</code>, and
+<code>make compare</code> targets unchanged. When NUL-X is stable, promote <code>nul_x/*</code> to
+the top-level target layout in one reviewed migration.</p>
+<h2 id="7-version-control-strategy">7. Version-control strategy</h2>
+<p>Recommended branches:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Branch</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>main</code></td>
+<td>Reviewed, reproducible baseline and NUL-X integration</td>
+</tr>
+<tr>
+<td><code>baseline/nul-v1</code></td>
+<td>Frozen V0/V1 reference; tags only</td>
+</tr>
+<tr>
+<td><code>nul-x/phase1-spec</code></td>
+<td>Architecture, models, and interface specifications</td>
+</tr>
+<tr>
+<td><code>nul-x/phase2-models</code></td>
+<td>Functional and cycle models</td>
+</tr>
+<tr>
+<td><code>nul-x/phase3-rtl</code></td>
+<td>NUL-R/NUL-E/NUL-XE RTL</td>
+</tr>
+<tr>
+<td><code>nul-x/phase4-engines</code></td>
+<td>Vector, neural, and dataflow engines</td>
+</tr>
+<tr>
+<td><code>nul-x/phase5-soc</code></td>
+<td>Memory, NoC, EPM, and SoC integration</td>
+</tr>
+<tr>
+<td><code>nul-x/phase7-sky130</code></td>
+<td>NXD-1 physical implementation</td>
+</tr>
+</tbody>
+</table></div>
+<p>Rules:</p>
+<ul>
+<li>Rebase or merge only after the relevant gate passes.</li>
+<li>Tag every released specification and every verified RTL milestone.</li>
+<li>Never force-push a shared branch.</li>
+<li>Keep generated outputs out of commits.</li>
+</ul>
+<h2 id="8-workstreams">8. Workstreams</h2>
+<h3 id="81-architecture-and-modeling">8.1 Architecture and modeling</h3>
+<ul>
+<li>NUL-R profile and ABI.</li>
+<li>NUL-XE descriptor semantics and command ABI.</li>
+<li>CPU microarchitecture targets for NUL-E and NUL-P.</li>
+<li>Memory hierarchy and coherence scope.</li>
+<li>NoC topology and QoS.</li>
+<li>EPM modes and hardware enforcement.</li>
+<li>Security architecture.</li>
+<li>Performance and energy models.</li>
+</ul>
+<h3 id="82-rtl">8.2 RTL</h3>
+<ul>
+<li>NUL-R management core integration.</li>
+<li>NUL-E efficiency core.</li>
+<li>NUL-XE command interface.</li>
+<li>NUL-D dataflow tile.</li>
+<li>Vector and neural engines.</li>
+<li>Memory subsystem and NoC.</li>
+<li>EPM and clock/power control.</li>
+<li>SoC top, pads, and test access.</li>
+</ul>
+<h3 id="83-verification">8.3 Verification</h3>
+<ul>
+<li>Unit tests for every block.</li>
+<li>Randomized instruction and descriptor tests.</li>
+<li>Formal properties for control, ordering, and security invariants.</li>
+<li>Co-simulation against functional and cycle models.</li>
+<li>FPGA prototyping.</li>
+<li>Gate-level and post-layout regression.</li>
+</ul>
+<h3 id="84-software">8.4 Software</h3>
+<ul>
+<li>Assembler and linker.</li>
+<li>LLVM backend and runtime.</li>
+<li>Linux port and drivers.</li>
+<li>SDK, profiler, and trace tools.</li>
+<li>Benchmark harness.</li>
+</ul>
+<h3 id="85-physical-design">8.5 Physical design</h3>
+<ul>
+<li>SKY130 de-risking flow.</li>
+<li>Synthesis and timing.</li>
+<li>Floorplan, placement, CTS, routing.</li>
+<li>DRC/LVS/antenna/IR-drop.</li>
+<li>GDSII and shuttle.</li>
+<li>Package, board, and bring-up.</li>
+</ul>
+<h2 id="9-phase-gates">9. Phase gates</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Phase</th>
+<th>Exit gate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0 Audit</td>
+<td>Baseline tested, deficiencies documented, NUL-X spec reviewed</td>
+</tr>
+<tr>
+<td>1 Specification</td>
+<td>ISA/ABI, system, memory, power, security, and verification plans approved</td>
+</tr>
+<tr>
+<td>2 Models</td>
+<td>Functional and cycle models reproduce baseline tests and predicted tradeoffs</td>
+</tr>
+<tr>
+<td>3 CPU/ISA RTL</td>
+<td>NUL-R and NUL-E pass unit, randomized, and formal checks</td>
+</tr>
+<tr>
+<td>4 Engines</td>
+<td>Vector/neural/dataflow blocks pass unit and integration tests</td>
+</tr>
+<tr>
+<td>5 SoC</td>
+<td>Memory, NoC, EPM, and interrupts pass system tests</td>
+</tr>
+<tr>
+<td>6 FPGA</td>
+<td>Workloads run on FPGA with measured throughput and power</td>
+</tr>
+<tr>
+<td>7 SKY130</td>
+<td>NXD-1 passes DRC/LVS/timing and produces GDSII</td>
+</tr>
+<tr>
+<td>8 Commercial prep</td>
+<td>PDK/EDA/IP/funding/team prerequisites are in place</td>
+</tr>
+<tr>
+<td>9 Product silicon</td>
+<td>Fabricated samples pass bring-up and validation</td>
+</tr>
+</tbody>
+</table></div>
+<p>A phase is not complete because a document exists. It is complete when its
+exit gate has evidence.</p>
+<h2 id="10-compatibility-and-deprecation">10. Compatibility and deprecation</h2>
+<ul>
+<li>V0/V1 remain the compatibility baseline until a NUL-X profile explicitly
+  replaces them.</li>
+<li>NUL-X software must not silently depend on V0/V1 encodings.</li>
+<li>NUL-XE descriptors are versioned from the first implementation.</li>
+<li>Deprecating a legacy path requires a decision record, a replacement test,
+  and a migration note.</li>
+<li>Legacy Glacier modules are not automatically part of NUL-X. Each candidate
+  must be re-specified, re-verified, and re-integrated.</li>
+</ul>
+<h2 id="11-risks-and-controls">11. Risks and controls</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Risk</th>
+<th>Control</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Scope explosion</td>
+<td>Phase gates; NXD-1 is a reduced demonstrator</td>
+</tr>
+<tr>
+<td>Breaking V0/V1</td>
+<td>Frozen baseline branch; regression on every change</td>
+</tr>
+<tr>
+<td>Unverified legacy IP</td>
+<td>Quarantine; independent specification and tests</td>
+</tr>
+<tr>
+<td>Unrealistic performance claims</td>
+<td>Models first; measured baselines; no cross-class comparisons</td>
+</tr>
+<tr>
+<td>Memory subsystem complexity</td>
+<td>Start with SRAM/ROM and a simple crossbar; add coherence later</td>
+</tr>
+<tr>
+<td>Physical-design access</td>
+<td>SKY130 de-risking track; commercial track gated by PDK/EDA/funding</td>
+</tr>
+<tr>
+<td>Security gaps</td>
+<td>Dedicated threat model and verification plan before product claims</td>
+</tr>
+<tr>
+<td>Team/budget</td>
+<td>Explicit staffing and funding gates; no advanced-node layout before access</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="12-rollback">12. Rollback</h2>
+<p>Every phase must be reversible:</p>
+<ul>
+<li>New RTL lives in a separate tree.</li>
+<li>Existing Makefile targets remain valid.</li>
+<li>Legacy files are not deleted during migration.</li>
+<li>A failed phase can be abandoned without changing the V0/V1 baseline.</li>
+<li>Tags identify the last known-good specification and RTL.</li>
+</ul>
+<h2 id="13-immediate-next-steps">13. Immediate next steps</h2>
+<ol>
+<li>Review and approve the Phase 1 specification set in
+   <a href="https://github.com/DoguparthiAakash/Nul_Arch/blob/main/docs/architecture"><code>architecture/</code></a> and <a href="https://github.com/DoguparthiAakash/Nul_Arch/blob/main/docs/specifications"><code>specifications/</code></a>.</li>
+<li>Resolve the open decisions U-01 through U-16 in the
+   <a href="../docs/reports/ARCHITECTURE_CONSISTENCY_REPORT.html">architecture consistency report</a>.</li>
+<li>Build the functional and cycle models before RTL.</li>
+<li>Record the CVA6 release, license, debug, and area audit; confirm or replace
+   the proposed NUL-R implementation strategy.</li>
+<li>Define the NXD-1 area budget with a synthesis experiment before committing
+   to two CPU cores plus a dataflow tile on SKY130.</li>
+</ol>
+<p>See <a href="../docs/ROADMAP.html">ROADMAP.md</a> and the
+<a href="../docs/reports/ARCHITECTURE_CONSISTENCY_REPORT.html">Phase 1 consistency report</a>.</p></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

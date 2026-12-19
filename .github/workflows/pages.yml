@@ -15,7 +15,7 @@ jobs:
         with: {python-version: '3.11'}
       - run: pip install markdown && python3 site/build.py
       - uses: actions/upload-pages-artifact@v3
-        with: {path: site/_out}
+        with: {path: site/public}
   deploy:
     needs: build
     runs-on: ubuntu-latest

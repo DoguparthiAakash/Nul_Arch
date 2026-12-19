@@ -1,0 +1,348 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Commercial-class NUL SoC scoping study: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../index.html">Overview</a><a href="../architecture.html">Architecture</a><a href="../isa.html">ISA</a><a href="../resilience.html">Resilience</a><a href="../silicon.html">Silicon</a><a href="../verification.html">Verification</a><a href="../roadmap.html">Roadmap</a><a href="../docs/index.html" aria-current=page>Docs</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../docs/index.html">All documents</a></p><h1 id="commercial-class-nul-soc-scoping-study">Commercial-class NUL SoC scoping study</h1>
+<p>Updated 2026-12-02.</p>
+<h2 id="1-purpose">1. Purpose</h2>
+<p>This document scopes what it would take to develop an commercial-class physical chip
+program around NUL. It is a requirements and feasibility study, not a claim
+that the current repository can produce an advanced-node GDSII.</p>
+<p>The NUL-X architecture requirements are in <a href="../docs/NUL_X_SPEC.html">NUL_X_SPEC.md</a>. The
+phased plan is in <a href="../docs/ROADMAP.html">ROADMAP.md</a>.</p>
+<p>The short conclusion:</p>
+<ul>
+<li>NUL V1 can become a real manufactured test chip using an open PDK and
+  open-source EDA.</li>
+<li>An commercial-class product SoC is a different category of program. It requires
+  commercial advanced-node PDK access, a complete EDA and IP stack, a large
+  engineering organization, product software, packaging, validation, and
+  volume-manufacturing relationships.</li>
+<li>The current environment has none of the commercial advanced-node
+  prerequisites. Advanced-node layout work cannot start here.</li>
+</ul>
+<h2 id="2-what-commercial-class-means">2. What "commercial-class" means</h2>
+<p>A commercial SoC vendor does not simply place and route a CPU core. A commercial-class product is a
+complete system on a leading-edge process, usually including:</p>
+<ul>
+<li>high-performance and high-efficiency CPU cores,</li>
+<li>a GPU and display pipeline,</li>
+<li>a neural engine and media accelerators,</li>
+<li>a memory controller and coherent interconnect,</li>
+<li>storage, USB/Thunderbolt, camera, audio, and other I/O,</li>
+<li>security and secure boot,</li>
+<li>power management, thermal management, and clock/reset infrastructure,</li>
+<li>debug, test, reliability, and failure-analysis infrastructure,</li>
+<li>custom physical libraries, SRAMs, and analog/PHY blocks,</li>
+<li>advanced packaging,</li>
+<li>a compiler, operating system, drivers, frameworks, and developer tools,</li>
+<li>a supply chain, test program, yield ramp, and product validation organization.</li>
+</ul>
+<p>The physical layout is only one deliverable in that chain. A commercial vendor's advantage is
+the integration of all of these pieces at high volume, not a single routing
+step.</p>
+<h2 id="3-current-nul-baseline">3. Current NUL baseline</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Area</th>
+<th>Current state</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ISA</td>
+<td>Independent NUL CISC V0; Hybrid V1 prototype</td>
+</tr>
+<tr>
+<td>CPU</td>
+<td>Single-issue, in-order, non-speculative, 8 registers</td>
+</tr>
+<tr>
+<td>Pipeline</td>
+<td>Fetch, two-entry queue, execute; no cache or branch predictor</td>
+</tr>
+<tr>
+<td>Memory</td>
+<td>Flat 16 KiB simulation RAM; no real SRAM/ROM subsystem</td>
+</tr>
+<tr>
+<td>Arithmetic</td>
+<td>Add/sub/logic/shift/compare; no multiply or divide</td>
+</tr>
+<tr>
+<td>Privilege</td>
+<td>No traps, interrupts, CSRs, MMU, or virtual memory</td>
+</tr>
+<tr>
+<td>SoC</td>
+<td>CPU plus simulation RAM and <code>tohost</code> only</td>
+</tr>
+<tr>
+<td>Software</td>
+<td>Assembler, Python ISS, limited V0 QEMU model</td>
+</tr>
+<tr>
+<td>Verification</td>
+<td>Directed smoke tests and RTL/ISS trace comparison</td>
+</tr>
+<tr>
+<td>Physical</td>
+<td>No synthesis, GDSII, pads, package, board, or silicon</td>
+</tr>
+<tr>
+<td>Team/budget</td>
+<td>Small prototype effort; no commercial EDA/PDK/fab agreements</td>
+</tr>
+</tbody>
+</table></div>
+<p>This is a useful architecture prototype. It is not a product SoC.</p>
+<h2 id="4-gap-analysis">4. Gap analysis</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Capability</th>
+<th>NUL V1</th>
+<th>commercial-class requirement</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Process</td>
+<td>None; simulation only</td>
+<td>Leading-edge foundry node under NDA</td>
+</tr>
+<tr>
+<td>PDK</td>
+<td>None</td>
+<td>Qualified PDK, corners, DRC/LVS decks, EM/IR models</td>
+</tr>
+<tr>
+<td>CPU microarchitecture</td>
+<td>In-order, single issue</td>
+<td>Wide, deeply pipelined, out-of-order execution</td>
+</tr>
+<tr>
+<td>Branch handling</td>
+<td>Fetch stops at control</td>
+<td>Advanced prediction, speculation, recovery</td>
+</tr>
+<tr>
+<td>Caches</td>
+<td>None</td>
+<td>Multi-level instruction/data caches, prefetchers, coherence</td>
+</tr>
+<tr>
+<td>Memory</td>
+<td>Simulation arrays</td>
+<td>SRAM compilers, controllers, PHYs, ECC, RAS</td>
+</tr>
+<tr>
+<td>Floating point</td>
+<td>None</td>
+<td>FP/SIMD, possibly matrix/tensor support</td>
+</tr>
+<tr>
+<td>Virtual memory</td>
+<td>None</td>
+<td>MMU, translation, protection, virtualization</td>
+</tr>
+<tr>
+<td>Interrupts/traps</td>
+<td>Halt-only</td>
+<td>Precise exceptions, interrupts, debug, recovery</td>
+</tr>
+<tr>
+<td>SoC fabric</td>
+<td>None</td>
+<td>Coherent NoC/interconnect and QoS</td>
+</tr>
+<tr>
+<td>Accelerators</td>
+<td>None</td>
+<td>GPU, NPU, ISP, media, display, crypto</td>
+</tr>
+<tr>
+<td>Security</td>
+<td>None</td>
+<td>Secure boot, root of trust, isolation, attestation</td>
+</tr>
+<tr>
+<td>Power</td>
+<td>No PMU</td>
+<td>DVFS, clock/power domains, thermal control</td>
+</tr>
+<tr>
+<td>DFT/test</td>
+<td>None</td>
+<td>Scan, ATPG, BIST, debug access, failure analysis</td>
+</tr>
+<tr>
+<td>Verification</td>
+<td>Directed tests</td>
+<td>UVM, formal, emulation, FPGA prototypes, silicon validation</td>
+</tr>
+<tr>
+<td>Software</td>
+<td>Minimal toolchain</td>
+<td>Compiler, OS, drivers, SDK, frameworks</td>
+</tr>
+<tr>
+<td>Packaging</td>
+<td>None</td>
+<td>Advanced package, SI/PI, thermal, reliability</td>
+</tr>
+<tr>
+<td>Manufacturing</td>
+<td>None</td>
+<td>Foundry, masks, OSAT, test, yield ramp</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="5-required-workstreams">5. Required workstreams</h2>
+<h3 id="51-product-and-architecture">5.1 Product and architecture</h3>
+<ul>
+<li>Define the product: market, performance target, power envelope, cost, volume,
+  software surface, and lifetime.</li>
+<li>Write a product requirements document and a chip architecture specification.</li>
+<li>Build performance and power models before committing RTL.</li>
+<li>Decide which blocks are differentiated and which are licensed IP.</li>
+</ul>
+<h3 id="52-cpu-and-soc-rtl">5.2 CPU and SoC RTL</h3>
+<ul>
+<li>Replace the V1 prototype core with a product-class microarchitecture.</li>
+<li>Add caches, MMU, interrupts, exceptions, debug, and power management.</li>
+<li>Add a coherent fabric and memory subsystem.</li>
+<li>Integrate GPU/NPU/media/security/IP blocks or license them.</li>
+<li>Build a boot ROM, firmware interface, and secure boot chain.</li>
+</ul>
+<h3 id="53-verification">5.3 Verification</h3>
+<ul>
+<li>Build a constrained-random UVM environment with functional coverage.</li>
+<li>Add formal verification for control, memory ordering, and security properties.</li>
+<li>Use emulation for software bring-up before silicon.</li>
+<li>Build FPGA prototypes for driver and OS development.</li>
+<li>Plan post-silicon validation, ATE test, and failure analysis.</li>
+</ul>
+<h3 id="54-physical-design">5.4 Physical design</h3>
+<ul>
+<li>Secure a commercial PDK and standard-cell/SRAM/IO libraries.</li>
+<li>Qualify the synthesis, STA, extraction, power-integrity, DRC, and LVS flows.</li>
+<li>Build floorplans with power delivery, clocking, signal integrity, and thermal
+  constraints.</li>
+<li>Run multi-corner timing, EM/IR, aging, ESD, latch-up, and reliability checks.</li>
+<li>Complete DRC/LVS/antenna/DFM signoff and tapeout review.</li>
+</ul>
+<h3 id="55-packaging-and-board">5.5 Packaging and board</h3>
+<ul>
+<li>Select package technology and substrate.</li>
+<li>Model SI/PI, thermal, and mechanical stress.</li>
+<li>Design the package ball map, board, power delivery, and test points.</li>
+<li>Build bring-up and compliance test fixtures.</li>
+</ul>
+<h3 id="56-software-and-ecosystem">5.6 Software and ecosystem</h3>
+<ul>
+<li>Build a production compiler and debugger.</li>
+<li>Port an operating system and drivers.</li>
+<li>Provide SDKs, libraries, and developer documentation.</li>
+<li>Maintain ABI and compatibility commitments.</li>
+</ul>
+<h3 id="57-manufacturing-and-operations">5.7 Manufacturing and operations</h3>
+<ul>
+<li>Engage a foundry and obtain PDK/IP access.</li>
+<li>Fund mask sets, wafer starts, packaging, and test.</li>
+<li>Build yield ramp, screening, reliability, and supply-chain operations.</li>
+<li>Establish product certification and security-response processes.</li>
+</ul>
+<h2 id="6-cost-and-organization-drivers">6. Cost and organization drivers</h2>
+<p>Exact costs are vendor- and node-dependent. The main drivers are:</p>
+<ul>
+<li>commercial EDA licenses,</li>
+<li>advanced-node PDK access and design-rule support,</li>
+<li>standard-cell, SRAM, IO, PHY, and accelerator IP licenses,</li>
+<li>mask and wafer costs,</li>
+<li>packaging and test development,</li>
+<li>emulation and validation equipment,</li>
+<li>engineering headcount for several years,</li>
+<li>software and product organizations,</li>
+<li>volume manufacturing and yield ramp.</li>
+</ul>
+<p>Public estimates for leading-edge mask sets and large SoC programs are in the
+tens to hundreds of millions of dollars, with total product programs costing
+more. Those figures vary widely and should be replaced by vendor quotes and a
+funded business plan. They are not a substitute for a real program budget.</p>
+<h2 id="7-staged-path">7. Staged path</h2>
+<h3 id="stage-0-product-definition">Stage 0: Product definition</h3>
+<p>Deliverables: product requirements, target market, performance/power envelope,
+software plan, budget, schedule, and go/no-go criteria.</p>
+<h3 id="stage-1-architecture-and-modeling">Stage 1: Architecture and modeling</h3>
+<p>Deliverables: CPU/SoC architecture specification, performance model, power
+model, ISA/ABI plan, IP make/buy plan, and verification plan.</p>
+<h3 id="stage-2-de-risking-prototype">Stage 2: De-risking prototype</h3>
+<p>Recommended technical step: build a small test chip on an open PDK, such as
+SKY130, with a real SRAM/ROM subsystem, pads, UART/GPIO, and a working board.
+This proves RTL-to-GDSII, packaging, and bring-up without advanced-node cost.
+See <a href="../docs/PHYSICAL_DESIGN.html">PHYSICAL_DESIGN.md</a>.</p>
+<p>This is not an commercial-class chip. It is a way to validate the team and flow.</p>
+<h3 id="stage-3-commercial-node-test-chip">Stage 3: Commercial-node test chip</h3>
+<p>After securing commercial PDK/EDA/IP access, build a limited test chip on a
+mature commercial node. The purpose is to validate libraries, memories, I/O,
+clocking, power, and testability before a product tapeout.</p>
+<h3 id="stage-4-advanced-node-product-soc">Stage 4: Advanced-node product SoC</h3>
+<p>Only after stages 0-3 should the program attempt a leading-edge product SoC.
+This requires the full organization, supply chain, and software ecosystem
+described above.</p>
+<h3 id="stage-5-product-ramp">Stage 5: Product ramp</h3>
+<p>Silicon bring-up, validation, software release, certification, yield ramp, and
+volume manufacturing.</p>
+<h2 id="8-decision-gates">8. Decision gates</h2>
+<p>Do not start advanced-node layout until all of these are true:</p>
+<ul>
+<li>[ ] Product requirements and target market are written.</li>
+<li>[ ] A funded business plan and schedule exist.</li>
+<li>[ ] A foundry relationship and PDK access are secured.</li>
+<li>[ ] Commercial EDA licenses are available.</li>
+<li>[ ] Standard-cell, SRAM, IO, PHY, and accelerator IP strategy is approved.</li>
+<li>[ ] Architecture and performance targets are modeled.</li>
+<li>[ ] Verification and DFT plans are approved.</li>
+<li>[ ] Packaging, board, and test plans are funded.</li>
+<li>[ ] Software and ecosystem plan is funded.</li>
+<li>[ ] A staffing plan and experienced physical-design team are in place.</li>
+<li>[ ] A de-risking test chip has passed bring-up.</li>
+</ul>
+<p>If any item is missing, an advanced-node GDSII is not a credible deliverable.</p>
+<h2 id="9-what-can-be-done-in-this-repository-now">9. What can be done in this repository now</h2>
+<p>Without commercial PDK/EDA access, the repository can still make progress on:</p>
+<ol>
+<li>Product and architecture requirements.</li>
+<li>ISA, ABI, compiler, and operating-system interface planning.</li>
+<li>A more advanced CPU microarchitecture and performance model.</li>
+<li>Verification infrastructure and randomized testing.</li>
+<li>A small open-source SKY130 test chip to validate the physical flow.</li>
+<li>FPGA prototyping and software bring-up.</li>
+<li>A make/buy IP and team plan.</li>
+</ol>
+<p>It cannot produce a manufacturable advanced-node layout until the commercial
+prerequisites exist.</p>
+<h2 id="10-recommended-next-decision">10. Recommended next decision</h2>
+<p>Choose one of these tracks explicitly:</p>
+<ul>
+<li><strong>Track A: De-risking test chip.</strong> Build NUL-mini on SKY130 and take it through
+  GDSII and board bring-up. This is executable with open tools.</li>
+<li><strong>Track B: commercial-class program scoping.</strong> Define the product, secure partners
+  and funding, and build the organization before any advanced-node layout.</li>
+<li><strong>Track C: Architecture-first research.</strong> Improve NUL's CPU/SoC architecture
+  and software stack while deferring physical design.</li>
+</ul>
+<p>The current recommendation is to complete Track B's requirements and funding
+case while using Track A as the technical proof point. Track B cannot start
+with layout; it starts with product definition and commercial access.</p>
+<h2 id="11-evidence-limits">11. Evidence limits</h2>
+<p>This is a planning document. It contains no area, frequency, power, thermal,
+yield, cost, schedule, or silicon result for an commercial-class NUL SoC. Any such
+claim requires a funded program, qualified PDK, commercial EDA, IP, fabrication,
+and measurement.</p></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

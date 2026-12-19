@@ -1,0 +1,203 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NUL physical design plan: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../index.html">Overview</a><a href="../architecture.html">Architecture</a><a href="../isa.html">ISA</a><a href="../resilience.html">Resilience</a><a href="../silicon.html">Silicon</a><a href="../verification.html">Verification</a><a href="../roadmap.html">Roadmap</a><a href="../docs/index.html" aria-current=page>Docs</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../docs/index.html">All documents</a></p><h1 id="nul-physical-design-plan">NUL physical design plan</h1>
+<p>Updated 2026-12-02.</p>
+<p>Related: <a href="../docs/COMMERCIAL_SOC_SCOPING.html">Commercial-class NUL SoC scoping study</a> and
+<a href="../docs/NUL_X_SPEC.html">NUL-X architecture specification</a>. This document describes the
+recommended open-source de-risking path; it is not an advanced-node product
+plan.</p>
+<h2 id="status">Status</h2>
+<p>NUL V1 is RTL plus software simulation. There is no synthesis report, gate-level
+netlist, placed-and-routed database, GDSII, package, or fabricated chip yet.
+This document defines the first physical-design milestone and separates it from
+an commercial-class product program.</p>
+<h2 id="what-a-commercial-class-soc-actually-requires">What a commercial-class SoC actually requires</h2>
+<p>Commercial vendors ship high-volume SoCs on advanced process nodes with custom CPU/GPU/NPU
+blocks, custom standard-cell libraries and SRAMs, high-speed PHYs, advanced
+packaging, product validation, operating-system support, and very large
+engineering and manufacturing budgets. That is not a realistic next step for a
+single small RTL core.</p>
+<p>A credible first step is different: build a small, manufacturable NUL test chip
+with open-source tools and an open PDK. That proves the flow end to end:</p>
+<pre><code>RTL → synthesis → floorplan → placement → CTS → routing
+    → DRC/LVS → GDSII → shuttle fabrication → package → board bring-up
+</code></pre>
+<p>The recommended de-risking target is a test chip, not a phone-class SoC.</p>
+<h2 id="recommended-de-risking-target-nul-mini-on-sky130">Recommended de-risking target: NUL-mini on SKY130</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Choice</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PDK</td>
+<td>SkyWater SKY130, open PDK</td>
+</tr>
+<tr>
+<td>Standard cells</td>
+<td><code>sky130_fd_sc_hd</code>, 1.8 V nominal</td>
+</tr>
+<tr>
+<td>Process</td>
+<td>130 nm</td>
+</tr>
+<tr>
+<td>Initial clock</td>
+<td>25 MHz target; 50 MHz only as a stretch goal</td>
+</tr>
+<tr>
+<td>Core</td>
+<td>NUL Hybrid V1 (<code>nul_core_v1</code>)</td>
+</tr>
+<tr>
+<td>On-chip memory</td>
+<td>Small SRAM/ROM, roughly 2-8 KiB total</td>
+</tr>
+<tr>
+<td>External I/O</td>
+<td>Clock, reset, UART or 8-bit GPIO, test pins</td>
+</tr>
+<tr>
+<td>Pad ring</td>
+<td>SKY130 I/O cells with ESD and power pads</td>
+</tr>
+<tr>
+<td>EDA</td>
+<td>Yosys, OpenROAD/ORFS, KLayout, Magic, Netgen</td>
+</tr>
+<tr>
+<td>Signoff</td>
+<td>DRC, LVS, antenna, IR-drop, static timing, gate-level simulation</td>
+</tr>
+</tbody>
+</table></div>
+<p>SKY130 is chosen because it is open, documented, and supported by the
+open-source flow. It is not an advanced node and will not produce an
+commercial-class frequency, density, or energy result. It is the correct vehicle
+for proving that NUL can become a physical chip.</p>
+<h2 id="deliverables">Deliverables</h2>
+<h3 id="p0-core-synthesis-baseline">P0: Core synthesis baseline</h3>
+<ul>
+<li>Add a synthesizable top wrapper for <code>nul_core_v1</code>.</li>
+<li>Remove simulation-only constructs from the chip top: no <code>initial</code> blocks,
+  no <code>$readmemh</code>, no testbench memory arrays.</li>
+<li>Add a real clock/reset contract and a memory interface wrapper.</li>
+<li>Synthesize the core with SKY130 and publish:</li>
+<li>cell area,</li>
+<li>combinational and sequential cell counts,</li>
+<li>worst setup/hold slack,</li>
+<li>estimated clock frequency,</li>
+<li>estimated leakage and dynamic power,</li>
+<li>critical-path report.</li>
+</ul>
+<p>This is the first honest PPA data point. It is not a fabricated-chip result.</p>
+<h3 id="p1-nul-mini-test-soc-rtl">P1: NUL-mini test SoC RTL</h3>
+<p>Create <code>nul_chip_top.v</code> containing:</p>
+<ul>
+<li><code>nul_core_v1</code>,</li>
+<li>on-chip instruction memory or ROM,</li>
+<li>on-chip data SRAM,</li>
+<li>a synchronous memory wrapper respecting the core's ready/valid contract,</li>
+<li>reset synchronization,</li>
+<li>UART or GPIO for test output and <code>tohost</code>,</li>
+<li>pad wrappers and a pinout table.</li>
+</ul>
+<p>The 16 KiB flat-RAM simulation model cannot be synthesized as a chip memory.
+It would become an excessive flip-flop array. A small SRAM/ROM pair or an
+external-memory bridge is required.</p>
+<h3 id="p2-place-and-route">P2: Place and route</h3>
+<ul>
+<li>Floorplan the core, memories, and pads.</li>
+<li>Build power distribution and check IR drop.</li>
+<li>Place and optimize; insert clock tree; route.</li>
+<li>Run antenna checks and repair.</li>
+<li>Run DRC and LVS to clean.</li>
+<li>Produce GDSII, DEF, SPEF, SDF, and timing/power reports.</li>
+<li>Run gate-level and post-layout simulation against the NUL ISA tests.</li>
+</ul>
+<h3 id="p3-fabrication-and-bring-up">P3: Fabrication and bring-up</h3>
+<ul>
+<li>Select a shuttle or MPW service that accepts SKY130 GDSII.</li>
+<li>Generate the package and evaluation-board design.</li>
+<li>Add a clock source, reset circuit, UART header, power supplies, and test points.</li>
+<li>Bring up the board with a minimal NUL program that writes a known value to
+  UART or GPIO.</li>
+<li>Only then run larger software tests on silicon.</li>
+</ul>
+<h2 id="required-rtl-changes">Required RTL changes</h2>
+<p>The current simulation SoC is intentionally simple and is not chip-ready.</p>
+<ol>
+<li><strong>Clock and reset:</strong> use one clock domain and a synchronized external reset.
+   Do not rely on simulation-only reset behavior.</li>
+<li><strong>Memory:</strong> replace the flat 16 KiB arrays with SRAM/ROM macros or a
+   synchronous external-memory bridge. Add wait-state support and verify that
+   request fields remain stable while <code>ready</code> is low.</li>
+<li><strong>Boot image:</strong> provide a ROM initialization path or a UART loader. Do not
+   synthesize <code>$readmemh</code> from a host file path.</li>
+<li><strong>Pads:</strong> add I/O cells, ESD protection, power pads, and a pinout.</li>
+<li><strong>DFT:</strong> define a minimal test mode. Full scan insertion is optional for the
+   first shuttle but should be planned before volume manufacturing.</li>
+<li><strong>Clocking and power:</strong> add clock gating only where it can be verified;
+   do not create derived gated clocks in the core RTL.</li>
+<li><strong>Electrical checks:</strong> add assertions and post-layout checks for reset,
+   memory handshakes, and bus stability.</li>
+</ol>
+<h2 id="verification-gates">Verification gates</h2>
+<p>A physical layout is not "done" when it produces a GDSII. Each gate must pass:</p>
+<ul>
+<li>RTL lint and functional regression,</li>
+<li>synthesis with no unresolved black boxes,</li>
+<li>static timing at the chosen clock,</li>
+<li>clock-domain and reset-domain checks,</li>
+<li>DRC clean,</li>
+<li>LVS clean,</li>
+<li>antenna clean,</li>
+<li>IR-drop within the pad/power budget,</li>
+<li>gate-level simulation with annotated delays,</li>
+<li>post-layout simulation of the directed NUL tests,</li>
+<li>package and board continuity checks.</li>
+</ul>
+<h2 id="risks">Risks</h2>
+<ul>
+<li><strong>Memory is the main architectural risk.</strong> The current 16 KiB flat memory is
+  a simulation convenience. SRAM macros, ROM generation, and wait states need
+  real integration work.</li>
+<li><strong>The core is not yet a chip top.</strong> It needs pads, reset, clocking, memory,
+  and a boot path.</li>
+<li><strong>Open-source PPA is modest.</strong> SKY130 will not demonstrate advanced-node
+  competitiveness.</li>
+<li><strong>Tapeout cost and schedule vary by shuttle.</strong> Fabrication is a separate
+  funded milestone, not a local build step.</li>
+<li><strong>No analog/PHY work exists.</strong> High-speed I/O, PLLs, DDR, and SerDes are not
+  in scope for NUL-mini.</li>
+<li><strong>commercial-class development is a product program.</strong> It requires commercial
+  PDKs, EDA licenses, IP agreements, custom libraries, packaging, validation,
+  software, and a large team.</li>
+</ul>
+<h2 id="immediate-next-actions">Immediate next actions</h2>
+<ol>
+<li>Install and validate the open-source flow: Yosys, OpenROAD/ORFS, SKY130,
+   KLayout, Magic, and Netgen.</li>
+<li>Synthesize <code>nul_core_v1</code> as a core-only block and record area, timing, and
+   estimated power.</li>
+<li>Create <code>nul_chip_top.v</code> with a small SRAM/ROM memory subsystem and a UART or
+   GPIO test interface.</li>
+<li>Run a minimal pad-ring and floorplan experiment before committing to a full
+   test-chip layout.</li>
+<li>Revisit a commercial advanced-node path only after the open-source test chip
+   has a clean GDSII and measured silicon results.</li>
+</ol>
+<h2 id="evidence-limits">Evidence limits</h2>
+<p>No area, frequency, power, thermal, yield, or reliability claim exists for NUL
+until synthesis, place-and-route, signoff, fabrication, and measurement are
+complete. Simulation cycle counts from the current RTL testbench are not
+physical-design evidence.</p></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

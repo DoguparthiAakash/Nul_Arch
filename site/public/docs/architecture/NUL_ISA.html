@@ -1,0 +1,81 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NUL-ISA v0.1 (draft, Specified + Implemented in simulation): NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../../index.html">Overview</a><a href="../../architecture.html">Architecture</a><a href="../../isa.html">ISA</a><a href="../../resilience.html">Resilience</a><a href="../../silicon.html">Silicon</a><a href="../../verification.html">Verification</a><a href="../../roadmap.html">Roadmap</a><a href="../../docs/index.html" aria-current=page>Docs</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../../docs/index.html">All documents</a></p><h1 id="nul-isa-v01-draft-specified-implemented-in-simulation">NUL-ISA v0.1 (draft, Specified + Implemented in simulation)</h1>
+<p>A clean-sheet 32-bit fixed-width load/store ISA with its own encoding. It is <strong>not</strong> RISC-V and <strong>not</strong>
+ARM compatible; it borrows only well-known public ideas (load/store, fixed width, no flags register,
+shifted second operand, scaled-index and post-increment addressing, compare-and-branch-on-zero, conditional select,
+bit-count ops, 8-bit dot product). Encodings are ours. Owner direction (2026-12-18): own the ISA the way
+commercial vendors tailor theirs, instead of using RISC-V as is.</p>
+<p>Evidence: assembler, encoder/decoder and reference simulator (<code>isa/nulisa.py</code>) run 6 programs whose results
+match an independent Python oracle and QEMU (via translation to RV32). No RTL yet. No performance claim.</p>
+<h2 id="state-and-registers">State and registers</h2>
+<p>32 GPRs r0..r31, 32 bits, r0 reads zero (writes ignored). Convention: r30 = lr, r31 = sp. PC separate.
+No flags. Little-endian, byte-addressed. Misaligned or unmapped access is reserved (simulator traps).</p>
+<h2 id="formats-bit-31-bit-0">Formats (bit 31 .. bit 0)</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Fmt</th>
+<th>Layout</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>R</td>
+<td>op[31:26] rd[25:21] rs1[20:16] rs2[15:11] st[10:9] sh[8:4] fn[3:0]</td>
+</tr>
+<tr>
+<td>R4</td>
+<td>op rd rs1 rs2 rc[10:6] fn[5:0]</td>
+</tr>
+<tr>
+<td>I</td>
+<td>op rd rs1 imm16[15:0] (stores: rd = source)</td>
+</tr>
+<tr>
+<td>B</td>
+<td>op rsA[25:21] rsB[20:16] off16 (word offset from the branch)</td>
+</tr>
+<tr>
+<td>J</td>
+<td>op imm26 (word offset)</td>
+</tr>
+<tr>
+<td>The second operand of R-type ALU ops is <code>rs2</code> shifted by <code>sh</code> (type st: lsl, lsr, asr, ror), so shift+add is one instruction.</td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="instructions-v01">Instructions (v0.1)</h2>
+<ul>
+<li>ALU (op 0x00, shifted rs2): add sub and or xor andn orn slt sltu mul. Variable shifts (0x01): lslv lsrv asrv rorv.</li>
+<li>R4 (0x02): <code>csel rd,a,b,c</code> (c!=0 ? a : b), <code>madd rd,a,b,c</code> (c + a*b), <code>sdot4 rd,a,b,c</code> (c + sum of 4 signed int8 products).</li>
+<li>Unary (0x03): clz ctz popcnt bswap sextb sexth. Bit-field (0x04/05): ubfx sbfx rd,rs,lsb,width.</li>
+<li>Immediate (0x08-0x0E): addi slti sltiu (sign-extended imm16), andi ori xori (zero-extended), movhi (imm16&lt;&lt;16). <code>li</code> = addi or movhi+ori.</li>
+<li>Memory: lw lh lhu lb lbu, sw sh sb <code>[rs1, #imm16]</code>; <code>lwx/swx [rs1, rs2, lsl n]</code>; post-increment <code>lwp/swp rd,[rs1],#imm</code> (rd != rs1).</li>
+<li>Control: beq bne blt bge bltu bgeu (16-bit word offset), cbz cbnz, b, bl (lr = pc+4), jr, blr, <code>ret</code> = jr lr, hlt (simulation stop).</li>
+<li>Pseudo: nop mov li ret.</li>
+</ul>
+<h2 id="evidence-python3-isacosimpy">Evidence (<code>python3 isa/cosim.py</code>)</h2>
+<p>All 6 programs (fib, bsort, dot, bits, matmul, calls) pass: ISS == Python oracle == QEMU (rv32 virt + Zbb, translated by
+<code>isa/nul2rv.py</code>) on RAM and registers r1..r23, r29, r31. A deliberately broken <code>sdot4</code> is caught. Not compared: lr/code
+addresses and translator scratch r24..r28, because translation changes code addresses.</p>
+<h2 id="honest-instruction-count-comparison-python3-isacompare_countspy">Honest instruction-count comparison (<code>python3 isa/compare_counts.py</code>)</h2>
+<p>Hand-written NUL assembly vs clang -O2 (loop unrolling off) RV32IM+Zbb, dynamic instructions, same algorithms:
+fib 125 vs 125, bsort 2622 vs 1531, matmul 788 vs 748, <strong>dot 190 vs 735</strong> (sdot4). So v0.1 only wins where a
+dedicated op fits (int8 dot product); on scalar integer loops it is not better than RV32IM+Zbb, partly because my
+hand-written code is not optimized (bsort always runs csel + two stores, the compiler branches). Instruction count is
+not performance: no CPI, frequency or energy is measured.</p>
+<h2 id="not-done-next">Not done / next</h2>
+<ol>
+<li>RTL core for NUL-ISA (decode + datapath), then synthesis and gate/formal checks like NUL-mini.</li>
+<li>Compiler backend (LLVM) so real code is measured, not hand assembly.</li>
+<li>Interrupts/traps/CSRs, privilege, MMU, atomics, floating point, vector/tensor ops beyond sdot4.</li>
+<li>Decide encodings for 16-bit compressed forms (code density) only after compiler data exists.</li>
+</ol></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

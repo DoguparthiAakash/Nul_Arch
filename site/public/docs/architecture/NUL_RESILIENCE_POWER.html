@@ -1,0 +1,77 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NUL resilience and demand-driven power (NUL-PHM) v0.1: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../../index.html">Overview</a><a href="../../architecture.html">Architecture</a><a href="../../isa.html">ISA</a><a href="../../resilience.html">Resilience</a><a href="../../silicon.html">Silicon</a><a href="../../verification.html">Verification</a><a href="../../roadmap.html">Roadmap</a><a href="../../docs/index.html" aria-current=page>Docs</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../../docs/index.html">All documents</a></p><h1 id="nul-resilience-and-demand-driven-power-nul-phm-v01">NUL resilience and demand-driven power (NUL-PHM) v0.1</h1>
+<p>Status: block <strong>Specified and simulated</strong> (<code>rtl/nul_phm.v</code>, <code>rtl/tb/tb_nul_phm.v</code>). Not synthesized, not hardened, not
+integrated with a core, and the voltage regulator is only a specification. Builds on the energy architecture in
+<a href="../../docs/architecture/POWER_ARCHITECTURE.html"><code>POWER_ARCHITECTURE.md</code></a> (NUL-EPM); this document adds the fault-tolerance and leader logic.</p>
+<h2 id="design-goals-owner-direction-2026-12-19">Design goals (owner direction, 2026-12-19)</h2>
+<ol>
+<li><strong>Use only what is needed.</strong> Software or the scheduler asks for N active cores; every other core is clock-gated, isolated and
+   power-gated (zero dynamic power, minimal leakage). One leader core always stays on while any healthy core exists.</li>
+<li><strong>Stable power from varied inputs.</strong> A dedicated on-die voltage regulation block keeps core rails in range when the
+   external supply varies (specified below; analog, not yet designed).</li>
+<li><strong>Durability over comfort.</strong> Every core reports health. A core that goes silent or reports a fault is removed from
+   service, its power is cut, and the rest keep running through the same manager. Work is re-planned over the survivors.</li>
+<li><strong>Self-organizing leadership.</strong> If the leader fails, the next best core is elected. Rule used in v0.1: healthy MEDIUM
+   class first (a steady, power-efficient coordinator), then HIGH, then LOW, lowest index first. Extra capacity is filled with
+   HIGH cores first, then MEDIUM, then LOW, so heavy tasks land on the strongest survivors.</li>
+</ol>
+<h2 id="nul-phm-block-implemented-in-rtl">NUL-PHM block (implemented in RTL)</h2>
+<p>Inputs per core: class (low/medium/high/absent, from fuses or config), <code>hb</code> heartbeat pulse, <code>fault_in</code> (monitors).
+Input: <code>demand</code> (0..N). Outputs per core: <code>pwr_en</code>, <code>iso</code>, <code>clk_en</code>; plus <code>healthy</code>, <code>on_mask</code>, <code>failed</code>, <code>leader</code>.
+- Health: a core is declared failed (sticky) on a fault flag or after <code>HB_TIMEOUT</code> cycles without a heartbeat while ON.
+- Power sequencing per core: OFF -&gt; WAKE (power on, clamp held, wait <code>WAKE_CYCLES</code>) -&gt; ON (release clamp, enable clock) -&gt; DRAIN
+  (stop clock, clamp, then cut power). A failed core skips straight to clamped and unpowered.
+- Verified in simulation (<code>tb_nul_phm</code>, Icarus Verilog): demand scaling, silent core removal, leader fault with re-election,
+  last-core-standing, all-cores-failed; invariants checked every scenario (ON means powered, clamped off, clocked; OFF means
+  unclocked and clamped). Three of four injected bugs are caught; the fourth is a redundant path.</p>
+<h2 id="what-is-not-covered-yet-be-honest-about-limits">What is NOT covered yet (be honest about limits)</h2>
+<ul>
+<li><strong>State loss on failure.</strong> A core that dies loses its registers and in-flight work. Surviving work needs checkpointing,
+  re-execution or lockstep pairs; v0.1 only removes the core and keeps the cluster running. A software or hardware
+  recovery protocol is still to be specified.</li>
+<li><strong>Shared resources are single points of failure</strong> (interconnect, memory controller, the manager itself, clock/reset, the
+  regulator). Real fault tolerance needs redundancy there (duplicated manager, voted outputs, ECC, spare links). Not done.</li>
+<li><strong>Detecting "half the chip cut".</strong> A physical break is detected only through missing heartbeats or monitor flags.
+  Silent wrong results (not stopped, just incorrect) need parity/ECC/lockstep/signature checks. Not done.</li>
+<li><strong>Power gating needs foundry support.</strong> SKY130 HD has no header-switch cells in the standard library, so <code>pwr_en</code> is a
+  modeled signal today; real power domains need switch cells, retention rules and a UPF-style flow.</li>
+<li><strong>Wake latency and energy</strong> are costs; the demand policy must avoid thrashing. A hysteresis policy is a TODO.</li>
+</ul>
+<h2 id="voltage-regulation-block-specification-only">Voltage regulation block (specification only)</h2>
+<p>Purpose: tolerate a varying external supply so that core voltage stays inside the safe window.
+- Form: on-die low-dropout regulator (LDO) per power domain, or a switched-capacitor/digital LDO, plus a voltage-droop detector
+  that can ask the manager to throttle or gate.
+- Hard limits: an LDO can only regulate <strong>down</strong> and needs headroom (input at least output plus dropout). It cannot fix a
+  brownout below that, a supply above the process maximum, or fast loadstep noise bigger than its bandwidth; board
+  decoupling still matters. A buck/boost converter is a separate off-chip or inductor-based design.
+- Open tools: OpenFASOC can generate LDO and sensor macros for SKY130 (analog flow with ngspice/Magic); results need SPICE
+  verification across PVT, which this repo does not have yet.
+- Interface to NUL-PHM: <code>vdd_ok[i]</code> per domain (input, treated like a fault after a debounce), <code>throttle</code> output.</p>
+<h2 id="claims-policy">Claims policy</h2>
+<p>Industry already uses power gating, DVFS, core disable/binning and, in high-reliability systems, redundancy and graceful
+degradation. NUL's intent is to make these a base architecture feature. We make <strong>no claim</strong> of beating any other
+architecture "in every aspect". Targets are measured against our own baselines first (energy per instruction, wake time,
+survivable-fault count), then published.</p>
+<h2 id="next-steps">Next steps</h2>
+<ol>
+<li>Integrate NUL-PHM with a 2-core NUL-P1 cluster in simulation; kill a core mid-program and show the survivor continues.</li>
+<li>Specify checkpoint/recovery and shared-resource redundancy; add parity/ECC and a lockstep option.</li>
+<li>Synthesize NUL-PHM, estimate area and power; later add a measured regulator model (SPICE).</li>
+</ol>
+<h2 id="cluster-demo-rtlnul_clusterv-simulation-only">Cluster demo (rtl/nul_cluster.v, simulation only)</h2>
+<p>Four cores (high, medium, medium, low) + NUL-PHM + a job scheduler. Results in <code>rtl/tb/tb_nul_cluster.v</code>:
+| Scenario | Cycles | Correct results | Failed cores |
+|---|---|---|---|
+| normal | 91 | 6 of 6 | 0 |
+| core 0 killed mid-job | 134 | 6 of 6 | 1 |
+| leader (medium) killed mid-job, new leader elected | 111 | 6 of 6 | 1 |
+| 3 of 4 cores killed | 203 | 6 of 6 | 3 |
+Killed cores' jobs go back to the pool and are re-run from scratch on survivors. "Dead" is modeled as a stopped clock and no heartbeat.
+Running cores are protected from power-down (<code>keep</code>). Not covered: silent data corruption, checkpointing, shared-resource failure.</p></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

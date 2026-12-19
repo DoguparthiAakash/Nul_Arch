@@ -1,0 +1,228 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NUL architecture status: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../index.html">Overview</a><a href="../architecture.html">Architecture</a><a href="../isa.html">ISA</a><a href="../resilience.html">Resilience</a><a href="../silicon.html">Silicon</a><a href="../verification.html">Verification</a><a href="../roadmap.html">Roadmap</a><a href="../docs/index.html" aria-current=page>Docs</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../docs/index.html">All documents</a></p><h1 id="nul-architecture-status">NUL architecture status</h1>
+<p>Updated 2026-12-04.</p>
+<h2 id="program-phase">Program phase</h2>
+<p>Phase 0 (NUL V1 audit and baseline freeze) is complete. Phase 1 (NUL-X
+architecture specification) is complete as a <strong>specification baseline</strong> and is
+awaiting approval. Phase 2 (architecture simulation) has not started.</p>
+<p>There is no NUL-X RTL, functional model, compiler, Linux port, FPGA build,
+floorplan, GDSII, or silicon. The only implemented and tested CPU is the legacy
+NUL CISC V0/V1 baseline.</p>
+<ul>
+<li>Audit: <a href="../docs/NUL_V1_AUDIT.html">NUL_V1_AUDIT.md</a></li>
+<li>Reproducible baseline: <a href="../docs/NUL_BASELINE.html">NUL_BASELINE.md</a></li>
+<li>Implemented V0/V1 architecture: <a href="../docs/EXISTING_ARCHITECTURE.html">EXISTING_ARCHITECTURE.md</a></li>
+<li>Phase 0 NUL-X concept: <a href="../docs/NUL_X_SPEC.html">NUL_X_SPEC.md</a></li>
+<li>Migration plan: <a href="../docs/MIGRATION_PLAN.html">MIGRATION_PLAN.md</a></li>
+<li>Roadmap: <a href="../docs/ROADMAP.html">ROADMAP.md</a></li>
+<li>Phase 1 consistency review: <a href="../docs/reports/ARCHITECTURE_CONSISTENCY_REPORT.html">reports/ARCHITECTURE_CONSISTENCY_REPORT.md</a></li>
+</ul>
+<h2 id="baseline-and-prototype">Baseline and prototype</h2>
+<ul>
+<li>Baseline commit: <code>430e9f5</code>; annotated tag: <code>nul-v1-baseline</code>. The V0/V1 RTL,
+  tests, and Phase 0 documentation are frozen in that commit.</li>
+<li>ISA baseline: independent NUL CISC V0; see <a href="../docs/NUL_ISA_V0.html">NUL_ISA_V0.md</a>.</li>
+<li>Prototype: NUL Hybrid V1 adds a fixed instruction-size map, a two-entry fetch
+  queue, and compact CISC forms while keeping every V0 encoding; see
+  <a href="../docs/NUL_ISA_V1.html">NUL_ISA_V1.md</a>.</li>
+<li>V0 core: <code>Nul_Cpu/rtl/nul_core_top.v</code>, an in-order, single-issue
+  microsequencer with a ready/valid instruction/data interface, two-address ALU
+  operations, memory operands, branches, and stack operations.</li>
+<li>V1 core: <code>Nul_Cpu/rtl/nul_core_v1.v</code> plus the read-only map in
+  <code>Nul_Cpu/rtl/nul_decode_map.v</code>. V1 is a parallel RTL/ISS prototype, not the
+  QEMU target and not a measured replacement for V0.</li>
+<li>QEMU: <code>qemu-system-nul32</code> models V0 only; it is not Linux-capable.</li>
+<li>Test SoCs: <code>Nul_Cpu/tb/nul_soc.v</code> for V0 and <code>Nul_Cpu/tb/nul_soc_v1.v</code> for
+  V1, both flat 16 KiB simulation RAM models with a <code>tohost</code> word.</li>
+<li>Legacy: <code>glacier_xt_core.v</code> is retained as a zero-wait adapter for the old
+  word-only port shape. Legacy Glacier product/die claims remain historical
+  artifacts, not evidence.</li>
+</ul>
+<h2 id="phase-1-architecture-set">Phase 1 architecture set</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Document</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="../docs/architecture/NUL_X_OVERVIEW.html">NUL-X overview</a></td>
+<td>Specified, revision 1.0</td>
+</tr>
+<tr>
+<td><a href="../docs/architecture/SYSTEM_ARCHITECTURE.html">System architecture</a></td>
+<td>Specified, revision 1.0</td>
+</tr>
+<tr>
+<td><a href="../docs/architecture/NUL_R_ARCHITECTURE.html">NUL-R architecture</a></td>
+<td>Specified, profile <code>NUL-R64GC-1.0</code></td>
+</tr>
+<tr>
+<td><a href="../docs/architecture/HYBRID_ISA.html">Hybrid ISA</a></td>
+<td>Specified, no custom instruction in v1.0</td>
+</tr>
+<tr>
+<td><a href="../docs/architecture/DATAFLOW_ARCHITECTURE.html">Dataflow architecture</a></td>
+<td>Specified, NUL-D v0.1</td>
+</tr>
+<tr>
+<td><a href="../docs/architecture/MEMORY_ARCHITECTURE.html">Memory architecture</a></td>
+<td>Specified, NXD-1 non-coherent</td>
+</tr>
+<tr>
+<td><a href="../docs/architecture/NOC_ARCHITECTURE.html">NoC architecture</a></td>
+<td>Specified, NUL-Fabric 1.0</td>
+</tr>
+<tr>
+<td><a href="../docs/architecture/POWER_ARCHITECTURE.html">Power architecture</a></td>
+<td>Specified, NXD-1 clock gating only</td>
+</tr>
+<tr>
+<td><a href="../docs/architecture/SECURITY_ARCHITECTURE.html">Security architecture</a></td>
+<td>Specified, NXD-1 baseline</td>
+</tr>
+<tr>
+<td><a href="../docs/architecture/NXD1_SPEC.html">NXD-1 specification</a></td>
+<td>Specified, area-gated</td>
+</tr>
+<tr>
+<td><a href="../docs/specifications/NUL_XE_SPEC.html">NUL-XE specification</a></td>
+<td>Specified, NUL-XE 1.0</td>
+</tr>
+<tr>
+<td><a href="../docs/specifications/ISA_SPEC.html">ISA specification</a></td>
+<td>Specified, compliance index</td>
+</tr>
+<tr>
+<td><a href="../docs/specifications/INTERFACE_SPEC.html">Interface specification</a></td>
+<td>Specified, signal conventions</td>
+</tr>
+<tr>
+<td><a href="../docs/specifications/MEMORY_SPEC.html">Memory specification</a></td>
+<td>Specified, normative map</td>
+</tr>
+<tr>
+<td><a href="../docs/specifications/POWER_SPEC.html">Power specification</a></td>
+<td>Specified, EPM 1.0</td>
+</tr>
+<tr>
+<td><a href="../docs/specifications/VERIFICATION_REQUIREMENTS.html">Verification requirements</a></td>
+<td>Specified, Phase 1 plan</td>
+</tr>
+<tr>
+<td><a href="../docs/reports/ARCHITECTURE_CONSISTENCY_REPORT.html">Consistency report</a></td>
+<td>Phase 1 review complete</td>
+</tr>
+</tbody>
+</table></div>
+<p>All Phase 1 documents carry the <strong>Specified</strong> label only. No NUL-X block is
+Modeled, Implemented, Verified, Synthesized, Fabricated, or Measured.</p>
+<h2 id="phase-1-addenda-nul-p-and-unified-soc-outside-the-approval-baseline">Phase 1 Addenda: NUL-P and unified SoC (outside the approval baseline)</h2>
+<ul>
+<li><a href="../docs/architecture/NUL_X_PRODUCT_ARCHITECTURE.html">NUL-X product architecture</a> is
+  <strong>Draft 0.4, Specified</strong>. Part I defines the NUL-P0 reference model, the
+  NUL-P1 flagship target, the scalar <code>NUL-P64-1.0</code> profile, Sscofpmf, PLIC
+  interrupts, and cluster-level power. Part II proposes NUL-T, NUL-G, NUL-M,
+  NUL-S, NUL-MC, and a unified NUL-XE/IOMMU accelerator contract.</li>
+<li>The addenda add DR-11 through DR-22 and open items U-17 through U-36. They do
+  not change the Phase 1 acceptance assessment or the 17-document baseline.</li>
+<li>Part II re-partitions the Phase 1 NUL-N and NUL-G names and requires
+  <code>SYSTEM_ARCHITECTURE.md</code>, <code>POWER_ARCHITECTURE.md</code>, memory, and security
+  revisions. It addresses the product counterparts of CR-23 and CR-24; neither
+  finding is closed for NXD-1.</li>
+<li>No NUL-P, NUL-T, NUL-G, NUL-M, or NUL-S RTL is authorized. Phase 2 starts
+  with the NUL-P0 and NUL-D baseline models; NUL-T modeling is a Phase 2b
+  candidate after the NUL-XE class extension and U-29 work partition.</li>
+</ul>
+<h2 id="current-verification-state">Current verification state</h2>
+<p>The V0 baseline passed <code>make lint</code> with <code>-Wall</code> and the Verilator C++ <code>--trace</code>
+build. <code>make test</code> ran the directed smoke program against periodic-backpressure
+flat RAM and matched 105 RTL commits instruction-by-instruction against the
+Python NUL ISS. A second directed program confirmed unknown opcodes are
+rejected.</p>
+<p><code>make lint-v1</code> and <code>make test-v1</code> pass for the V1 core. The V1 directed test
+covers every new instruction and matched 83 RTL commits against the ISS. The
+unchanged V0 smoke program also passes on V1 with 105 matching commits, and the
+illegal-instruction test is rejected after 3 cycles.</p>
+<p><code>make compare</code> runs identical V0-compatible images on both RTL models. The smoke
+program takes 243 V0 cycles versus 220 V1 cycles, a 9.5% simulation-cycle
+reduction. The straight-line <code>bench_alu</code> image takes 139 versus 93 cycles, a
+33.1% reduction. These are functional-simulation counts from the flat-memory
+testbench, not synthesis timing or a general performance claim.</p>
+<p>The separate QEMU <code>nul32</code> target builds from its upstream source checkout;
+<code>make qemu-test</code> passes arithmetic/branch/image-load/test-exit and
+illegal-instruction cases. QEMU is an ISA/software model, not an RTL timing,
+power, or thermal model. It currently models V0 only. QEMU has smoke coverage
+only and is not Linux-capable. The supplied test ISO was identified as x86 Linux
+2.6.34.14 and rejected as illegal NUL code at PC <code>0x8008</code>. See
+<a href="https://github.com/DoguparthiAakash/Nul_Arch/blob/main/docs/lint_baseline.txt">lint_baseline.txt</a> and
+<a href="../docs/QEMU_NUL_BRINGUP.html">QEMU_NUL_BRINGUP.md</a>. The checked-in old
+<code>commit_trace.csv</code> and <code>waves.vcd</code> are legacy artifacts and are not evidence for
+this baseline.</p>
+<h2 id="known-gaps">Known gaps</h2>
+<ul>
+<li>Phase 1 is not approved yet. Phase 2 modeling must not start until approval.</li>
+<li>No NUL-X functional model, cycle model, or energy model exists.</li>
+<li>No NUL-X RTL, compiler, runtime, firmware, Linux port, or FPGA build exists.</li>
+<li>CVA6 release selection, license review, debug compliance, and SKY130 area are
+  unresolved.</li>
+<li>NUL-E0 pipeline and area are undefined.</li>
+<li>NUL-D PE count, buffer size, and scheduling cost are unmodeled.</li>
+<li>NXD-1 shared-SRAM and graph budgets are calculated from field sizes, not
+  synthesis. The two-core configuration may not fit a small SKY130 shuttle.</li>
+<li>NXD-1 has no IOMMU, cryptographic secure boot, DVFS, power gating, retention,
+  thermal sensor, or side-channel mitigation.</li>
+<li>No synthesis/PPA, workload benchmark suite, calibrated energy, or thermal
+  measurement exists.</li>
+<li>No physical-design database, pad ring, SRAM/ROM subsystem, DRC/LVS signoff,
+  package, board, or silicon measurement exists.</li>
+<li>The 16 KiB flat memory is simulation-only and must not be treated as chip
+  memory.</li>
+<li>V1 has no QEMU decoder, randomized RTL/ISS comparison, or 3-/4-word forms.</li>
+<li>Historical fusion/interconnect and experimental cores are not wired into the
+  active NUL test SoC and may contain legacy ISA assumptions.</li>
+</ul>
+<h2 id="evidence-boundaries">Evidence boundaries</h2>
+<ul>
+<li>Simulation cycles are not timing.</li>
+<li>Estimated area or power is not a measurement.</li>
+<li>A specification is not an implementation.</li>
+<li>NXD-1 is a demonstrator, not a product SoC.</li>
+<li>NXD-1 must not be described as secure, low-power, Linux-capable, or
+  commercial-class.</li>
+<li>No NUL-X performance, energy, area, or thermal claim is made in Phase 1.</li>
+</ul>
+<h2 id="next-gate">Next gate</h2>
+<p>Review and approve the Phase 1 specification set, including the consistency
+report. On approval, Phase 2 may begin with a functional model of NUL-R,
+NUL-XE, and NUL-D. Until then, do not start NUL-X RTL, a compiler, a Linux port,
+floorplanning, or GDSII work.</p>
+<h2 id="phase-2a-model-status-2026-12-05">Phase 2a model status (2026-12-05)</h2>
+<p>DR-23 authorized a pre-approval Phase 2a modeling pass. Stages 1-7 are complete
+on branch <code>phase2a-models</code>; this is not Phase 1 approval and does not replace an
+approved Phase 2 baseline.</p>
+<ul>
+<li>Executable Python reference models exist for NUL-D v0.1, NUL-XE 1.0, their
+  integration, seeded fuzzing, and a NUL-P0/P1 trace-driven cycle model.</li>
+<li>The suite has 354 passing tests. The NUL-P sweep has 288 rows; all energy and
+  power fields are <code>0</code>.</li>
+<li><code>models/SPEC_FINDINGS.md</code> records 19 specification findings (6 High,
+  9 Medium, 4 Low). Phase 1 documents were not edited.</li>
+<li><code>models/COVERAGE.md</code> maps requirements to tests and lists model limits.
+  <code>models/SPEC_GAPS.md</code> records unspecified behavior and model choices.</li>
+<li>These are <strong>Modeled (Phase 2a, pre-approval, DR-23)</strong> artifacts. They are not
+  performance, power, energy, area, thermal, security, or Linux evidence and
+  may be discarded if the Phase 1 baseline changes.</li>
+<li>The earlier statement that Phase 2 has not started remains correct for
+  approved Phase 2 work. Phase 2a is the pre-approval exception authorized by
+  DR-23. No NUL-X RTL, compiler, Linux port, floorplan, or GDSII work exists.</li>
+</ul></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

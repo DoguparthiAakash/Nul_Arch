@@ -1,0 +1,1798 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NUL-XE heterogeneous execution interface: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../../index.html">Overview</a><a href="../../architecture.html">Architecture</a><a href="../../isa.html">ISA</a><a href="../../resilience.html">Resilience</a><a href="../../silicon.html">Silicon</a><a href="../../verification.html">Verification</a><a href="../../roadmap.html">Roadmap</a><a href="../../docs/index.html" aria-current=page>Docs</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../../docs/index.html">All documents</a></p><h1 id="nul-xe-heterogeneous-execution-interface">NUL-XE heterogeneous execution interface</h1>
+<p>Revision 1.0, 2026-12-02.</p>
+<p>Status: <strong>normative Phase 1 interface specification</strong>. NUL-XE is a
+memory-mapped descriptor interface. It is not an instruction-set extension in
+v1.0. No NUL-XE hardware exists yet.</p>
+<h2 id="1-scope">1. Scope</h2>
+<p>NUL-XE connects NUL-R to heterogeneous execution engines. It defines:</p>
+<ul>
+<li>the descriptor format,</li>
+<li>submission and completion queues,</li>
+<li>doorbells and ownership,</li>
+<li>context isolation and address validation,</li>
+<li>operation classes and status codes,</li>
+<li>cancellation, timeout, and context switching,</li>
+<li>versioning and capability discovery,</li>
+<li>the driver/runtime boundary.</li>
+</ul>
+<p>It does not define:</p>
+<ul>
+<li>the internal microarchitecture of NUL-D, NUL-V, or NUL-N,</li>
+<li>final CPU instruction encodings,</li>
+<li>a compiler ABI beyond the descriptor layout,</li>
+<li>a full IOMMU page-table format,</li>
+<li>production secure-boot policy.</li>
+</ul>
+<h2 id="2-architecture-placement">2. Architecture placement</h2>
+<pre><code>NUL-R (RV64GC)
+   |
+   |  descriptor stores, release fence, doorbell write
+   v
++-----------------------------+
+| NUL-XE command processor    |
+|  - descriptor fetch         |
+|  - validation               |
+|  - dependency check         |
+|  - dispatch                 |
+|  - completion/error         |
++--------------+--------------+
+               |
+     +---------+---------+---------+
+     |         |         |         |
+   NUL-D     NUL-V     NUL-N      DMA
+</code></pre>
+<p>NUL-XE is a peer of the CPU complexes, not a coprocessor instruction. It can
+operate while NUL-R executes other work. It cannot execute scalar control flow,
+take RISC-V traps, or replace the OS.</p>
+<h2 id="3-design-decisions">3. Design decisions</h2>
+<h3 id="31-hardware-interpreted-command-processor">3.1 Hardware-interpreted command processor</h3>
+<p>NUL-XE v1.0 uses a dedicated command processor that fetches and validates
+descriptors from memory. It is not implemented as a CPU trap handler.</p>
+<p>Advantages:</p>
+<ul>
+<li>descriptors can be validated before any engine sees them,</li>
+<li>queue progress does not consume NUL-R cycles,</li>
+<li>completion and error reporting are uniform,</li>
+<li>engines can be isolated from the CPU,</li>
+<li>the interface is stable across CPU implementations.</li>
+</ul>
+<p>Costs:</p>
+<ul>
+<li>additional RTL and verification,</li>
+<li>a fixed descriptor format that must be versioned,</li>
+<li>queue memory traffic,</li>
+<li>a new block that must be modelled before RTL.</li>
+</ul>
+<p>CPU-emulated descriptor execution is retained only as a Phase 2 reference
+model. It is not the product path because it couples accelerator progress to
+CPU scheduling and makes isolation and completion harder to verify.</p>
+<h3 id="32-memory-mapped-not-instruction-encoded">3.2 Memory-mapped, not instruction-encoded</h3>
+<p>The v1.0 interface uses ordinary loads, stores, and fences. A custom doorbell
+instruction may be added later if measurements show material overhead. No
+custom opcode is defined in this revision.</p>
+<h3 id="33-fixed-128-byte-descriptor">3.3 Fixed 128-byte descriptor</h3>
+<p>A fixed-size descriptor simplifies queue indexing, validation, and completion.
+The descriptor is one 128-byte cache line on the intended product
+implementations. Variable-length payloads are referenced by address, not
+embedded.</p>
+<h2 id="4-descriptor-format">4. Descriptor format</h2>
+<h3 id="41-alignment-and-byte-order">4.1 Alignment and byte order</h3>
+<ul>
+<li>Size: 128 bytes.</li>
+<li>Alignment: 128 bytes.</li>
+<li>Byte order: little-endian.</li>
+<li>Reserved fields: write zero; readers ignore unless specified.</li>
+<li>Fields are packed in the order shown. A multi-byte field is not guaranteed to
+  be naturally aligned; software must use packed or byte-wise access.</li>
+<li>A descriptor is immutable after the doorbell write.</li>
+</ul>
+<h3 id="42-field-layout">4.2 Field layout</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Offset</th>
+<th style="text-align: right;">Width</th>
+<th>Field</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0x00</code></td>
+<td style="text-align: right;">8</td>
+<td><code>version_major</code></td>
+<td>1 for this revision</td>
+</tr>
+<tr>
+<td><code>0x01</code></td>
+<td style="text-align: right;">8</td>
+<td><code>version_minor</code></td>
+<td>0 for this revision</td>
+</tr>
+<tr>
+<td><code>0x02</code></td>
+<td style="text-align: right;">8</td>
+<td><code>class</code></td>
+<td>NGR/NDP/NVX/NMX/NMT/NPR/NSY/NDB</td>
+</tr>
+<tr>
+<td><code>0x03</code></td>
+<td style="text-align: right;">8</td>
+<td><code>opcode</code></td>
+<td>Class-specific operation</td>
+</tr>
+<tr>
+<td><code>0x04</code></td>
+<td style="text-align: right;">16</td>
+<td><code>flags</code></td>
+<td>See 4.3</td>
+</tr>
+<tr>
+<td><code>0x06</code></td>
+<td style="text-align: right;">16</td>
+<td><code>descriptor_len</code></td>
+<td>128 for v1.0</td>
+</tr>
+<tr>
+<td><code>0x08</code></td>
+<td style="text-align: right;">64</td>
+<td><code>descriptor_id</code></td>
+<td>Unique within a context</td>
+</tr>
+<tr>
+<td><code>0x10</code></td>
+<td style="text-align: right;">16</td>
+<td><code>context_id</code></td>
+<td>Must match the queue context</td>
+</tr>
+<tr>
+<td><code>0x12</code></td>
+<td style="text-align: right;">32</td>
+<td><code>graph_id</code></td>
+<td>Graph or stream identifier; matches the NUL-D graph header</td>
+</tr>
+<tr>
+<td><code>0x16</code></td>
+<td style="text-align: right;">16</td>
+<td><code>stream_id</code></td>
+<td>Ordering stream within a graph</td>
+</tr>
+<tr>
+<td><code>0x18</code></td>
+<td style="text-align: right;">8</td>
+<td><code>priority</code></td>
+<td>0-255, higher is more urgent</td>
+</tr>
+<tr>
+<td><code>0x19</code></td>
+<td style="text-align: right;">8</td>
+<td><code>qos</code></td>
+<td>0-3 fabric/service class</td>
+</tr>
+<tr>
+<td><code>0x1A</code></td>
+<td style="text-align: right;">32</td>
+<td><code>sequence</code></td>
+<td>Monotonic per context</td>
+</tr>
+<tr>
+<td><code>0x1E</code></td>
+<td style="text-align: right;">16</td>
+<td><code>completion_slot</code></td>
+<td>Ignored in v1.0; write zero</td>
+</tr>
+<tr>
+<td><code>0x20</code></td>
+<td style="text-align: right;">64</td>
+<td><code>src0_addr</code></td>
+<td>Source 0 address</td>
+</tr>
+<tr>
+<td><code>0x28</code></td>
+<td style="text-align: right;">64</td>
+<td><code>src1_addr</code></td>
+<td>Source 1 address</td>
+</tr>
+<tr>
+<td><code>0x30</code></td>
+<td style="text-align: right;">64</td>
+<td><code>dst0_addr</code></td>
+<td>Destination 0 address</td>
+</tr>
+<tr>
+<td><code>0x38</code></td>
+<td style="text-align: right;">64</td>
+<td><code>dst1_addr</code></td>
+<td>Destination 1 address</td>
+</tr>
+<tr>
+<td><code>0x40</code></td>
+<td style="text-align: right;">32</td>
+<td><code>dim0</code></td>
+<td>Dimension 0</td>
+</tr>
+<tr>
+<td><code>0x44</code></td>
+<td style="text-align: right;">32</td>
+<td><code>dim1</code></td>
+<td>Dimension 1</td>
+</tr>
+<tr>
+<td><code>0x48</code></td>
+<td style="text-align: right;">32</td>
+<td><code>dim2</code></td>
+<td>Dimension 2</td>
+</tr>
+<tr>
+<td><code>0x4C</code></td>
+<td style="text-align: right;">32</td>
+<td><code>dim3</code></td>
+<td>Dimension 3</td>
+</tr>
+<tr>
+<td><code>0x50</code></td>
+<td style="text-align: right;">32</td>
+<td><code>stride0</code></td>
+<td>Stride 0 in bytes</td>
+</tr>
+<tr>
+<td><code>0x54</code></td>
+<td style="text-align: right;">32</td>
+<td><code>stride1</code></td>
+<td>Stride 1 in bytes</td>
+</tr>
+<tr>
+<td><code>0x58</code></td>
+<td style="text-align: right;">32</td>
+<td><code>stride2</code></td>
+<td>Stride 2 in bytes</td>
+</tr>
+<tr>
+<td><code>0x5C</code></td>
+<td style="text-align: right;">32</td>
+<td><code>stride3</code></td>
+<td>Stride 3 in bytes</td>
+</tr>
+<tr>
+<td><code>0x60</code></td>
+<td style="text-align: right;">8</td>
+<td><code>elem_type</code></td>
+<td>Element type</td>
+</tr>
+<tr>
+<td><code>0x61</code></td>
+<td style="text-align: right;">8</td>
+<td><code>precision</code></td>
+<td>Compute precision</td>
+</tr>
+<tr>
+<td><code>0x62</code></td>
+<td style="text-align: right;">8</td>
+<td><code>layout</code></td>
+<td>Linear/tiled/blocked/sparse</td>
+</tr>
+<tr>
+<td><code>0x63</code></td>
+<td style="text-align: right;">8</td>
+<td><code>rank</code></td>
+<td>1-4</td>
+</tr>
+<tr>
+<td><code>0x64</code></td>
+<td style="text-align: right;">8</td>
+<td><code>reduction</code></td>
+<td>None/sum/max/min</td>
+</tr>
+<tr>
+<td><code>0x65</code></td>
+<td style="text-align: right;">8</td>
+<td><code>activation</code></td>
+<td>None/ReLU/GELU/sigmoid/tanh</td>
+</tr>
+<tr>
+<td><code>0x66</code></td>
+<td style="text-align: right;">16</td>
+<td>reserved</td>
+<td>Must be zero</td>
+</tr>
+<tr>
+<td><code>0x68</code></td>
+<td style="text-align: right;">64</td>
+<td><code>dep_list_addr</code></td>
+<td>Address of dependency ID array</td>
+</tr>
+<tr>
+<td><code>0x70</code></td>
+<td style="text-align: right;">16</td>
+<td><code>dep_count</code></td>
+<td>0-64</td>
+</tr>
+<tr>
+<td><code>0x72</code></td>
+<td style="text-align: right;">32</td>
+<td><code>engine_mask</code></td>
+<td>Allowed target engines</td>
+</tr>
+<tr>
+<td><code>0x76</code></td>
+<td style="text-align: right;">8</td>
+<td><code>fence_flags</code></td>
+<td>Device/memory/acquire/release</td>
+</tr>
+<tr>
+<td><code>0x77</code></td>
+<td style="text-align: right;">8</td>
+<td><code>security_domain</code></td>
+<td>0-255</td>
+</tr>
+<tr>
+<td><code>0x78</code></td>
+<td style="text-align: right;">16</td>
+<td><code>energy_budget_uJ</code></td>
+<td>0 = no hint</td>
+</tr>
+<tr>
+<td><code>0x7A</code></td>
+<td style="text-align: right;">16</td>
+<td><code>deadline_ms</code></td>
+<td>0 = no deadline</td>
+</tr>
+<tr>
+<td><code>0x7C</code></td>
+<td style="text-align: right;">8</td>
+<td><code>power_hint</code></td>
+<td>0-3</td>
+</tr>
+<tr>
+<td><code>0x7D</code></td>
+<td style="text-align: right;">8</td>
+<td><code>dvfs_class</code></td>
+<td>0-3</td>
+</tr>
+<tr>
+<td><code>0x7E</code></td>
+<td style="text-align: right;">8</td>
+<td><code>privilege</code></td>
+<td>0=U, 1=S, 2=M, 3=secure</td>
+</tr>
+<tr>
+<td><code>0x7F</code></td>
+<td style="text-align: right;">8</td>
+<td>reserved</td>
+<td>Must be zero</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="43-flags">4.3 Flags</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th style="text-align: right;">Bit</th>
+<th>Name</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">0</td>
+<td><code>FENCE_BEFORE</code></td>
+<td>Device-side acquire/release before execution</td>
+</tr>
+<tr>
+<td style="text-align: right;">1</td>
+<td><code>FENCE_AFTER</code></td>
+<td>Device-side fence before completion</td>
+</tr>
+<tr>
+<td style="text-align: right;">2</td>
+<td><code>COMPLETION_IRQ</code></td>
+<td>Raise an interrupt on completion</td>
+</tr>
+<tr>
+<td style="text-align: right;">3</td>
+<td><code>ORDERED</code></td>
+<td>Execute in <code>stream_id</code> order</td>
+</tr>
+<tr>
+<td style="text-align: right;">4</td>
+<td><code>NO_COMPLETION</code></td>
+<td>Suppress the success completion record</td>
+</tr>
+<tr>
+<td style="text-align: right;">5</td>
+<td><code>PRIVILEGED</code></td>
+<td>Requires S/M or secure privilege</td>
+</tr>
+<tr>
+<td style="text-align: right;">6</td>
+<td><code>SECURE</code></td>
+<td>Secure-domain descriptor</td>
+</tr>
+<tr>
+<td style="text-align: right;">7</td>
+<td><code>ERROR_ABORT</code></td>
+<td>Abort the stream on error</td>
+</tr>
+<tr>
+<td style="text-align: right;">8-15</td>
+<td>reserved</td>
+<td>Must be zero</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>NO_COMPLETION</code> is not allowed for errors; an error always produces a fault
+record. <code>NO_COMPLETION</code> and <code>COMPLETION_IRQ</code> must not be set together; a
+descriptor with both is rejected with <code>BAD_CONFIG</code>. <code>ERROR_ABORT</code> or the
+context <code>CTRL</code> abort-on-error bit cancels the graph or stream on the first
+fault, even if the graph allows partial completion.</p>
+<h3 id="44-classes-and-opcodes">4.4 Classes and opcodes</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Class</th>
+<th style="text-align: right;">Value</th>
+<th>Opcodes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NGR</td>
+<td style="text-align: right;">1</td>
+<td><code>0x01 CREATE</code>, <code>0x02 DESTROY</code>, <code>0x03 QUERY</code></td>
+</tr>
+<tr>
+<td>NDP</td>
+<td style="text-align: right;">2</td>
+<td><code>0x01 LAUNCH</code>, <code>0x02 CANCEL</code>, <code>0x03 QUERY</code>, <code>0x04 SIGNAL</code></td>
+</tr>
+<tr>
+<td>NVX</td>
+<td style="text-align: right;">3</td>
+<td><code>0x01 VADD</code>, <code>0x02 VMUL</code>, <code>0x03 VFMA</code>, <code>0x04 PERMUTE</code>, <code>0x05 REDUCE</code>, <code>0x06 MASK</code></td>
+</tr>
+<tr>
+<td>NMX</td>
+<td style="text-align: right;">4</td>
+<td><code>0x01 GEMM</code>, <code>0x02 CONV</code>, <code>0x03 ATTENTION</code>, <code>0x04 QUANTIZE</code>, <code>0x05 DEQUANTIZE</code></td>
+</tr>
+<tr>
+<td>NMT</td>
+<td style="text-align: right;">5</td>
+<td><code>0x01 COPY</code>, <code>0x02 FILL</code>, <code>0x03 PREFETCH</code>, <code>0x04 FENCE</code></td>
+</tr>
+<tr>
+<td>NPR</td>
+<td style="text-align: right;">6</td>
+<td><code>0x01 SET_BUDGET</code>, <code>0x02 QUERY_ENERGY</code>, <code>0x03 MODE_REQUEST</code></td>
+</tr>
+<tr>
+<td>NSY</td>
+<td style="text-align: right;">7</td>
+<td><code>0x01 FENCE</code>, <code>0x02 BARRIER</code>, <code>0x03 SEM_POST</code>, <code>0x04 SEM_WAIT</code>, <code>0x05 EVENT_SIGNAL</code></td>
+</tr>
+<tr>
+<td>NDB</td>
+<td style="text-align: right;">8</td>
+<td><code>0x01 MARKER</code>, <code>0x02 TIMESTAMP</code>, <code>0x03 COUNTER_READ</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Opcodes not listed return <code>BAD_OPCODE</code>. Opcodes listed but not implemented by
+the target return <code>NOT_SUPPORTED</code>. NXD-1 implements NMT, NDP, NSY, NDB, and the
+NPR energy-query subset; NVX and NMX return <code>NOT_SUPPORTED</code>.</p>
+<h3 id="45-element-and-precision-codes">4.5 Element and precision codes</h3>
+<p><code>elem_type</code>:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th style="text-align: right;">Value</th>
+<th>Type</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">0</td>
+<td>none</td>
+</tr>
+<tr>
+<td style="text-align: right;">1</td>
+<td>u8</td>
+</tr>
+<tr>
+<td style="text-align: right;">2</td>
+<td>s8</td>
+</tr>
+<tr>
+<td style="text-align: right;">3</td>
+<td>u16</td>
+</tr>
+<tr>
+<td style="text-align: right;">4</td>
+<td>s16</td>
+</tr>
+<tr>
+<td style="text-align: right;">5</td>
+<td>u32</td>
+</tr>
+<tr>
+<td style="text-align: right;">6</td>
+<td>s32</td>
+</tr>
+<tr>
+<td style="text-align: right;">7</td>
+<td>u64</td>
+</tr>
+<tr>
+<td style="text-align: right;">8</td>
+<td>s64</td>
+</tr>
+<tr>
+<td style="text-align: right;">9</td>
+<td>f16</td>
+</tr>
+<tr>
+<td style="text-align: right;">10</td>
+<td>bf16</td>
+</tr>
+<tr>
+<td style="text-align: right;">11</td>
+<td>f32</td>
+</tr>
+<tr>
+<td style="text-align: right;">12</td>
+<td>f64</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>precision</code>: 0 default, 1 int4, 2 int8, 3 int16, 4 fp16, 5 bf16, 6 fp32,
+7 fp64.</p>
+<p><code>layout</code>: 0 linear, 1 tiled, 2 blocked, 3 sparse-CSR.</p>
+<p><code>reduction</code>: 0 none, 1 sum, 2 max, 3 min.</p>
+<p><code>activation</code>: 0 none, 1 ReLU, 2 GELU, 3 sigmoid, 4 tanh.</p>
+<h3 id="46-engine-mask">4.6 Engine mask</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th style="text-align: right;">Bit</th>
+<th>Engine</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">0</td>
+<td>NUL-E</td>
+</tr>
+<tr>
+<td style="text-align: right;">1</td>
+<td>NUL-P</td>
+</tr>
+<tr>
+<td style="text-align: right;">2</td>
+<td>NUL-D</td>
+</tr>
+<tr>
+<td style="text-align: right;">3</td>
+<td>NUL-V</td>
+</tr>
+<tr>
+<td style="text-align: right;">4</td>
+<td>NUL-N</td>
+</tr>
+<tr>
+<td style="text-align: right;">5</td>
+<td>DMA</td>
+</tr>
+<tr>
+<td style="text-align: right;">6</td>
+<td>NUL-R fallback</td>
+</tr>
+<tr>
+<td style="text-align: right;">7-31</td>
+<td>reserved</td>
+</tr>
+</tbody>
+</table></div>
+<p>NXD-1 supports bits 2 and 5 (<code>0x0000_0024</code>). A descriptor whose mask is not a
+subset of the context's allowed mask is rejected with <code>BAD_PERMISSION</code>.</p>
+<h3 id="47-dependencies">4.7 Dependencies</h3>
+<p><code>dep_list_addr</code> points to an array of <code>dep_count</code> 64-bit descriptor IDs. The
+array must be readable in the context and must not overlap the descriptor
+itself. <code>dep_count</code> is limited to 64. Dependencies refer to descriptors in the
+same context.</p>
+<p>A descriptor is eligible only when all dependencies have completed
+successfully. A failed dependency propagates a fault and cancels dependents
+unless the descriptor is marked as an error handler in a future revision.</p>
+<p>The command processor must detect duplicate in-flight descriptor IDs and
+dependency cycles. A duplicate or cycle returns <code>BAD_DEPENDENCY</code> and no
+dependent descriptor is dispatched.</p>
+<h3 id="48-class-semantics">4.8 Class semantics</h3>
+<p>The following field usage is normative for v1.0. A field not listed for an
+opcode must be zero unless this specification says otherwise. All addresses
+are validated against the context windows before dispatch.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Class/opcode</th>
+<th>Field usage</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NGR CREATE</td>
+<td><code>src0_addr</code> = graph header; <code>graph_id</code> = 0; NUL-XE allocates a 32-bit graph ID and writes it to the first four bytes at <code>dst0_addr</code></td>
+</tr>
+<tr>
+<td>NGR DESTROY</td>
+<td><code>graph_id</code>; no data addresses</td>
+</tr>
+<tr>
+<td>NGR QUERY</td>
+<td><code>graph_id</code>; <code>dst0_addr</code> = 32-byte graph status record</td>
+</tr>
+<tr>
+<td>NDP LAUNCH</td>
+<td><code>src0_addr</code> = graph header; <code>graph_id</code> and <code>context_id</code> must match the descriptor and launching context; graph completion goes to the header's <code>completion_addr</code></td>
+</tr>
+<tr>
+<td>NDP CANCEL</td>
+<td><code>graph_id</code>; cancellation is cooperative at a safe point</td>
+</tr>
+<tr>
+<td>NDP QUERY</td>
+<td><code>graph_id</code>; <code>dst0_addr</code> = 32-byte graph status record</td>
+</tr>
+<tr>
+<td>NDP SIGNAL</td>
+<td><code>graph_id</code>, <code>stream_id</code>; <code>dim0</code> = event value</td>
+</tr>
+<tr>
+<td>NVX/NMX</td>
+<td><code>src0_addr</code>, <code>src1_addr</code>, <code>dst0_addr</code>, dimensions, strides, element type, precision, layout, reduction, activation</td>
+</tr>
+<tr>
+<td>NMT COPY</td>
+<td><code>src0_addr</code> -&gt; <code>dst0_addr</code>; <code>dim0</code> = byte count; <code>elem_type</code> = 0 or <code>u8</code></td>
+</tr>
+<tr>
+<td>NMT FILL</td>
+<td><code>dst0_addr</code>; <code>dim0</code> = byte count; <code>src0_addr</code> = 64-bit fill pattern</td>
+</tr>
+<tr>
+<td>NMT PREFETCH</td>
+<td><code>src0_addr</code>; <code>dim0</code> = byte count</td>
+</tr>
+<tr>
+<td>NMT FENCE</td>
+<td><code>fence_flags</code>; no data addresses</td>
+</tr>
+<tr>
+<td>NPR SET_BUDGET</td>
+<td><code>energy_budget_uJ</code>, <code>power_hint</code>, <code>dvfs_class</code></td>
+</tr>
+<tr>
+<td>NPR QUERY_ENERGY</td>
+<td><code>dst0_addr</code> = 32-byte energy snapshot</td>
+</tr>
+<tr>
+<td>NPR MODE_REQUEST</td>
+<td><code>dim0</code> = requested mode</td>
+</tr>
+<tr>
+<td>NSY FENCE</td>
+<td><code>fence_flags</code>; no data addresses</td>
+</tr>
+<tr>
+<td>NSY BARRIER</td>
+<td><code>dim0</code> = barrier ID; <code>dim1</code> = participant count</td>
+</tr>
+<tr>
+<td>NSY SEM_POST / SEM_WAIT</td>
+<td><code>src0_addr</code> = semaphore address; <code>dim0</code> = count or timeout</td>
+</tr>
+<tr>
+<td>NSY EVENT_SIGNAL</td>
+<td><code>src0_addr</code> = event address; <code>dim0</code> = value</td>
+</tr>
+<tr>
+<td>NDB MARKER</td>
+<td><code>src0_addr</code> = string; <code>dim0</code> = length</td>
+</tr>
+<tr>
+<td>NDB TIMESTAMP</td>
+<td><code>dst0_addr</code> = 8-byte timestamp</td>
+</tr>
+<tr>
+<td>NDB COUNTER_READ</td>
+<td><code>dim0</code> = counter ID; <code>dst0_addr</code> = 8-byte value</td>
+</tr>
+</tbody>
+</table></div>
+<p>For NDP LAUNCH, NUL-D writes the 32-byte graph completion record to the
+header's <code>completion_addr</code> and then signals NUL-XE. NUL-XE writes the standard
+32-byte descriptor completion record to the CQ. <code>NO_COMPLETION</code> suppresses only
+the CQ success record; the graph completion record is still written so that the
+graph's statistics are not lost. A graph fault is reported in both records.</p>
+<p>An NDP LAUNCH descriptor is complete only when the graph has completed and all
+of its output writes are visible. NUL-XE must not publish <code>OK</code> before the graph
+completion record is visible.</p>
+<p>An implementation that does not provide NGR (NXD-1) uses a software-assigned,
+non-zero <code>graph_id</code>. NUL-XE rejects a launch whose <code>graph_id</code> is already active
+in the same context with <code>BAD_DEPENDENCY</code>.</p>
+<p>For NDP LAUNCH, NUL-XE is the isolation boundary. Before dispatch it reads the
+graph header, checks that its <code>graph_id</code> and <code>context_id</code> match the descriptor
+and launching context, and validates <code>node_table_addr</code>, <code>edge_table_addr</code>,
+<code>token_pool_addr</code>, and <code>completion_addr</code>, each node's <code>config_addr</code> and
+<code>config_size</code>, and every declared memory range against the launching context's
+windows. The header, tables, and config blocks must be readable; the completion
+record must be writable. A failure returns <code>BAD_ADDRESS</code> or <code>BAD_PERMISSION</code> and
+no graph is admitted. NUL-D may re-check ranges for scheduling, but it is not
+trusted to enforce context isolation.</p>
+<p>The graph header, node table, edge table, and config blocks are immutable from
+the doorbell write until the graph completes. Software must not modify them
+while the graph is active; doing so is a programming error and the result is
+unspecified. This closes the race between NUL-XE validation and NUL-D reads. The
+token pool is mutable and is owned by NUL-D for the duration of the graph.</p>
+<h2 id="5-queue-model">5. Queue model</h2>
+<h3 id="51-rings">5.1 Rings</h3>
+<p>Each context has one submission queue (SQ) and one completion queue (CQ).</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Property</th>
+<th>SQ</th>
+<th>CQ</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Entry size</td>
+<td>128 bytes</td>
+<td>32 bytes</td>
+</tr>
+<tr>
+<td>Entries</td>
+<td>16-4096 (power of two)</td>
+<td>16-4096 (power of two)</td>
+</tr>
+<tr>
+<td>NXD-1 entries</td>
+<td>16</td>
+<td>16</td>
+</tr>
+<tr>
+<td>Producer</td>
+<td>Software</td>
+<td>NUL-XE</td>
+</tr>
+<tr>
+<td>Consumer</td>
+<td>NUL-XE</td>
+<td>Software</td>
+</tr>
+<tr>
+<td>Index width</td>
+<td>32-bit free-running</td>
+<td>32-bit free-running</td>
+</tr>
+</tbody>
+</table></div>
+<p>Indices are monotonically increasing and wrap modulo the ring size. Software
+must use <code>(tail - head) mod 2^32</code>, not a signed comparison.</p>
+<p>The SQ base must be 128-byte aligned and the CQ base 32-byte aligned. The entry
+count must be a power of two. In NXD-1, both rings must reside in shared SRAM,
+which is non-cacheable. A product implementation may place rings in cacheable
+memory only if it defines and verifies the required cache maintenance.</p>
+<h3 id="52-ownership">5.2 Ownership</h3>
+<ul>
+<li>SQ: producer owns <code>[head, tail)</code>, consumer owns <code>[tail, head)</code>.</li>
+<li>CQ: consumer owns <code>[head, tail)</code>, producer owns <code>[tail, head)</code>.</li>
+<li>The producer must not overwrite an entry still owned by the consumer.</li>
+<li>The consumer must not read an entry before the producer publishes it.</li>
+</ul>
+<h3 id="53-submission-sequence">5.3 Submission sequence</h3>
+<ol>
+<li>Read <code>SQ_HEAD</code> to check free space.</li>
+<li>Write the 128-byte descriptor.</li>
+<li>Execute a release fence covering the descriptor writes.</li>
+<li>Write the new tail value to <code>SQ_TAIL</code>.</li>
+<li>Optionally wait for completion or interrupt.</li>
+</ol>
+<p>The tail write is a doorbell. Writing the same value twice is idempotent.
+Writing a tail that exceeds the free space sets <code>QUEUE_FULL</code> and does not
+advance the queue.</p>
+<h3 id="54-completion-sequence">5.4 Completion sequence</h3>
+<ol>
+<li>NUL-XE writes the 32-byte completion record.</li>
+<li>NUL-XE executes a release fence.</li>
+<li>NUL-XE writes the new <code>CQ_TAIL</code>.</li>
+<li>Software observes <code>CQ_TAIL</code>, executes an acquire fence, and reads records
+   from <code>CQ_HEAD</code> to <code>CQ_TAIL</code>.</li>
+<li>Software writes <code>CQ_HEAD</code> to return slots.</li>
+</ol>
+<p>A completion record must be written exactly once. A descriptor with
+<code>NO_COMPLETION</code> produces no success record; errors always produce one. A
+doorbell rejected before descriptor acceptance produces no completion record;
+its error is reported in <code>ERROR_STATUS</code>.</p>
+<h3 id="55-overflow-and-empty-behaviour">5.5 Overflow and empty behaviour</h3>
+<ul>
+<li>SQ full: producer stops; a doorbell beyond capacity is rejected with
+  <code>QUEUE_FULL</code>. Because the descriptor was not accepted, this error is reported
+  in the context <code>ERROR_STATUS</code> and the context error interrupt, not as a CQ
+  completion record.</li>
+<li>CQ full: NUL-XE stops completing descriptors and asserts backpressure. It
+  must not overwrite unread records. If the CQ remains full past the context
+  timeout, the context enters <code>ERROR_STALLED</code>.</li>
+<li>A successful <code>NO_COMPLETION</code> descriptor does not consume a CQ slot and is not
+  blocked by a full CQ. An error still requires a CQ slot.</li>
+<li>Empty queue: a doorbell equal to <code>SQ_HEAD</code> is a no-op.</li>
+<li>Invalid tail (more than one ring ahead): <code>QUEUE_FULL</code>; the tail is not
+  accepted.</li>
+</ul>
+<h3 id="56-interrupts">5.6 Interrupts</h3>
+<ul>
+<li>A completion interrupt is raised only when the descriptor's <code>COMPLETION_IRQ</code>
+  flag, <code>CTRL</code> bit 1, and <code>IRQ_ENABLE</code> bit 0 are all set. It is raised after the
+  record is visible.</li>
+<li>An error interrupt is raised only when <code>CTRL</code> bit 2 and <code>IRQ_ENABLE</code> bit 1 are
+  set. An error record is still written when interrupts are disabled.</li>
+<li>A CQ threshold interrupt is raised when CQ occupancy reaches the <code>CQ_CTRL</code>
+  threshold, <code>CQ_CTRL</code> bit 16 is set, and <code>IRQ_ENABLE</code> bit 2 is set.</li>
+<li>Interrupt status is write-one-to-clear.</li>
+<li>Interrupts are level-sensitive at the PLIC boundary and must be cleared by
+  the handler.</li>
+</ul>
+<h3 id="57-register-map">5.7 Register map</h3>
+<p>The NUL-XE block occupies 64 KiB at <code>0x1002_0000</code> in NXD-1. Context register
+blocks start at <code>0x0000</code> and are 4 KiB apart; four contexts occupy
+<code>0x0000-0x3FFF</code>. Global registers start at <code>0xF000</code>. Offsets between the context
+area and the global area are reserved.</p>
+<p>All registers are 32-bit, little-endian, and word-aligned. A 64-bit field is
+split into a low and high word. Software writes the high word first and the low
+word last; the low-word write commits the pair. Reads return the current value.
+Reserved offsets return <code>SLVERR</code>; reserved bits read as zero and ignore writes.</p>
+<h4 id="571-global-registers">5.7.1 Global registers</h4>
+<div class="tw"><table>
+<thead>
+<tr>
+<th style="text-align: right;">Offset</th>
+<th>Name</th>
+<th>Access</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;"><code>0xF000</code></td>
+<td><code>VERSION</code></td>
+<td>RO</td>
+<td>Bits 7:0 major, 15:8 minor</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0xF004</code></td>
+<td><code>CAPABILITIES0</code></td>
+<td>RO</td>
+<td>Bit 0 NGR, 1 NDP, 2 NVX, 3 NMX, 4 NMT, 5 NPR, 6 NSY, 7 NDB</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0xF008</code></td>
+<td><code>CAPABILITIES1</code></td>
+<td>RO</td>
+<td>Supported engine mask, encoded as descriptor <code>engine_mask</code></td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0xF00C</code></td>
+<td><code>CAPABILITIES2</code></td>
+<td>RO</td>
+<td>Bit 0 range checker, 1 IOMMU, 2 secure contexts, 3 preemption</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0xF010</code></td>
+<td><code>CONTEXT_COUNT</code></td>
+<td>RO</td>
+<td>Number of contexts</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0xF014</code></td>
+<td><code>QUEUE_MAX_ENTRIES</code></td>
+<td>RO</td>
+<td>Maximum entries per ring</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0xF018</code></td>
+<td><code>GLOBAL_CTRL</code></td>
+<td>RW</td>
+<td>Bit 0 enable, bit 1 freeze</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0xF01C</code></td>
+<td><code>GLOBAL_STATUS</code></td>
+<td>RO</td>
+<td>Bit 0 ready, 1 busy, 2 fault</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0xF020</code></td>
+<td><code>GLOBAL_IRQ_STATUS</code></td>
+<td>RW1C</td>
+<td>Bit 0 context error summary, 1 fatal</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0xF024</code></td>
+<td><code>GLOBAL_IRQ_ENABLE</code></td>
+<td>RW</td>
+<td>Same bits as status</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0xF028</code></td>
+<td><code>GLOBAL_ERROR_STATUS</code></td>
+<td>RW1C</td>
+<td>Bit 0 internal, 1 queue memory, 2 fabric</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0xF02C</code></td>
+<td><code>GLOBAL_ERROR_INFO</code></td>
+<td>RO</td>
+<td>Block-specific detail</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0xF030</code></td>
+<td><code>COUNTER_CONTROL</code></td>
+<td>RW</td>
+<td>Bit 0 enable, 1 clear</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0xF040</code></td>
+<td><code>DESCRIPTOR_COUNT_LO</code></td>
+<td>RO</td>
+<td>Accepted descriptors, low word</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0xF044</code></td>
+<td><code>DESCRIPTOR_COUNT_HI</code></td>
+<td>RO</td>
+<td>High word</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0xF048</code></td>
+<td><code>COMPLETION_COUNT_LO</code></td>
+<td>RO</td>
+<td>Published completions, low word</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0xF04C</code></td>
+<td><code>COMPLETION_COUNT_HI</code></td>
+<td>RO</td>
+<td>High word</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0xF050</code></td>
+<td><code>ERROR_COUNT_LO</code></td>
+<td>RO</td>
+<td>Fault records, low word</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0xF054</code></td>
+<td><code>ERROR_COUNT_HI</code></td>
+<td>RO</td>
+<td>High word</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>GLOBAL_CTRL</code>, <code>GLOBAL_IRQ_ENABLE</code>, <code>GLOBAL_IRQ_STATUS</code>, and
+<code>GLOBAL_ERROR_STATUS</code> are writable only by NUL-R M-mode firmware or a secure
+monitor. An authenticated debug agent may
+read global status but must not program global control. Writes from any other
+agent return <code>SLVERR</code>.</p>
+<h4 id="572-per-context-registers">5.7.2 Per-context registers</h4>
+<p>Context <code>n</code> starts at <code>0x1002_0000 + 0x1000 * n</code>.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th style="text-align: right;">Offset</th>
+<th>Name</th>
+<th>Access</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;"><code>0x000</code></td>
+<td><code>CTRL</code></td>
+<td>RW</td>
+<td>Bit 0 enable, 1 completion IRQ, 2 error IRQ, 3 abort on error, 4 reset queues (self-clearing)</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x004</code></td>
+<td><code>STATUS</code></td>
+<td>RO</td>
+<td>Bits 7:5 state (0 disabled, 1 idle, 2 busy, 3 stalled, 4 fault); bits 0-4 are decoded flags derived from the state (enabled, busy, idle, stalled, fault); bits 31:8 reserved</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x008</code></td>
+<td><code>ERROR_STATUS</code></td>
+<td>RW1C</td>
+<td>Bit 0 bad config, 1 queue full, 2 bad descriptor, 3 address, 4 permission, 5 dependency, 6 timeout, 7 engine fault, 8 internal, 9 stalled</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x00C</code></td>
+<td><code>ERROR_INFO</code></td>
+<td>RO</td>
+<td>Bits 15:0 status, 31:16 detail</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x010</code></td>
+<td><code>SQ_BASE_LO</code></td>
+<td>RW</td>
+<td>SQ base low word</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x014</code></td>
+<td><code>SQ_BASE_HI</code></td>
+<td>RW</td>
+<td>SQ base high word</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x018</code></td>
+<td><code>SQ_SIZE</code></td>
+<td>RW</td>
+<td>SQ entries, power of two</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x01C</code></td>
+<td><code>SQ_HEAD</code></td>
+<td>RO</td>
+<td>Consumer index</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x020</code></td>
+<td><code>SQ_TAIL</code></td>
+<td>RW</td>
+<td>Producer index; write is the doorbell</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x024</code></td>
+<td><code>CQ_BASE_LO</code></td>
+<td>RW</td>
+<td>CQ base low word</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x028</code></td>
+<td><code>CQ_BASE_HI</code></td>
+<td>RW</td>
+<td>CQ base high word</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x02C</code></td>
+<td><code>CQ_SIZE</code></td>
+<td>RW</td>
+<td>CQ entries, power of two</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x030</code></td>
+<td><code>CQ_HEAD</code></td>
+<td>RW</td>
+<td>Consumer index; software returns slots</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x034</code></td>
+<td><code>CQ_TAIL</code></td>
+<td>RO</td>
+<td>Producer index</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x038</code></td>
+<td><code>CQ_CTRL</code></td>
+<td>RW</td>
+<td>Bits 15:0 threshold, bit 16 threshold IRQ enable</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x03C</code></td>
+<td><code>CQ_STATUS</code></td>
+<td>RO</td>
+<td>Bits 15:0 occupancy, 16 full, 17 empty</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x040</code></td>
+<td><code>IRQ_STATUS</code></td>
+<td>RW1C</td>
+<td>Bit 0 completion, 1 error, 2 threshold</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x044</code></td>
+<td><code>IRQ_ENABLE</code></td>
+<td>RW</td>
+<td>Same bits as status</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x048</code></td>
+<td><code>TIMEOUT_MS</code></td>
+<td>RW</td>
+<td>Context watchdog; 0 disables</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x04C</code></td>
+<td><code>SEQUENCE</code></td>
+<td>RO</td>
+<td>Last accepted sequence; resets to <code>0xFFFF_FFFF</code> (none accepted)</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x050</code></td>
+<td><code>INFLIGHT_COUNT</code></td>
+<td>RO</td>
+<td>Accepted descriptors not yet completed, including queued but undispatched entries</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x060</code></td>
+<td><code>WINDOW0</code></td>
+<td>RW</td>
+<td>Window 0, 32 bytes</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x080</code></td>
+<td><code>WINDOW1</code></td>
+<td>RW</td>
+<td>Window 1, 32 bytes</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x0A0</code></td>
+<td><code>WINDOW2</code></td>
+<td>RW</td>
+<td>Window 2, 32 bytes</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x0C0</code></td>
+<td><code>WINDOW3</code></td>
+<td>RW</td>
+<td>Window 3, 32 bytes</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x0E0</code></td>
+<td><code>ASID</code></td>
+<td>RW</td>
+<td>Address-space identifier</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x0E4</code></td>
+<td><code>SEC_DOMAIN</code></td>
+<td>RW</td>
+<td>Security domain</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x0E8</code></td>
+<td><code>PRIVILEGE</code></td>
+<td>RW</td>
+<td>0=U, 1=S, 2=M, 3=secure</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x0EC</code></td>
+<td><code>ENGINE_MASK</code></td>
+<td>RW</td>
+<td>Allowed engines</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x0F0</code></td>
+<td><code>CONTEXT_ID</code></td>
+<td>RO</td>
+<td>Context number</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x0F4</code></td>
+<td><code>CAPABILITIES</code></td>
+<td>RO</td>
+<td>Same class bits as <code>CAPABILITIES0</code></td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x0F8</code></td>
+<td><code>ACTIVE_GRAPH_COUNT</code></td>
+<td>RO</td>
+<td>Active NUL-D graphs</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x0FC</code></td>
+<td>reserved</td>
+<td>—</td>
+<td>Must read zero</td>
+</tr>
+</tbody>
+</table></div>
+<p>Window register layout, relative to the window base:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th style="text-align: right;">Offset</th>
+<th>Name</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;"><code>+0x00</code></td>
+<td><code>BASE_LO</code></td>
+<td>Base low word</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>+0x04</code></td>
+<td><code>BASE_HI</code></td>
+<td>Base high word</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>+0x08</code></td>
+<td><code>LIMIT_LO</code></td>
+<td>Limit low word, exclusive</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>+0x0C</code></td>
+<td><code>LIMIT_HI</code></td>
+<td>Limit high word</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>+0x10</code></td>
+<td><code>PERMISSIONS</code></td>
+<td>Bit 0 read, 1 write, 2 execute, 3 privileged, 4 secure</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>+0x14</code></td>
+<td><code>ENABLE</code></td>
+<td>Bit 0 enable</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>+0x18</code></td>
+<td>reserved</td>
+<td>Must be zero through <code>+0x1F</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Window base and limit must be 4 KiB aligned. <code>LIMIT</code> must be greater than
+<code>BASE</code>. A window with <code>ENABLE=0</code> is ignored. In NXD-1, the high words must be
+zero.</p>
+<h4 id="573-access-rules">5.7.3 Access rules</h4>
+<ul>
+<li><code>CTRL.ENABLE</code> may be written at any time. Clearing it stops accepting
+  doorbells and dispatching new descriptors for that context. Descriptors
+  already executing may complete; accepted-but-not-dispatched descriptors
+  remain queued. Software must cancel or drain them before reprogramming the
+  context.</li>
+<li><code>CTRL</code> bits other than <code>ENABLE</code>, queue base/size, windows, <code>ASID</code>,
+  <code>SEC_DOMAIN</code>, <code>PRIVILEGE</code>, and <code>ENGINE_MASK</code> may be written only while
+  <code>CTRL.ENABLE=0</code>. A write while enabled is ignored and sets
+  <code>ERROR_STATUS.BAD_CONFIG</code>.</li>
+<li><code>CTRL.RESET_QUEUES</code> is writable only while <code>CTRL.ENABLE=0</code>. Writing 1 resets
+  <code>SQ_HEAD</code>, <code>SQ_TAIL</code>, <code>CQ_HEAD</code>, and <code>CQ_TAIL</code> to zero, clears queue state,
+  and sets <code>SEQUENCE</code> to <code>0xFFFF_FFFF</code>. The bit is self-clearing. A write while
+  <code>INFLIGHT_COUNT != 0</code> or
+  <code>ACTIVE_GRAPH_COUNT != 0</code> is ignored and sets <code>ERROR_STATUS.BAD_CONFIG</code>.</li>
+<li><code>CQ_HEAD</code> is writable in both enabled and disabled states so software can
+  drain completions after disabling. <code>SQ_TAIL</code> is a doorbell and follows the
+  acceptance rule below.</li>
+<li>A doorbell is accepted only when <code>GLOBAL_CTRL.ENABLE=1</code>,
+  <code>GLOBAL_CTRL.FREEZE=0</code>, and <code>CTRL.ENABLE=1</code>; otherwise it is ignored and sets
+  <code>ERROR_STATUS.BAD_CONFIG</code>.</li>
+<li><code>SQ_TAIL</code> must be within <code>[SQ_HEAD, SQ_HEAD + SQ_SIZE]</code>. A value outside that
+  range sets <code>ERROR_STATUS.QUEUE_FULL</code> and is not accepted.</li>
+<li><code>CQ_HEAD</code> may advance up to <code>CQ_TAIL</code>. A value beyond <code>CQ_TAIL</code> is ignored and
+  sets <code>ERROR_STATUS.BAD_CONFIG</code>.</li>
+<li><code>ERROR_STATUS</code> and <code>IRQ_STATUS</code> are write-one-to-clear. Writing zero has no
+  effect.</li>
+<li><code>TIMEOUT_MS</code> is a 32-bit millisecond count. A write while a descriptor is in
+  flight takes effect at the next descriptor boundary.</li>
+<li>Global registers are accessible only to NUL-R M-mode firmware or a secure
+  monitor. An authenticated debug agent may read global status but must not
+  program global control.</li>
+<li>Context 0 is M-mode firmware only. Contexts 1 through <code>CONTEXT_COUNT-1</code> may be
+  programmed by an S-mode kernel driver when PMP permits access to the NUL-XE
+  register block and the context is not marked secure. A context with
+  <code>PRIVILEGE=3</code> or a secure <code>SEC_DOMAIN</code> is M-mode/secure-monitor only.</li>
+<li>A userspace doorbell mapping, if provided, exposes only <code>SQ_TAIL</code>.</li>
+<li><code>GLOBAL_CTRL.ENABLE=0</code> stops accepting doorbells and stops dispatching new
+  descriptors for all contexts. Descriptors already executing may complete;
+  accepted-but-not-dispatched descriptors remain queued. Software must disable
+  individual contexts and drain them before clearing the global enable.
+  <code>ENABLE=0</code> takes precedence over <code>FREEZE=1</code>.</li>
+<li><code>GLOBAL_CTRL.FREEZE=1</code> stops accepting new doorbells but continues dispatching
+  already-accepted descriptors until the queues are empty. It does not reset
+  queue or context state.</li>
+<li><code>STATUS</code> bits 7:5 state values: 0 disabled, 1 idle, 2 busy, 3 stalled, 4 fault.
+  Bits 0-4 are decoded flags, not independent state.</li>
+</ul>
+<h2 id="6-completion-record">6. Completion record</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Offset</th>
+<th style="text-align: right;">Width</th>
+<th>Field</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0x00</code></td>
+<td style="text-align: right;">64</td>
+<td><code>descriptor_id</code></td>
+</tr>
+<tr>
+<td><code>0x08</code></td>
+<td style="text-align: right;">32</td>
+<td><code>sequence</code></td>
+</tr>
+<tr>
+<td><code>0x0C</code></td>
+<td style="text-align: right;">16</td>
+<td><code>status</code></td>
+</tr>
+<tr>
+<td><code>0x0E</code></td>
+<td style="text-align: right;">8</td>
+<td><code>engine_id</code></td>
+</tr>
+<tr>
+<td><code>0x0F</code></td>
+<td style="text-align: right;">8</td>
+<td><code>flags</code></td>
+</tr>
+<tr>
+<td><code>0x10</code></td>
+<td style="text-align: right;">64</td>
+<td><code>timestamp</code></td>
+</tr>
+<tr>
+<td><code>0x18</code></td>
+<td style="text-align: right;">16</td>
+<td><code>fault_code</code></td>
+</tr>
+<tr>
+<td><code>0x1A</code></td>
+<td style="text-align: right;">16</td>
+<td><code>fault_info</code></td>
+</tr>
+<tr>
+<td><code>0x1C</code></td>
+<td style="text-align: right;">32</td>
+<td><code>bytes_done</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><code>timestamp</code> is a free-running platform counter. Its frequency is a platform
+constant. <code>bytes_done</code> is meaningful for memory operations and zero otherwise.</p>
+<h3 id="61-status-codes">6.1 Status codes</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th style="text-align: right;">Code</th>
+<th>Name</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">0</td>
+<td><code>OK</code></td>
+<td>Completed successfully</td>
+</tr>
+<tr>
+<td style="text-align: right;">1</td>
+<td><code>BAD_VERSION</code></td>
+<td>Unsupported major or minor version</td>
+</tr>
+<tr>
+<td style="text-align: right;">2</td>
+<td><code>BAD_CLASS</code></td>
+<td>Unknown class</td>
+</tr>
+<tr>
+<td style="text-align: right;">3</td>
+<td><code>BAD_OPCODE</code></td>
+<td>Unknown opcode for the class</td>
+</tr>
+<tr>
+<td style="text-align: right;">4</td>
+<td><code>BAD_LENGTH</code></td>
+<td>Descriptor length or dimensions invalid</td>
+</tr>
+<tr>
+<td style="text-align: right;">5</td>
+<td><code>BAD_ADDRESS</code></td>
+<td>Address outside the context window or misaligned</td>
+</tr>
+<tr>
+<td style="text-align: right;">6</td>
+<td><code>BAD_PERMISSION</code></td>
+<td>Permission, privilege, or engine mask violation</td>
+</tr>
+<tr>
+<td style="text-align: right;">7</td>
+<td><code>BAD_DEPENDENCY</code></td>
+<td>Missing, cyclic, or cross-context dependency</td>
+</tr>
+<tr>
+<td style="text-align: right;">8</td>
+<td><code>NO_RESOURCE</code></td>
+<td>No engine, buffer, or internal work-queue capacity; SQ/CQ full is reported in <code>ERROR_STATUS</code>, not here</td>
+</tr>
+<tr>
+<td style="text-align: right;">9</td>
+<td><code>TIMEOUT</code></td>
+<td>Deadline or watchdog expired</td>
+</tr>
+<tr>
+<td style="text-align: right;">10</td>
+<td><code>CANCELED</code></td>
+<td>Canceled by software or context teardown</td>
+</tr>
+<tr>
+<td style="text-align: right;">11</td>
+<td><code>FAULT</code></td>
+<td>Engine fault; <code>fault_code</code> carries detail</td>
+</tr>
+<tr>
+<td style="text-align: right;">12</td>
+<td><code>NOT_SUPPORTED</code></td>
+<td>Class, opcode, or precision not implemented</td>
+</tr>
+<tr>
+<td style="text-align: right;">13</td>
+<td>reserved</td>
+<td>Former <code>QUEUE_FULL</code>; never appears in a completion record</td>
+</tr>
+<tr>
+<td style="text-align: right;">14</td>
+<td><code>INTERNAL</code></td>
+<td>Internal consistency error</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>fault_code</code> values are engine-specific and defined in the engine
+specification. <code>fault_info</code> carries an engine-specific detail word.</p>
+<h3 id="62-query-records">6.2 Query records</h3>
+<p><code>NDP QUERY</code> and <code>NGR QUERY</code> write a 32-byte graph status record:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Offset</th>
+<th style="text-align: right;">Width</th>
+<th>Field</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0x00</code></td>
+<td style="text-align: right;">32</td>
+<td><code>graph_id</code></td>
+</tr>
+<tr>
+<td><code>0x04</code></td>
+<td style="text-align: right;">16</td>
+<td><code>state</code></td>
+</tr>
+<tr>
+<td><code>0x06</code></td>
+<td style="text-align: right;">16</td>
+<td><code>flags</code></td>
+</tr>
+<tr>
+<td><code>0x08</code></td>
+<td style="text-align: right;">32</td>
+<td><code>completed_nodes</code></td>
+</tr>
+<tr>
+<td><code>0x0C</code></td>
+<td style="text-align: right;">32</td>
+<td><code>total_nodes</code></td>
+</tr>
+<tr>
+<td><code>0x10</code></td>
+<td style="text-align: right;">64</td>
+<td><code>cycles</code></td>
+</tr>
+<tr>
+<td><code>0x18</code></td>
+<td style="text-align: right;">32</td>
+<td><code>energy_uJ</code></td>
+</tr>
+<tr>
+<td><code>0x1C</code></td>
+<td style="text-align: right;">32</td>
+<td>reserved</td>
+</tr>
+</tbody>
+</table></div>
+<p>Graph states: 0 unknown, 1 admitted, 2 running, 3 complete, 4 faulted,
+5 canceled. <code>completed_nodes</code>, <code>cycles</code>, and <code>energy_uJ</code> are snapshots and may
+be stale by the time software reads them.</p>
+<p><code>NPR QUERY_ENERGY</code> writes a 32-byte energy snapshot:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Offset</th>
+<th style="text-align: right;">Width</th>
+<th>Field</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0x00</code></td>
+<td style="text-align: right;">32</td>
+<td><code>energy_uJ</code></td>
+</tr>
+<tr>
+<td><code>0x04</code></td>
+<td style="text-align: right;">32</td>
+<td><code>average_power_mW</code></td>
+</tr>
+<tr>
+<td><code>0x08</code></td>
+<td style="text-align: right;">64</td>
+<td><code>cycles</code></td>
+</tr>
+<tr>
+<td><code>0x10</code></td>
+<td style="text-align: right;">64</td>
+<td><code>timestamp</code></td>
+</tr>
+<tr>
+<td><code>0x18</code></td>
+<td style="text-align: right;">64</td>
+<td>reserved</td>
+</tr>
+</tbody>
+</table></div>
+<p>A platform without calibrated energy measurement reports zero in <code>energy_uJ</code>
+and <code>average_power_mW</code>. It must not fabricate a value.</p>
+<h2 id="7-contexts">7. Contexts</h2>
+<p>A context is an isolated NUL-XE execution domain. It owns:</p>
+<ul>
+<li>one SQ and one CQ,</li>
+<li>an address-space identifier (ASID),</li>
+<li>a set of address windows and permissions,</li>
+<li>an allowed engine mask,</li>
+<li>a security domain and privilege level,</li>
+<li>error and timeout state,</li>
+<li>a queue of in-flight descriptors.</li>
+</ul>
+<p>NXD-1 supports four contexts. Product NUL-X supports at least eight. Context 0
+is reserved for firmware/boot use in NXD-1.</p>
+<h3 id="71-address-windows">7.1 Address windows</h3>
+<p>Each context has four windows. A window has:</p>
+<ul>
+<li>64-bit base, 4 KiB aligned,</li>
+<li>64-bit limit (exclusive), 4 KiB aligned and greater than base,</li>
+<li>permissions: read (bit 0), write (bit 1), execute (bit 2), privileged
+  (bit 3), secure (bit 4),</li>
+<li>enable bit.</li>
+</ul>
+<p>All descriptor addresses, dependency arrays, and queue rings must fall inside a
+window with the required permission. NXD-1 checks that upper address bits are
+zero and that base/limit do not overflow.</p>
+<h3 id="72-context-creation">7.2 Context creation</h3>
+<p>The kernel driver:</p>
+<ol>
+<li>allocates and pins SQ/CQ memory,</li>
+<li>programs <code>SQ_BASE</code>, <code>SQ_SIZE</code>, <code>CQ_BASE</code>, <code>CQ_SIZE</code>,</li>
+<li>programs address windows, ASID, security domain, and engine mask,</li>
+<li>writes <code>CTRL.RESET_QUEUES=1</code> and waits for it to clear,</li>
+<li>enables the context.</li>
+</ol>
+<p>The context must be disabled during programming. Writes to queue base or size
+while enabled are ignored and set <code>ERROR_STATUS.BAD_CONFIG</code>.</p>
+<h3 id="73-context-switch">7.3 Context switch</h3>
+<ol>
+<li>Stop accepting doorbells (<code>CTRL.ENABLE=0</code>).</li>
+<li>Wait for <code>STATUS.BUSY=0</code> and <code>INFLIGHT_COUNT=0</code>, or issue <code>CANCEL</code> and wait
+   for completion. A queued but undispatched descriptor must be canceled or
+   drained; it is not visible in the CQ.</li>
+<li>Drain or acknowledge all CQ records.</li>
+<li>Ensure no in-flight DMA remains, or route its completion to the old context.</li>
+<li>Release pinned buffers.</li>
+<li>Program the new context, including <code>CTRL.RESET_QUEUES=1</code>.</li>
+<li>Flush the address checker's translation/range cache.</li>
+<li>Re-enable.</li>
+</ol>
+<p>NXD-1 does not support switching a context with an in-flight descriptor. The
+driver must cancel and drain first.</p>
+<h2 id="8-cancellation-timeout-and-preemption">8. Cancellation, timeout, and preemption</h2>
+<h3 id="81-cancellation">8.1 Cancellation</h3>
+<ul>
+<li><code>NDP CANCEL</code> targets a graph ID and cancels its in-flight descriptors.
+  Driver-level cancellation may target a 32-bit sequence. Descriptor-ID
+  cancellation is deferred to a later revision.</li>
+<li>Cancellation is cooperative: the command processor stops dispatching new
+  work and asks the engine to stop at a safe point.</li>
+<li>A canceled descriptor produces <code>CANCELED</code> unless it already completed.</li>
+<li>If cancellation occurs after a partial memory write, the record still says
+  <code>CANCELED</code> and <code>bytes_done</code> is non-zero; software must treat the output as
+  invalid. If the engine cannot stop safely, it reports <code>FAULT</code> instead.</li>
+<li>Cancellation is idempotent. A second cancel for the same graph or sequence
+  has no additional effect.</li>
+<li>NXD-1 cancels at descriptor boundaries only. A long DMA may be aborted at a
+  burst boundary.</li>
+</ul>
+<h3 id="82-timeout">8.2 Timeout</h3>
+<ul>
+<li><code>TIMEOUT</code> is a per-context watchdog in milliseconds; 0 disables it.</li>
+<li><code>deadline_ms</code> is a per-descriptor hint; missing it produces <code>TIMEOUT</code> only if
+  the context watchdog is enabled and the descriptor has not completed.</li>
+<li>A timeout stops the descriptor, records the fault, and may reset the target
+  engine if it cannot be quiesced.</li>
+</ul>
+<h3 id="83-preemption-and-priority">8.3 Preemption and priority</h3>
+<ul>
+<li><code>priority</code> is 0-255; higher values are serviced first.</li>
+<li>NXD-1 uses fixed priority with round-robin aging within a priority.</li>
+<li>Product NUL-X may add time-slicing.</li>
+<li>Preemption points are descriptor boundaries, graph-node boundaries, and
+  long-memory-operation chunk boundaries.</li>
+<li>No preemption is allowed while an engine is in an unrecoverable state.</li>
+<li>A preempted descriptor may be re-queued with its original sequence and ID
+  only if it has not modified memory. Otherwise it completes with <code>CANCELED</code>
+  and <code>bytes_done</code>, and software must retry from a clean output buffer.</li>
+</ul>
+<h2 id="9-memory-ordering">9. Memory ordering</h2>
+<ul>
+<li>A descriptor fetch is a read. After validation, the descriptor is immutable.</li>
+<li><code>FENCE_BEFORE</code> orders prior memory operations before the descriptor's
+  operations.</li>
+<li><code>FENCE_AFTER</code> orders the descriptor's writes before its completion record.</li>
+<li>Doorbell writes use release semantics.</li>
+<li>Completion observation uses acquire semantics.</li>
+<li>Same-<code>stream_id</code> descriptors with <code>ORDERED</code> execute in sequence order.</li>
+<li>Different streams may execute concurrently.</li>
+<li>Memory operations from different contexts are isolated by address windows and
+  must not be ordered unless a shared synchronization object is used.</li>
+<li>The fabric may reorder responses; the descriptor's fences define the
+  software-visible order.</li>
+</ul>
+<h2 id="10-versioning-and-capabilities">10. Versioning and capabilities</h2>
+<ul>
+<li><code>version_major</code> must match the implementation's supported major version.</li>
+<li><code>version_minor</code> may be lower than or equal to the implementation's minor
+  version.</li>
+<li>Capability registers report supported classes, opcodes, precisions, queue
+  sizes, context count, and features.</li>
+<li>Unknown classes/opcodes return <code>NOT_SUPPORTED</code>.</li>
+<li>A future extension must use a new class or opcode, not a reinterpretation of
+  an existing field.</li>
+<li>Reserved bits must be zero; a non-zero reserved field returns
+  <code>BAD_VERSION</code> in v1.0.</li>
+</ul>
+<h2 id="11-driver-and-runtime-interface">11. Driver and runtime interface</h2>
+<h3 id="111-kernel-driver">11.1 Kernel driver</h3>
+<p>Responsibilities:</p>
+<ul>
+<li>create/destroy contexts,</li>
+<li>allocate and pin queue memory,</li>
+<li>program base/size/window registers,</li>
+<li>map a doorbell page or provide an ioctl,</li>
+<li>handle completion/error interrupts,</li>
+<li>enforce process isolation,</li>
+<li>cancel and drain on teardown,</li>
+<li>expose capabilities.</li>
+</ul>
+<p>Proposed ioctls:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ioctl</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>NULXE_GET_CAPS</code></td>
+<td>Return class/opcode/precision capabilities</td>
+</tr>
+<tr>
+<td><code>NULXE_CTX_CREATE</code></td>
+<td>Create a context with windows and engine mask</td>
+</tr>
+<tr>
+<td><code>NULXE_CTX_DESTROY</code></td>
+<td>Quiesce, cancel, and destroy</td>
+</tr>
+<tr>
+<td><code>NULXE_QUEUE_SETUP</code></td>
+<td>Program SQ/CQ base and size</td>
+</tr>
+<tr>
+<td><code>NULXE_SUBMIT</code></td>
+<td>Doorbell with a tail value</td>
+</tr>
+<tr>
+<td><code>NULXE_WAIT</code></td>
+<td>Wait for completion or timeout</td>
+</tr>
+<tr>
+<td><code>NULXE_CANCEL</code></td>
+<td>Cancel a sequence or descriptor</td>
+</tr>
+<tr>
+<td><code>NULXE_GET_ERROR</code></td>
+<td>Read the last fault record</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="112-userspace-runtime">11.2 Userspace runtime</h3>
+<ul>
+<li>builds descriptors,</li>
+<li>manages buffer lifetimes,</li>
+<li>submits work,</li>
+<li>waits on completion,</li>
+<li>translates errors into runtime status,</li>
+<li>falls back to CPU execution when a capability is missing.</li>
+</ul>
+<p>Userspace must not program queue base registers directly. It may map a
+doorbell page only if the kernel explicitly allows it; the default is an ioctl.</p>
+<h2 id="12-security-and-validation">12. Security and validation</h2>
+<p>Every descriptor is validated before dispatch:</p>
+<ol>
+<li>version and descriptor length,</li>
+<li>class and opcode,</li>
+<li><code>context_id</code> must match the queue context; <code>graph_id</code> is checked for
+   validity; <code>sequence</code> must be strictly newer than the context's <code>SEQUENCE</code>
+   register using modulo-2^32 comparison,</li>
+<li>all addresses and lengths against windows,</li>
+<li>alignment and overflow,</li>
+<li>permissions, privilege, and security domain; descriptor privilege must not
+   exceed the context privilege, and the security domain must match,</li>
+<li>engine mask,</li>
+<li>dependency existence, context, duplicate ID, and cycle,</li>
+<li>queue slot; <code>completion_slot</code> must be zero in v1.0,</li>
+<li>reserved bits.</li>
+</ol>
+<p>An address field is validated only when the operation uses it. An unused address
+field must be zero and is not treated as a window violation. A zero
+<code>dep_list_addr</code> is valid when <code>dep_count=0</code>.</p>
+<p>A duplicate or older <code>sequence</code> is rejected with <code>BAD_DEPENDENCY</code> and does not
+advance <code>SEQUENCE</code>. A 32-bit wrap is handled by serial arithmetic, not by a
+signed comparison. <code>SEQUENCE</code> resets to <code>0xFFFF_FFFF</code>, so sequence 0 is the
+conventional first value.</p>
+<p>The descriptor itself must be inside the context's SQ window. A descriptor
+whose data addresses overlap the SQ or CQ ring is rejected unless the class is
+an explicit queue operation; this prevents an engine from corrupting queue
+state.</p>
+<p>Validation is fail-closed: an invalid descriptor is not partially executed.
+The command processor writes a fault record and does not dispatch to the
+engine.</p>
+<p>A descriptor cannot:</p>
+<ul>
+<li>access memory outside its context windows,</li>
+<li>program another context's queues,</li>
+<li>change its own security domain,</li>
+<li>bypass a secure monitor,</li>
+<li>use an engine not in its allowed mask,</li>
+<li>create a dependency cycle,</li>
+<li>make the command processor write outside the CQ.</li>
+</ul>
+<h2 id="13-verification-requirements">13. Verification requirements</h2>
+<ul>
+<li>Descriptor field encode/decode tests for every class and boundary value.</li>
+<li>Queue wrap, full, empty, and simultaneous doorbell tests.</li>
+<li>Invalid descriptor tests for every status code.</li>
+<li>Address-window violation and overflow tests.</li>
+<li>Dependency ordering and cycle rejection tests.</li>
+<li>Cancellation and timeout tests at each safe point.</li>
+<li>Context switch with in-flight and drained queues.</li>
+<li>Interrupt coalescing and clear tests.</li>
+<li>Memory-ordering litmus tests for doorbell and completion.</li>
+<li>Randomized descriptor fuzzing against a reference model.</li>
+<li>Formal properties for queue ownership, no overwrite, and no out-of-window
+  access.</li>
+</ul>
+<p>The system-level matrix is in
+<a href="../../docs/specifications/VERIFICATION_REQUIREMENTS.html"><code>VERIFICATION_REQUIREMENTS.md</code></a>.</p>
+<h2 id="14-open-issues">14. Open issues</h2>
+<ul>
+<li>The exact hardware cost of descriptor fetch and validation is unmodelled.</li>
+<li><code>completion_slot</code> is ignored in v1.0 and may be removed in a later revision.</li>
+<li>The dependency list format is an array of IDs; a token-based form may be
+  better for large graphs.</li>
+<li>Doorbell overhead versus a custom instruction is unmeasured.</li>
+<li>NXD-1 has no IOMMU; range checking is weaker than page-level isolation.</li>
+<li>Preemption is descriptor-boundary only in NXD-1.</li>
+<li>The driver ioctl names are provisional.</li>
+</ul></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

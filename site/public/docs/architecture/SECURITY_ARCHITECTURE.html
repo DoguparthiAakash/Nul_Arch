@@ -1,0 +1,351 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NUL-X security architecture: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../../index.html">Overview</a><a href="../../architecture.html">Architecture</a><a href="../../isa.html">ISA</a><a href="../../resilience.html">Resilience</a><a href="../../silicon.html">Silicon</a><a href="../../verification.html">Verification</a><a href="../../roadmap.html">Roadmap</a><a href="../../docs/index.html" aria-current=page>Docs</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../../docs/index.html">All documents</a></p><h1 id="nul-x-security-architecture">NUL-X security architecture</h1>
+<p>Revision 1.0, 2026-12-02.</p>
+<p>This document defines the security boundaries, trust model, boot chain,
+privilege architecture, accelerator and DMA isolation, debug policy, and the
+NXD-1 security subset. It does not claim that NXD-1 is a secure product.</p>
+<h2 id="1-security-goals">1. Security goals</h2>
+<p>NUL-X must eventually provide:</p>
+<ul>
+<li>authenticated boot,</li>
+<li>isolation between firmware, OS, applications, and accelerators,</li>
+<li>memory protection for every agent,</li>
+<li>DMA and accelerator confinement,</li>
+<li>authenticated debug,</li>
+<li>fault containment and reporting,</li>
+<li>a path to attestation and secure update.</li>
+</ul>
+<p>NXD-1 provides a <strong>security baseline</strong>, not a production security stack. The
+distinction is explicit in Section 10.</p>
+<h2 id="2-threat-model">2. Threat model</h2>
+<h3 id="21-assets">2.1 Assets</h3>
+<ul>
+<li>boot firmware and root-of-trust keys,</li>
+<li>operating-system kernel and drivers,</li>
+<li>application data and cryptographic material,</li>
+<li>NUL-XE queue and descriptor state,</li>
+<li>DMA and accelerator configuration,</li>
+<li>debug and test interfaces,</li>
+<li>power/thermal safety controls.</li>
+</ul>
+<h3 id="22-adversaries">2.2 Adversaries</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Adversary</th>
+<th>Capability</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Malicious user process</td>
+<td>Can execute U-mode code, submit allowed NUL-XE work</td>
+</tr>
+<tr>
+<td>Compromised accelerator context</td>
+<td>Can issue descriptors within its context</td>
+</tr>
+<tr>
+<td>Malicious or buggy DMA device</td>
+<td>Can attempt arbitrary memory writes</td>
+</tr>
+<tr>
+<td>External debugger</td>
+<td>Can attempt JTAG access</td>
+</tr>
+<tr>
+<td>Fault injector</td>
+<td>Can glitch voltage, clock, or memory</td>
+</tr>
+<tr>
+<td>Network/IO attacker</td>
+<td>Can supply untrusted data or firmware images</td>
+</tr>
+<tr>
+<td>Insufficient privilege escalation</td>
+<td>Can exploit a kernel or firmware bug</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="23-trust-boundaries">2.3 Trust boundaries</h3>
+<ol>
+<li>U-mode application vs S-mode OS.</li>
+<li>S-mode OS vs M-mode firmware/secure monitor.</li>
+<li>NUL-XE context vs NUL-XE context.</li>
+<li>CPU vs accelerator/NUL-D.</li>
+<li>Debug agent vs the system.</li>
+<li>On-chip vs external memory and I/O.</li>
+</ol>
+<h2 id="3-boot-trust-model">3. Boot trust model</h2>
+<h3 id="31-production-chain">3.1 Production chain</h3>
+<ol>
+<li>Immutable boot ROM executes at reset in M-mode.</li>
+<li>ROM verifies the first-stage firmware signature with a public key stored in
+   one-time-programmable (OTP) memory or a protected region.</li>
+<li>First-stage firmware verifies the next stage and the OS payload.</li>
+<li>The secure monitor configures PMP, IOMMU, debug lock, and NUL-XE contexts.</li>
+<li>The OS starts in S-mode with U-mode available.</li>
+<li>Secure services run in M-mode or a dedicated secure partition.</li>
+</ol>
+<p>The signature algorithm and key hierarchy are product decisions. A candidate is
+SHA-256 with ECDSA P-256 or Ed25519, but no algorithm is claimed until it is
+implemented and verified.</p>
+<h3 id="32-anti-rollback-and-recovery">3.2 Anti-rollback and recovery</h3>
+<p>Production must define:</p>
+<ul>
+<li>firmware version counters,</li>
+<li>anti-rollback policy,</li>
+<li>recovery image authentication,</li>
+<li>key revocation,</li>
+<li>failure behavior when verification fails.</li>
+</ul>
+<p>A failed verification must not fall through to unverified code. It must halt,
+enter a recovery path, or boot a verified recovery image.</p>
+<h3 id="33-nxd-1-boot">3.3 NXD-1 boot</h3>
+<p>NXD-1 uses:</p>
+<ul>
+<li>an immutable 64 KiB boot ROM,</li>
+<li>a CRC integrity check over the boot image,</li>
+<li>a debug-lock strap,</li>
+<li>no cryptographic signature verification,</li>
+<li>no OTP key store,</li>
+<li>no secure update.</li>
+</ul>
+<p>The CRC detects accidental corruption, not a deliberate attacker. NXD-1 must
+not be described as securely booting.</p>
+<h2 id="4-privilege-and-memory-protection">4. Privilege and memory protection</h2>
+<p>NUL-R:</p>
+<ul>
+<li>M/S/U modes,</li>
+<li>PMP with 16 entries and 4 KiB granularity,</li>
+<li>Sv39 page tables,</li>
+<li>W^X enforced by page permissions where the OS chooses,</li>
+<li>M-mode firmware locks its own code and the boot ROM before entering S-mode.</li>
+</ul>
+<p>NUL-E0 in NXD-1:</p>
+<ul>
+<li>M-mode only,</li>
+<li>no MMU,</li>
+<li>PMP or a fixed address window restricts it to its code/data region,</li>
+<li>it cannot access NUL-R private SRAM or NUL-XE registers.</li>
+</ul>
+<p>NUL-XE:</p>
+<ul>
+<li>context ID and ASID,</li>
+<li>four address windows with read/write/execute permissions,</li>
+<li>privilege and security-domain fields,</li>
+<li>engine mask,</li>
+<li>queue base/size registers writable only by the kernel or firmware.</li>
+</ul>
+<p>NUL-D:</p>
+<ul>
+<li>graph belongs to one context,</li>
+<li>all graph addresses are validated by NUL-XE before admission,</li>
+<li>the fabric range checker enforces the context windows on NUL-D traffic,</li>
+<li>no access to another context's token pool or completion record.</li>
+</ul>
+<h2 id="5-accelerator-access-control">5. Accelerator access control</h2>
+<p>A descriptor is accepted only if:</p>
+<ul>
+<li>the context is enabled and the queue is valid,</li>
+<li>the descriptor version, class, and opcode are supported,</li>
+<li>every address is inside a permitted window,</li>
+<li>the requested engine is in the context's allowed mask,</li>
+<li>the privilege level is sufficient,</li>
+<li>the security domain matches,</li>
+<li>dependencies are in the same context,</li>
+<li>the descriptor does not overflow a length or stride calculation.</li>
+</ul>
+<p>The command processor must validate before dispatch. An engine must not be
+asked to validate a descriptor it cannot fully inspect.</p>
+<p>An accelerator cannot:</p>
+<ul>
+<li>program another context's queue,</li>
+<li>change its own security domain,</li>
+<li>read the CPU's page tables unless explicitly mapped,</li>
+<li>access debug registers,</li>
+<li>disable PMP, IOMMU, or the EPM safety interlocks.</li>
+</ul>
+<h2 id="6-dma-isolation">6. DMA isolation</h2>
+<p>NXD-1:</p>
+<ul>
+<li>DMA descriptors carry a context ID,</li>
+<li>source and destination are checked against the context windows,</li>
+<li>the DMA engine cannot access NUL-R private SRAM,</li>
+<li>a violation aborts the transfer and raises an error,</li>
+<li>completion reports <code>bytes_done</code>.</li>
+</ul>
+<p>The NXD-1 checker is range-based. It does not provide page-level isolation
+within a window. A malicious context that shares a window with another context
+could access it; therefore contexts must not share writable windows in NXD-1.</p>
+<p>Product:</p>
+<ul>
+<li>RISC-V IOMMU with per-device context,</li>
+<li>two-stage translation,</li>
+<li>page-level permissions,</li>
+<li>IOTLB invalidation,</li>
+<li>fault queue,</li>
+<li>interaction with CPU page tables and cache maintenance.</li>
+</ul>
+<h2 id="7-debug-and-test-security">7. Debug and test security</h2>
+<ul>
+<li>NXD-1 samples a debug-lock strap at reset.</li>
+<li>When locked, JTAG debug access is denied; only a power-on reset with the
+  unlock strap restores it.</li>
+<li>Debug memory accesses are subject to PMP and context windows.</li>
+<li>Debug cannot bypass NUL-XE isolation.</li>
+<li>Trace is disabled or filtered in secure contexts.</li>
+<li>Production uses authenticated debug with a challenge-response protocol and a
+  lifecycle state (open, closed, RMA).</li>
+<li>Test modes that bypass security must be disabled or authenticated before
+  shipment.</li>
+</ul>
+<h2 id="8-fault-handling-and-error-containment">8. Fault handling and error containment</h2>
+<ul>
+<li>A fault is recorded with context, descriptor, address, and cause.</li>
+<li>A faulty context is stopped without corrupting other contexts.</li>
+<li>An uncorrectable memory error is fatal to the affected transaction and
+  reported to the EPM and NUL-R.</li>
+<li>A security violation raises a non-maskable error path where available.</li>
+<li>Error records must not leak another context's data.</li>
+<li>A fault must not be silently converted into a successful completion.</li>
+</ul>
+<h2 id="9-side-channels">9. Side channels</h2>
+<p>Production must consider:</p>
+<ul>
+<li>cache timing,</li>
+<li>branch predictor timing,</li>
+<li>power/EM leakage,</li>
+<li>speculative execution,</li>
+<li>shared accelerator buffers,</li>
+<li>debug and trace.</li>
+</ul>
+<p>NXD-1 does not implement cache partitioning, constant-time crypto, or
+speculative-execution mitigations. These are product requirements. No
+side-channel resistance is claimed for NXD-1.</p>
+<h2 id="10-nxd-1-security-subset">10. NXD-1 security subset</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>NXD-1</th>
+<th>Production</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>M/S/U privilege</td>
+<td>Yes</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>PMP</td>
+<td>Yes, 16 entries</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Sv39</td>
+<td>Yes</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>W^X</td>
+<td>OS policy</td>
+<td>Enforced policy</td>
+</tr>
+<tr>
+<td>NUL-XE context windows</td>
+<td>Yes, range-based</td>
+<td>IOMMU, page-based</td>
+</tr>
+<tr>
+<td>DMA isolation</td>
+<td>Range checker</td>
+<td>IOMMU</td>
+</tr>
+<tr>
+<td>Debug lock</td>
+<td>Strap</td>
+<td>Authenticated lifecycle</td>
+</tr>
+<tr>
+<td>Secure boot</td>
+<td>CRC only</td>
+<td>Signed chain, anti-rollback</td>
+</tr>
+<tr>
+<td>Crypto accelerator</td>
+<td>No</td>
+<td>Required</td>
+</tr>
+<tr>
+<td>OTP/key store</td>
+<td>No</td>
+<td>Required</td>
+</tr>
+<tr>
+<td>Attestation</td>
+<td>No</td>
+<td>Required</td>
+</tr>
+<tr>
+<td>Side-channel mitigation</td>
+<td>No</td>
+<td>Required</td>
+</tr>
+<tr>
+<td>Secure update</td>
+<td>No</td>
+<td>Required</td>
+</tr>
+<tr>
+<td>Fault injection detection</td>
+<td>No</td>
+<td>Required</td>
+</tr>
+</tbody>
+</table></div>
+<p>NXD-1 is a functional and architectural demonstrator. It must not be used to
+claim production security.</p>
+<h2 id="11-firmware-trust">11. Firmware trust</h2>
+<ul>
+<li>Boot ROM is immutable and ideally mask ROM.</li>
+<li>First-stage firmware is small, reviewed, and measured.</li>
+<li>M-mode firmware has the highest privilege; it must be minimized.</li>
+<li>SBI services are narrow and validated.</li>
+<li>NUL-XE queue programming is a privileged operation.</li>
+<li>Firmware update must be authenticated and power-fail safe.</li>
+<li>Debug unlock must be a deliberate physical action, not a software write.</li>
+</ul>
+<h2 id="12-verification-requirements">12. Verification requirements</h2>
+<ul>
+<li>PMP and page-table permission tests, including negative cases.</li>
+<li>Privilege escalation tests from U to S and S to M.</li>
+<li>Descriptor address-window and overflow tests.</li>
+<li>DMA out-of-window and cross-context tests.</li>
+<li>Debug locked/unlocked access tests.</li>
+<li>Fault record isolation tests.</li>
+<li>Boot image corruption and signature failure tests (production).</li>
+<li>IOMMU fault and invalidation tests (product).</li>
+<li>Formal properties: no user write to M-mode CSRs, no DMA outside its window,
+  no context reads another context's queue.</li>
+<li>Penetration testing and threat-model review before a production claim.</li>
+</ul>
+<h2 id="13-open-issues">13. Open issues</h2>
+<ul>
+<li>Production root of trust, key hierarchy, and crypto algorithms are not
+  selected.</li>
+<li>NXD-1 has no cryptographic secure boot or IOMMU.</li>
+<li>The debug authentication protocol is not defined.</li>
+<li>Side-channel resistance is not designed.</li>
+<li>Fault-injection response is not specified.</li>
+<li>The security lifecycle and manufacturing provisioning process are not
+  defined.</li>
+</ul></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

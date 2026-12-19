@@ -1,0 +1,383 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NUL-X memory architecture: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../../index.html">Overview</a><a href="../../architecture.html">Architecture</a><a href="../../isa.html">ISA</a><a href="../../resilience.html">Resilience</a><a href="../../silicon.html">Silicon</a><a href="../../verification.html">Verification</a><a href="../../roadmap.html">Roadmap</a><a href="../../docs/index.html" aria-current=page>Docs</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../../docs/index.html">All documents</a></p><h1 id="nul-x-memory-architecture">NUL-X memory architecture</h1>
+<p>Revision 1.0, 2026-12-02.</p>
+<p>This document defines the memory hierarchy, locality strategy, coherence scope,
+ordering rules, DMA model, and protection architecture. The normative address
+map and attribute encodings are in
+<a href="../../docs/specifications/MEMORY_SPEC.html"><code>MEMORY_SPEC.md</code></a>.</p>
+<h2 id="1-principles">1. Principles</h2>
+<ol>
+<li><strong>Data movement is a cost.</strong> Every transfer consumes energy and bandwidth.</li>
+<li><strong>Locality is explicit.</strong> Scratchpads, tiling, and operand buffers are
+   architectural features.</li>
+<li><strong>Coherence is bounded.</strong> Not every agent is coherent.</li>
+<li><strong>Ordering is explicit.</strong> No implicit global ordering is assumed.</li>
+<li><strong>Isolation is mandatory.</strong> Every accelerator and DMA agent has an address
+   validation boundary.</li>
+<li><strong>Capacity follows area.</strong> The 8-16 MiB product SRAM target is not an NXD-1
+   commitment.</li>
+</ol>
+<h2 id="2-hierarchy">2. Hierarchy</h2>
+<pre><code>NUL-R / NUL-E / NUL-P
+  registers
+  L1 I-cache / L1 D-cache
+  private L2 (product)
+        |
+  cluster L2 / shared L3 (product)
+        |
+  NUL-Fabric
+        |
+  on-chip SRAM + accelerator scratchpads + memory controller
+        |
+  external DRAM
+</code></pre>
+<p>Accelerators have their own local operand storage:</p>
+<ul>
+<li>NUL-V vector register file and optional vector scratchpad,</li>
+<li>NUL-N weight/activation buffers,</li>
+<li>NUL-D token queues and operand buffers,</li>
+<li>DMA staging buffers.</li>
+</ul>
+<p>The hierarchy is not a single uniform cache. A scratchpad is addressed
+explicitly and has no tag check, replacement policy, or implicit coherence.</p>
+<h2 id="3-scratchpad-versus-cache">3. Scratchpad versus cache</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Property</th>
+<th>Scratchpad</th>
+<th>Cache</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Address check</td>
+<td>Range/window</td>
+<td>Tag</td>
+</tr>
+<tr>
+<td>Replacement</td>
+<td>Software-managed</td>
+<td>Hardware</td>
+</tr>
+<tr>
+<td>Latency</td>
+<td>Deterministic</td>
+<td>Variable</td>
+</tr>
+<tr>
+<td>Energy</td>
+<td>Lower per access if reused well</td>
+<td>Tag/compare overhead</td>
+</tr>
+<tr>
+<td>Coherence</td>
+<td>None by default</td>
+<td>Protocol-dependent</td>
+</tr>
+<tr>
+<td>Programming</td>
+<td>Explicit DMA/copy</td>
+<td>Transparent</td>
+</tr>
+<tr>
+<td>Failure mode</td>
+<td>Software must manage</td>
+<td>Conflict misses</td>
+</tr>
+</tbody>
+</table></div>
+<p>NUL-X uses both:</p>
+<ul>
+<li>CPU cores use caches for general-purpose code and data.</li>
+<li>NUL-D uses a scratchpad for tokens, operands, and tile buffers.</li>
+<li>NUL-N uses weight/activation SRAM with explicit DMA.</li>
+<li>NUL-V uses a register file plus an optional streaming buffer.</li>
+</ul>
+<p>The choice is workload-dependent. Phase 2 must compare a scratchpad path with a
+cache path on the same workload before claiming an advantage.</p>
+<h2 id="4-nxd-1-memory-system">4. NXD-1 memory system</h2>
+<p>NXD-1 has:</p>
+<ul>
+<li>64 KiB boot ROM,</li>
+<li>64 KiB NUL-R private SRAM,</li>
+<li>64 KiB shared SRAM,</li>
+<li>32 KiB NUL-D scratchpad,</li>
+<li>optional external DRAM window,</li>
+<li>no L2/L3,</li>
+<li>no hardware coherence between agents,</li>
+<li>no IOMMU.</li>
+</ul>
+<p>NUL-R private SRAM is cacheable and accessible only to NUL-R. Shared SRAM is
+non-cacheable for all agents. NUL-D scratchpad is accessible only to NUL-D and
+the DMA engine acting on its behalf. The NUL-XE address checker enforces these
+windows.</p>
+<p>The non-cacheable shared model is deliberate: it makes the first demonstrator
+verifiable without a coherence protocol. The cost is higher latency and no
+cache reuse for shared data. Product NUL-X replaces this with a coherent CPU
+cluster and IOMMU-protected accelerators.</p>
+<h2 id="5-product-memory-system">5. Product memory system</h2>
+<p>The product target:</p>
+<ul>
+<li>private L1 I/D per CPU core,</li>
+<li>private L2 per NUL-P core,</li>
+<li>cluster L2 shared by NUL-E cores,</li>
+<li>shared L3 slice,</li>
+<li>8-16 MiB aggregate SRAM,</li>
+<li>external LPDDR/HBM-class DRAM,</li>
+<li>memory controller with ECC,</li>
+<li>IOMMU for accelerator and DMA traffic,</li>
+<li>QoS and bandwidth monitoring.</li>
+</ul>
+<p>These are targets. Capacity, associativity, and bandwidth are selected after
+modelling and synthesis.</p>
+<h2 id="6-coherence">6. Coherence</h2>
+<h3 id="61-nxd-1">6.1 NXD-1</h3>
+<ul>
+<li>No hardware coherence.</li>
+<li>NUL-R private SRAM is not shared.</li>
+<li>Shared SRAM is mapped non-cacheable.</li>
+<li>NUL-E0 has no data cache.</li>
+<li>DMA and NUL-D access shared SRAM and the NUL-D scratchpad through the
+  fabric.</li>
+<li>Software uses ownership rules, release/acquire fences, doorbells, and
+  completion records.</li>
+</ul>
+<h3 id="62-product">6.2 Product</h3>
+<ul>
+<li>CPU cores in a cluster are hardware-coherent.</li>
+<li>The coherence protocol is a Phase 2 decision. Candidates are a snooping
+  cluster protocol and a directory-based protocol.</li>
+<li>Accelerators are non-coherent by default. They use explicit acquire/release
+  and IOMMU isolation.</li>
+<li>A future coherent accelerator domain requires a protocol extension and a
+  verification plan; it is not assumed.</li>
+<li>DMA is non-coherent unless the platform explicitly supports I/O coherence.
+  Cache maintenance or uncached buffers are required.</li>
+</ul>
+<p>No software may assume that a write by one agent is visible to another without
+an explicit synchronization operation.</p>
+<h2 id="7-memory-ordering">7. Memory ordering</h2>
+<p>NUL-R follows RVWMO. NUL-XE uses:</p>
+<ul>
+<li>release semantics before a doorbell,</li>
+<li>acquire semantics after completion observation,</li>
+<li>descriptor <code>FENCE_BEFORE</code>/<code>FENCE_AFTER</code>,</li>
+<li><code>NSY</code> fence/barrier descriptors for cross-engine ordering.</li>
+</ul>
+<p>NUL-D uses token dependencies and explicit memory edges. DMA completion is
+observed through a completion record and a fence. MMIO is strongly ordered
+within a device unless the device specifies otherwise.</p>
+<p>The fabric may reorder requests and responses. Ordering is established at the
+endpoints by fences and completion rules, not by the fabric alone.</p>
+<h2 id="8-ecc-and-ras">8. ECC and RAS</h2>
+<p>Product:</p>
+<ul>
+<li>SECDED ECC on SRAM and DRAM,</li>
+<li>error counters and thresholds,</li>
+<li>uncorrectable error reporting to EPM and NUL-R,</li>
+<li>scrub and cache-line retirement policy,</li>
+<li>parity or ECC on descriptor queues.</li>
+</ul>
+<p>NXD-1:</p>
+<ul>
+<li>boot ROM integrity check (CRC),</li>
+<li>optional SECDED if the selected SRAM macros support it,</li>
+<li>otherwise parity or no ECC, documented as a demonstrator limitation,</li>
+<li>error reporting through the EPM/error registers.</li>
+</ul>
+<p>ECC is not a substitute for verification. A correctable error must be counted
+and reported; an uncorrectable error must not be silently consumed.</p>
+<h2 id="9-dma">9. DMA</h2>
+<ul>
+<li>NXD-1: four channels, 32-bit address, 64-bit data, up to 16-beat bursts.</li>
+<li>Product: multiple channels, 64-bit addresses, scatter-gather, IOMMU.</li>
+<li>A DMA descriptor includes source, destination, length, direction, completion
+  slot, and security context.</li>
+<li>DMA writes must be visible before a completion record is published.</li>
+<li>DMA must not access memory outside its context window.</li>
+<li>A canceled DMA must report <code>bytes_done</code> and leave the destination in a
+  defined state.</li>
+<li>Concurrent CPU and DMA access to the same buffer requires explicit
+  synchronization.</li>
+</ul>
+<h2 id="10-iommu-and-accelerator-isolation">10. IOMMU and accelerator isolation</h2>
+<p>NXD-1 uses a range checker for NUL-XE, NUL-D, and DMA traffic:</p>
+<ul>
+<li>four windows per NUL-XE context,</li>
+<li>the request's <code>ctx</code> field selects the window set,</li>
+<li>read/write/execute permissions,</li>
+<li>privilege and security domain,</li>
+<li>upper-address-bit zero check,</li>
+<li>overflow check on base + length.</li>
+</ul>
+<p>NUL-R and NUL-E0 are checked by PMP and the firmware-locked partition, not by
+the NUL-XE window table.</p>
+<p>The range checker is weaker than page-level translation. It cannot isolate
+individual pages within a window. This is acceptable for a demonstrator and
+must be documented.</p>
+<p>Product NUL-X uses the RISC-V IOMMU architecture:</p>
+<ul>
+<li>per-device context,</li>
+<li>two-stage translation,</li>
+<li>page-level permissions,</li>
+<li>fault reporting,</li>
+<li>IOTLB invalidation,</li>
+<li>interaction with the CPU page-table walker.</li>
+</ul>
+<p>The IOMMU is on the critical path for accelerator DMA. Its latency and
+throughput must be modelled.</p>
+<h2 id="11-banking-and-bandwidth">11. Banking and bandwidth</h2>
+<ul>
+<li>SRAM banks are selected to match the access granularity of the agents.</li>
+<li>NUL-R private SRAM and shared SRAM are separate banks.</li>
+<li>NUL-D scratchpad has enough banks to feed the PE array without serializing
+  every operand.</li>
+<li>The fabric provides arbitration and QoS; it does not guarantee bandwidth.</li>
+<li>Bandwidth targets are workload-specific and must be measured.</li>
+<li>A memory-bandwidth counter is required at each fabric slave.</li>
+</ul>
+<p>No bandwidth number is claimed in Phase 1.</p>
+<h2 id="12-cacheability-and-bypass">12. Cacheability and bypass</h2>
+<p>NXD-1 attributes:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Region</th>
+<th>Cacheable</th>
+<th>Executable</th>
+<th>Shared</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Boot ROM</td>
+<td>No</td>
+<td>Yes</td>
+<td>Yes (read-only)</td>
+</tr>
+<tr>
+<td>NUL-R private SRAM</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Shared SRAM</td>
+<td>No</td>
+<td>Yes</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>NUL-D scratchpad</td>
+<td>No</td>
+<td>No</td>
+<td>NUL-D/DMA</td>
+</tr>
+<tr>
+<td>MMIO</td>
+<td>No</td>
+<td>No</td>
+<td>Device</td>
+</tr>
+<tr>
+<td>DRAM window</td>
+<td>No</td>
+<td>Yes</td>
+<td>Yes</td>
+</tr>
+</tbody>
+</table></div>
+<p>Product attributes are programmed through the platform memory attributes
+(PMA) mechanism and, where available, page-table attributes. Cache bypass is
+used for:</p>
+<ul>
+<li>device MMIO,</li>
+<li>descriptor queues,</li>
+<li>DMA buffers that are not coherent,</li>
+<li>streaming data with no reuse.</li>
+</ul>
+<h2 id="13-data-reuse">13. Data reuse</h2>
+<p>NUL-X requires:</p>
+<ul>
+<li>tiling and blocking in the graph compiler,</li>
+<li>explicit scratchpad allocation,</li>
+<li>operand reuse within a PE array,</li>
+<li>weight/activation buffering,</li>
+<li>DMA scheduling that overlaps transfer with compute,</li>
+<li>cache bypass for streaming data,</li>
+<li>memory compression only where the format and verification exist.</li>
+</ul>
+<p>Every performance claim must report memory traffic alongside compute
+throughput. A compute engine that stalls on memory movement does not meet the
+energy target.</p>
+<h2 id="14-address-translation-summary">14. Address translation summary</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Agent</th>
+<th>NXD-1</th>
+<th>Product</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NUL-R</td>
+<td>Sv39 + PMP</td>
+<td>Sv39/Sv48 + PMP</td>
+</tr>
+<tr>
+<td>NUL-E0</td>
+<td>Physical only</td>
+<td>Sv39 + PMP</td>
+</tr>
+<tr>
+<td>NUL-E/P</td>
+<td>N/A</td>
+<td>Sv39 + PMP</td>
+</tr>
+<tr>
+<td>NUL-XE</td>
+<td>Range windows</td>
+<td>IOMMU</td>
+</tr>
+<tr>
+<td>DMA</td>
+<td>Range windows</td>
+<td>IOMMU</td>
+</tr>
+<tr>
+<td>NUL-D</td>
+<td>Context windows</td>
+<td>IOMMU</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="15-verification-requirements">15. Verification requirements</h2>
+<ul>
+<li>Address decode and permission tests for every region.</li>
+<li>PMP and page-table permission tests.</li>
+<li>Descriptor address-window and overflow tests.</li>
+<li>DMA isolation and cancellation tests.</li>
+<li>Cacheability and ordering litmus tests.</li>
+<li>ECC injection and reporting tests.</li>
+<li>Bank-conflict and bandwidth tests.</li>
+<li>Coherence tests for the product cluster (Phase 3+).</li>
+<li>IOMMU fault and invalidation tests (product).</li>
+</ul>
+<h2 id="16-open-issues">16. Open issues</h2>
+<ul>
+<li>Product coherence protocol is not selected.</li>
+<li>NXD-1 has no IOMMU; range checking is coarser than page protection.</li>
+<li>NXD-1 ECC depends on available SKY130 SRAM macros.</li>
+<li>Product SRAM capacity and banking are not synthesized.</li>
+<li>DRAM type and controller are not selected.</li>
+<li>Cache geometry for NUL-E/NUL-P is a modelling target, not a final choice.</li>
+</ul></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

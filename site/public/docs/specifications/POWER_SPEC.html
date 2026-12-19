@@ -1,0 +1,749 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NUL-X power specification: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../../index.html">Overview</a><a href="../../architecture.html">Architecture</a><a href="../../isa.html">ISA</a><a href="../../resilience.html">Resilience</a><a href="../../silicon.html">Silicon</a><a href="../../verification.html">Verification</a><a href="../../roadmap.html">Roadmap</a><a href="../../docs/index.html" aria-current=page>Docs</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../../docs/index.html">All documents</a></p><h1 id="nul-x-power-specification">NUL-X power specification</h1>
+<p>Revision 1.0, 2026-12-02.</p>
+<p>This document is normative for the NUL-EPM register interface, operating
+modes, transition protocol, safety interlocks, and counters. The architectural
+rationale is in
+<a href="../../docs/architecture/POWER_ARCHITECTURE.html"><code>POWER_ARCHITECTURE.md</code></a>.</p>
+<h2 id="1-epm-register-block">1. EPM register block</h2>
+<p>Base address: <code>0x1005_0000</code> (NXD-1). Registers are 32-bit, little-endian,
+word-aligned.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th style="text-align: right;">Offset</th>
+<th>Name</th>
+<th>Access</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;"><code>0x000</code></td>
+<td><code>VERSION</code></td>
+<td>RO</td>
+<td>EPM ABI version</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x004</code></td>
+<td><code>CAPABILITIES</code></td>
+<td>RO</td>
+<td>Supported features</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x008</code></td>
+<td><code>CONTROL</code></td>
+<td>RW</td>
+<td>Global enables</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x00C</code></td>
+<td><code>STATUS</code></td>
+<td>RO</td>
+<td>Current state</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x010</code></td>
+<td><code>MODE_REQUEST</code></td>
+<td>RW</td>
+<td>Requested operating mode</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x014</code></td>
+<td><code>MODE_STATUS</code></td>
+<td>RO</td>
+<td>Current/last mode and transition</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x018</code></td>
+<td><code>CLOCK_ENABLE0</code></td>
+<td>RW</td>
+<td>Per-block clock enables</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x01C</code></td>
+<td><code>CLOCK_STATUS0</code></td>
+<td>RO</td>
+<td>Per-block clock status</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x020</code></td>
+<td><code>POWER_REQUEST0</code></td>
+<td>RW</td>
+<td>Per-domain power requests</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x024</code></td>
+<td><code>POWER_STATUS0</code></td>
+<td>RO</td>
+<td>Per-domain power status</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x028</code></td>
+<td><code>RESET_CONTROL</code></td>
+<td>RW</td>
+<td>Block reset control</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x02C</code></td>
+<td><code>THERMAL_STATUS</code></td>
+<td>RO</td>
+<td>Temperature and thermal flags</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x030</code></td>
+<td><code>THERMAL_LIMIT</code></td>
+<td>RW</td>
+<td>Warning/throttle/critical thresholds</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x034</code></td>
+<td><code>THERMAL_HYSTERESIS</code></td>
+<td>RW</td>
+<td>Hysteresis and filter</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x038</code></td>
+<td><code>ENERGY_CTRL</code></td>
+<td>RW</td>
+<td>Counter enable/clear</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x040</code></td>
+<td><code>ENERGY0</code></td>
+<td>RO</td>
+<td>Domain 0 energy/activity counter</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x044</code></td>
+<td><code>ENERGY0_HI</code></td>
+<td>RO</td>
+<td>Domain 0 counter high word</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x048</code></td>
+<td><code>ENERGY1</code></td>
+<td>RO</td>
+<td>Domain 1</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x04C</code></td>
+<td><code>ENERGY1_HI</code></td>
+<td>RO</td>
+<td>Domain 1 high</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x050</code></td>
+<td><code>ENERGY2</code></td>
+<td>RO</td>
+<td>Domain 2</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x054</code></td>
+<td><code>ENERGY2_HI</code></td>
+<td>RO</td>
+<td>Domain 2 high</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x058</code></td>
+<td><code>ENERGY3</code></td>
+<td>RO</td>
+<td>Domain 3</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x05C</code></td>
+<td><code>ENERGY3_HI</code></td>
+<td>RO</td>
+<td>Domain 3 high</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x080</code></td>
+<td><code>FAULT_STATUS</code></td>
+<td>RW1C</td>
+<td>Power/thermal fault flags</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x084</code></td>
+<td><code>FAULT_INFO</code></td>
+<td>RO</td>
+<td>Fault detail</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x088</code></td>
+<td><code>WATCHDOG</code></td>
+<td>RW</td>
+<td>Watchdog timeout in ms</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x08C</code></td>
+<td><code>WATCHDOG_STATUS</code></td>
+<td>RW1C</td>
+<td>Watchdog state</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x090</code></td>
+<td><code>QUERY</code></td>
+<td>RW</td>
+<td>Indirect query command/value</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>0x094</code></td>
+<td><code>LOCK</code></td>
+<td>WO</td>
+<td>Lock safety registers</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="2-register-fields">2. Register fields</h2>
+<h3 id="21-capabilities">2.1 <code>CAPABILITIES</code></h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th style="text-align: right;">Bit</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">0</td>
+<td>Clock gating</td>
+</tr>
+<tr>
+<td style="text-align: right;">1</td>
+<td>Power gating</td>
+</tr>
+<tr>
+<td style="text-align: right;">2</td>
+<td>Retention</td>
+</tr>
+<tr>
+<td style="text-align: right;">3</td>
+<td>DVFS</td>
+</tr>
+<tr>
+<td style="text-align: right;">4</td>
+<td>Thermal sensor</td>
+</tr>
+<tr>
+<td style="text-align: right;">5</td>
+<td>Calibrated energy counter</td>
+</tr>
+<tr>
+<td style="text-align: right;">6</td>
+<td>Per-domain reset</td>
+</tr>
+<tr>
+<td style="text-align: right;">7</td>
+<td>Watchdog</td>
+</tr>
+<tr>
+<td style="text-align: right;">8-31</td>
+<td>Reserved</td>
+</tr>
+</tbody>
+</table></div>
+<p>NXD-1 reports clock gating, per-domain reset, and watchdog only.</p>
+<h3 id="22-control">2.2 <code>CONTROL</code></h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th style="text-align: right;">Bit</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">0</td>
+<td>EPM enable</td>
+</tr>
+<tr>
+<td style="text-align: right;">1</td>
+<td>Clock gating enable</td>
+</tr>
+<tr>
+<td style="text-align: right;">2</td>
+<td>Power gating enable</td>
+</tr>
+<tr>
+<td style="text-align: right;">3</td>
+<td>DVFS enable</td>
+</tr>
+<tr>
+<td style="text-align: right;">4</td>
+<td>Thermal protection enable</td>
+</tr>
+<tr>
+<td style="text-align: right;">5</td>
+<td>Safety lock</td>
+</tr>
+<tr>
+<td style="text-align: right;">6-31</td>
+<td>Reserved</td>
+</tr>
+</tbody>
+</table></div>
+<p>A write that sets an unsupported capability bit is ignored and sets
+<code>FAULT_STATUS.UNSUPPORTED</code>.</p>
+<h3 id="23-status">2.3 <code>STATUS</code></h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th style="text-align: right;">Bit</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">0</td>
+<td>Ready</td>
+</tr>
+<tr>
+<td style="text-align: right;">1</td>
+<td>Busy</td>
+</tr>
+<tr>
+<td style="text-align: right;">2</td>
+<td>Fault</td>
+</tr>
+<tr>
+<td style="text-align: right;">3</td>
+<td>Thermal trip</td>
+</tr>
+<tr>
+<td style="text-align: right;">4</td>
+<td>DVFS active</td>
+</tr>
+<tr>
+<td style="text-align: right;">5</td>
+<td>Power gating active</td>
+</tr>
+<tr>
+<td style="text-align: right;">6</td>
+<td>Retention active</td>
+</tr>
+<tr>
+<td style="text-align: right;">7</td>
+<td>Watchdog expired</td>
+</tr>
+<tr>
+<td style="text-align: right;">8-15</td>
+<td>State (0=reset, 1=idle, 2=transition, 3=throttle, 4=fault)</td>
+</tr>
+<tr>
+<td style="text-align: right;">16-31</td>
+<td>Reserved</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="24-mode_request-mode_status">2.4 <code>MODE_REQUEST</code> / <code>MODE_STATUS</code></h3>
+<p>Modes:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th style="text-align: right;">Value</th>
+<th>Mode</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">0</td>
+<td>Deep Idle</td>
+</tr>
+<tr>
+<td style="text-align: right;">1</td>
+<td>Standby</td>
+</tr>
+<tr>
+<td style="text-align: right;">2</td>
+<td>Efficiency</td>
+</tr>
+<tr>
+<td style="text-align: right;">3</td>
+<td>Balanced</td>
+</tr>
+<tr>
+<td style="text-align: right;">4</td>
+<td>Performance</td>
+</tr>
+<tr>
+<td style="text-align: right;">5</td>
+<td>Thermal Protection</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>MODE_REQUEST</code> bits 2:0 are the requested mode; bits 31:3 are reserved.
+<code>MODE_STATUS</code> bits 2:0 are the current mode; bits 6:4 are the last mode; bits
+9:7 are the transition status (0=idle, 1=pending, 2=done, 3=rejected,
+4=aborted); bits 15:10 are the reject reason; bits 31:16 are reserved.</p>
+<p>Reject reasons:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th style="text-align: right;">Value</th>
+<th>Reason</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">1</td>
+<td>Domain not quiescent</td>
+</tr>
+<tr>
+<td style="text-align: right;">2</td>
+<td>Illegal voltage/frequency</td>
+</tr>
+<tr>
+<td style="text-align: right;">3</td>
+<td>Thermal limit</td>
+</tr>
+<tr>
+<td style="text-align: right;">4</td>
+<td>Security policy</td>
+</tr>
+<tr>
+<td style="text-align: right;">5</td>
+<td>Unsupported mode</td>
+</tr>
+<tr>
+<td style="text-align: right;">6</td>
+<td>Safety interlock</td>
+</tr>
+<tr>
+<td style="text-align: right;">7</td>
+<td>Busy</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="25-clock_enable0">2.5 <code>CLOCK_ENABLE0</code></h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th style="text-align: right;">Bit</th>
+<th>Block</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">0</td>
+<td>NUL-R</td>
+</tr>
+<tr>
+<td style="text-align: right;">1</td>
+<td>NUL-E0</td>
+</tr>
+<tr>
+<td style="text-align: right;">2</td>
+<td>NUL-D</td>
+</tr>
+<tr>
+<td style="text-align: right;">3</td>
+<td>DMA</td>
+</tr>
+<tr>
+<td style="text-align: right;">4</td>
+<td>UART</td>
+</tr>
+<tr>
+<td style="text-align: right;">5</td>
+<td>Debug</td>
+</tr>
+<tr>
+<td style="text-align: right;">6</td>
+<td>Fabric</td>
+</tr>
+<tr>
+<td style="text-align: right;">7</td>
+<td>SRAM</td>
+</tr>
+<tr>
+<td style="text-align: right;">8-31</td>
+<td>Reserved</td>
+</tr>
+</tbody>
+</table></div>
+<p>A clock enable for an unsupported block is ignored and sets
+<code>FAULT_STATUS.UNSUPPORTED</code>. Disabling a block with outstanding transactions is
+rejected and sets <code>FAULT_STATUS.NOT_QUIESCENT</code>.</p>
+<h3 id="26-power_request0">2.6 <code>POWER_REQUEST0</code></h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th style="text-align: right;">Bit</th>
+<th>Domain</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">0</td>
+<td>CPU efficiency domain</td>
+</tr>
+<tr>
+<td style="text-align: right;">1</td>
+<td>CPU performance domain</td>
+</tr>
+<tr>
+<td style="text-align: right;">2</td>
+<td>Accelerator domain</td>
+</tr>
+<tr>
+<td style="text-align: right;">3</td>
+<td>Fabric domain</td>
+</tr>
+<tr>
+<td style="text-align: right;">4</td>
+<td>Memory domain</td>
+</tr>
+<tr>
+<td style="text-align: right;">5</td>
+<td>I/O domain</td>
+</tr>
+<tr>
+<td style="text-align: right;">6-31</td>
+<td>Reserved</td>
+</tr>
+</tbody>
+</table></div>
+<p>1 = request on, 0 = request off. A power-off request is accepted only after
+<code>POWER_STATUS0</code> reports the domain quiescent and isolated. NXD-1 reports all
+domains always on; writes have no effect and set <code>FAULT_STATUS.UNSUPPORTED</code> for
+off requests.</p>
+<h3 id="27-reset_control">2.7 <code>RESET_CONTROL</code></h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th style="text-align: right;">Bit</th>
+<th>Block</th>
+<th>Behavior</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">0</td>
+<td>NUL-E0</td>
+<td>1 = assert reset, 0 = release</td>
+</tr>
+<tr>
+<td style="text-align: right;">1</td>
+<td>NUL-D</td>
+<td>1 = assert reset, 0 = release</td>
+</tr>
+<tr>
+<td style="text-align: right;">2</td>
+<td>DMA</td>
+<td>1 = assert reset, 0 = release</td>
+</tr>
+<tr>
+<td style="text-align: right;">3</td>
+<td>NUL-XE</td>
+<td>1 = assert reset, 0 = release</td>
+</tr>
+<tr>
+<td style="text-align: right;">4</td>
+<td>Fabric</td>
+<td>1 = assert reset, 0 = release</td>
+</tr>
+<tr>
+<td style="text-align: right;">5-31</td>
+<td>Reserved</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<p>Software must quiesce a block before asserting reset. A reset while a block is
+busy sets <code>FAULT_STATUS.RESET_BUSY</code>.</p>
+<h3 id="28-thermal_status">2.8 <code>THERMAL_STATUS</code></h3>
+<ul>
+<li>Bits 15:0: signed temperature in degrees Celsius, valid only if bit 16 is set.</li>
+<li>Bit 16: sensor valid.</li>
+<li>Bit 17: warning.</li>
+<li>Bit 18: throttle.</li>
+<li>Bit 19: critical.</li>
+<li>Bit 20: sensor fault.</li>
+<li>Bits 31:21: reserved.</li>
+</ul>
+<p>NXD-1 reports sensor valid = 0.</p>
+<h3 id="29-thermal_limit">2.9 <code>THERMAL_LIMIT</code></h3>
+<ul>
+<li>Bits 7:0: warning threshold (°C, signed).</li>
+<li>Bits 15:8: throttle threshold.</li>
+<li>Bits 23:16: critical threshold.</li>
+<li>Bits 31:24: shutdown threshold.</li>
+</ul>
+<p>Thresholds must be monotonic: warning &lt; throttle &lt; critical &lt; shutdown. An
+invalid write is ignored and sets <code>FAULT_STATUS.BAD_THRESHOLD</code>.</p>
+<h3 id="210-energy_ctrl">2.10 <code>ENERGY_CTRL</code></h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th style="text-align: right;">Bit</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">0</td>
+<td>Enable counters</td>
+</tr>
+<tr>
+<td style="text-align: right;">1</td>
+<td>Clear counters</td>
+</tr>
+<tr>
+<td style="text-align: right;">2</td>
+<td>Freeze on watchdog</td>
+</tr>
+<tr>
+<td style="text-align: right;">3-31</td>
+<td>Reserved</td>
+</tr>
+</tbody>
+</table></div>
+<p>Clearing counters is self-clearing. NXD-1 counters count active cycles, not
+calibrated energy.</p>
+<h3 id="211-fault_status">2.11 <code>FAULT_STATUS</code></h3>
+<p>Write-one-to-clear bits:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th style="text-align: right;">Bit</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">0</td>
+<td>Unsupported feature</td>
+</tr>
+<tr>
+<td style="text-align: right;">1</td>
+<td>Not quiescent</td>
+</tr>
+<tr>
+<td style="text-align: right;">2</td>
+<td>Reset while busy</td>
+</tr>
+<tr>
+<td style="text-align: right;">3</td>
+<td>Bad threshold</td>
+</tr>
+<tr>
+<td style="text-align: right;">4</td>
+<td>Thermal trip</td>
+</tr>
+<tr>
+<td style="text-align: right;">5</td>
+<td>Sensor fault</td>
+</tr>
+<tr>
+<td style="text-align: right;">6</td>
+<td>Watchdog</td>
+</tr>
+<tr>
+<td style="text-align: right;">7</td>
+<td>Power transition failure</td>
+</tr>
+<tr>
+<td style="text-align: right;">8</td>
+<td>Clock transition failure</td>
+</tr>
+<tr>
+<td style="text-align: right;">9</td>
+<td>Security violation</td>
+</tr>
+<tr>
+<td style="text-align: right;">10-31</td>
+<td>Reserved</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="212-watchdog">2.12 <code>WATCHDOG</code></h3>
+<ul>
+<li>Bits 15:0: timeout in milliseconds; 0 disables.</li>
+<li>Bits 31:16: reserved.</li>
+<li><code>WATCHDOG_STATUS</code> bit 0 = running, bit 1 = expired, bit 2 = bite (reset
+  asserted), bits 31:3 reserved.</li>
+<li>Writing 1 to bit 1 clears the expired flag; writing 1 to bit 2 clears the
+  bite flag after reset.</li>
+</ul>
+<h3 id="213-lock">2.13 <code>LOCK</code></h3>
+<p>Write <code>0x5A5A_5A5A</code> to lock <code>CONTROL</code>, <code>MODE_REQUEST</code>, <code>CLOCK_ENABLE0</code>,
+<code>POWER_REQUEST0</code>, <code>THERMAL_LIMIT</code>, and <code>WATCHDOG</code> until the next reset. A
+second write has no effect. This protects safety configuration from a
+compromised OS.</p>
+<h2 id="3-mode-transition-protocol">3. Mode transition protocol</h2>
+<ol>
+<li>Software writes <code>MODE_REQUEST</code>.</li>
+<li>EPM sets <code>MODE_STATUS.transition=pending</code> and <code>STATUS.busy=1</code>.</li>
+<li>EPM validates the request against capabilities, quiesce state, thermal
+   state, and security policy.</li>
+<li>EPM quiesces domains that will change.</li>
+<li>EPM sequences clock, voltage, power, and retention changes.</li>
+<li>EPM waits for acknowledgements.</li>
+<li>EPM updates <code>MODE_STATUS.current</code>, sets <code>transition=done</code>, clears <code>busy</code>.</li>
+<li>On failure, EPM restores the previous state, sets <code>transition=rejected</code> and
+   the reason, and raises a fault if safety is affected.</li>
+</ol>
+<p>A new request while <code>busy=1</code> is rejected with reason <code>BUSY</code>.</p>
+<h2 id="4-quiesce-protocol">4. Quiesce protocol</h2>
+<p>A block is quiescent when:</p>
+<ul>
+<li>it has no outstanding requests or responses,</li>
+<li>its internal pipelines are empty,</li>
+<li>its clock enable is safe to remove,</li>
+<li>its power domain is isolated if power is removed.</li>
+</ul>
+<p>The EPM asserts <code>quiesce_req</code>; the block asserts <code>quiesce_ack</code> when safe. The
+EPM must not remove clock or power before <code>quiesce_ack</code>. A timeout sets
+<code>FAULT_STATUS.NOT_QUIESCENT</code> and aborts the transition.</p>
+<h2 id="5-safety-interlocks">5. Safety interlocks</h2>
+<ul>
+<li>Thermal trip has priority over every software request.</li>
+<li>A thermal trip forces throttle or shutdown regardless of <code>MODE_REQUEST</code>.</li>
+<li>A watchdog bite resets the system; it cannot be masked by software after
+  lock.</li>
+<li>A power-off request for a domain with outstanding transactions is rejected.</li>
+<li>A voltage/frequency change that violates the platform table is rejected.</li>
+<li>A secure monitor can veto a transition.</li>
+<li>Safety registers are locked by <code>LOCK</code> until reset.</li>
+</ul>
+<h2 id="6-nxd-1-subset">6. NXD-1 subset</h2>
+<p>NXD-1 implements:</p>
+<ul>
+<li><code>VERSION</code>, <code>CAPABILITIES</code>, <code>CONTROL</code>, <code>STATUS</code>,</li>
+<li><code>MODE_REQUEST</code>/<code>MODE_STATUS</code> mapped to clock-enable profiles,</li>
+<li><code>CLOCK_ENABLE0</code>/<code>CLOCK_STATUS0</code>,</li>
+<li><code>RESET_CONTROL</code>,</li>
+<li><code>ENERGY_CTRL</code> and activity counters,</li>
+<li><code>WATCHDOG</code>,</li>
+<li><code>FAULT_STATUS</code>, <code>LOCK</code>.</li>
+</ul>
+<p>NXD-1 returns zero for unsupported thermal/power/DVFS fields and ignores
+unsupported writes with <code>FAULT_STATUS.UNSUPPORTED</code>. It has no calibrated energy
+counter and no thermal sensor.</p>
+<h2 id="7-verification-requirements">7. Verification requirements</h2>
+<ul>
+<li>Register reset values and access permissions.</li>
+<li>Unsupported-feature write behavior.</li>
+<li>Mode transition success and every reject reason.</li>
+<li>Quiesce with outstanding traffic and timeout.</li>
+<li>Clock-gate removal only after acknowledge.</li>
+<li>Reset-while-busy rejection.</li>
+<li>Thermal threshold monotonicity and trip priority (model).</li>
+<li>Watchdog expiry and clear.</li>
+<li>Lock behavior until reset.</li>
+<li>Counter clear and overflow.</li>
+</ul>
+<h2 id="8-open-issues">8. Open issues</h2>
+<ul>
+<li>Product domain mapping and voltage/frequency tables are not defined.</li>
+<li>Thermal thresholds require a package/thermal model.</li>
+<li>NXD-1 activity counters are not calibrated energy.</li>
+<li>Retention and power-gating sequences are not implemented.</li>
+</ul></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

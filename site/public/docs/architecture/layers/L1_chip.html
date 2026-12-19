@@ -1,0 +1,70 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>L1: Chip level (`nxd0_top`): NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../../../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../../../index.html">Overview</a><a href="../../../architecture.html">Architecture</a><a href="../../../isa.html">ISA</a><a href="../../../resilience.html">Resilience</a><a href="../../../silicon.html">Silicon</a><a href="../../../verification.html">Verification</a><a href="../../../roadmap.html">Roadmap</a><a href="../../../docs/index.html" aria-current=page>Docs</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../../../docs/index.html">All documents</a></p><h1 id="l1-chip-level-nxd0_top">L1: Chip level (<code>nxd0_top</code>)</h1>
+<pre><code class="language-mermaid">flowchart LR
+  clk([clk]) --&gt; TOP
+  rst([rst]) --&gt; TOP
+  sel([dbg_sel 3b]) --&gt; TOP
+  subgraph TOP[&quot;nxd0_top&quot;]
+    direction LR
+    ROM[&quot;Boot ROM\n64 x 32 bit&quot;]
+    CORE[&quot;NUL-mini core\n(nulmini)&quot;]
+    RAM[&quot;Data RAM\n64 words&quot;]
+    ROM -- &quot;inst[31:0]&quot; --&gt; CORE
+    CORE -- &quot;pc&quot; --&gt; ROM
+    CORE -- &quot;dmem_addr, wdata, we&quot; --&gt; RAM
+    RAM -- &quot;dmem_rdata&quot; --&gt; CORE
+  end
+  TOP --&gt; pc([pc])
+  TOP --&gt; dbg([dbg_reg])
+</code></pre>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Pin</th>
+<th>Dir</th>
+<th style="text-align: right;">Width</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>clk</td>
+<td>in</td>
+<td style="text-align: right;">1</td>
+<td>clock</td>
+</tr>
+<tr>
+<td>rst</td>
+<td>in</td>
+<td style="text-align: right;">1</td>
+<td>synchronous reset (PC to 0)</td>
+</tr>
+<tr>
+<td>dbg_sel</td>
+<td>in</td>
+<td style="text-align: right;">3</td>
+<td>register to observe (0 reads 0)</td>
+</tr>
+<tr>
+<td>pc</td>
+<td>out</td>
+<td style="text-align: right;">XLEN</td>
+<td>program counter</td>
+</tr>
+<tr>
+<td>dbg_reg</td>
+<td>out</td>
+<td style="text-align: right;">XLEN</td>
+<td>selected register value</td>
+</tr>
+</tbody>
+</table></div>
+<p>Memories: boot ROM 64 x 32 bit (<code>prototype/prog.hex</code>), data RAM 64 words.
+Source: <code>rtl/nxd0_top.v</code>. Diagram: <a href="https://github.com/DoguparthiAakash/Nul_Arch/blob/main/docs/architecture/diagrams/L1_chip.svg">L1_chip.svg</a></p></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../../verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

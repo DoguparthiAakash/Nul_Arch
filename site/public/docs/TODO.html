@@ -1,0 +1,212 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prioritized TODO: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../index.html">Overview</a><a href="../architecture.html">Architecture</a><a href="../isa.html">ISA</a><a href="../resilience.html">Resilience</a><a href="../silicon.html">Silicon</a><a href="../verification.html">Verification</a><a href="../roadmap.html">Roadmap</a><a href="../docs/index.html" aria-current=page>Docs</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../docs/index.html">All documents</a></p><h1 id="prioritized-todo">Prioritized TODO</h1>
+<p>Updated 2026-12-04.</p>
+<h2 id="completed">Completed</h2>
+<ul>
+<li>Clean <code>-Wall</code> lint baseline for V0 and V1.</li>
+<li>Traced Verilator build, directed backpressure smoke, illegal-opcode test, and
+  105-commit Python ISS comparison.</li>
+<li>QEMU <code>nul32</code> V0 build and smoke tests.</li>
+<li>NUL Hybrid V1 prototype: fixed 256-entry length/class map, two-entry fetch
+  queue, compact CISC forms, directed RTL/ISS coverage, unchanged V0
+  regression, illegal-instruction check, and two V0/V1 simulation-cycle
+  comparisons.</li>
+<li>Phase 0 audit: baseline, existing architecture, deficiencies, reusable
+  components, migration plan, and NUL-X architecture specification.</li>
+<li>Baseline freeze: reviewed V1 changes, removed generated artifacts from Git,
+  committed <code>430e9f5</code>, and tagged <code>nul-v1-baseline</code>.</li>
+<li>Phase 1 architecture set: overview, system, NUL-R, hybrid ISA, dataflow,
+  memory, NoC, power, security, NXD-1, NUL-XE, ISA, interface, memory, power,
+  verification, and consistency report.</li>
+<li>Phase 1 cross-document consistency corrections: NUL-XE register map and class
+  semantics, descriptor <code>graph_id</code> width, NUL-D record size and limits, NXD-1
+  SRAM budget, NUL-E0 boot-window protection, debug restrictions, and
+  cancellation/preemption rules.</li>
+</ul>
+<h2 id="open-phase-1-approval">Open: Phase 1 approval</h2>
+<ol>
+<li>Review the Phase 1 specification set and the
+   <a href="../docs/reports/ARCHITECTURE_CONSISTENCY_REPORT.html">architecture consistency report</a>.</li>
+<li>Approve or reject the proposed decision records DR-01 through DR-10 in
+   <a href="../docs/DECISIONS.html">DECISIONS.md</a>.</li>
+<li>Resolve or explicitly accept the open questions U-01 through U-16 in the
+   consistency report.</li>
+<li>Freeze the NUL-XE 1.0 ABI and NUL-D v0.1 graph format for Phase 2 modeling.</li>
+<li>Do not start Phase 2 or NUL-X RTL before approval.</li>
+</ol>
+<h2 id="open-nul-p-and-unified-soc-addenda-outside-the-phase-1-baseline">Open: NUL-P and unified SoC addenda (outside the Phase 1 baseline)</h2>
+<ul>
+<li>Review
+  <a href="../docs/architecture/NUL_X_PRODUCT_ARCHITECTURE.html">NUL_X_PRODUCT_ARCHITECTURE.md</a>,
+  Draft 0.4.</li>
+<li>Approve or reject DR-11 through DR-22 in <a href="../docs/DECISIONS.html">DECISIONS.md</a>.</li>
+<li>Resolve U-17 through U-36, starting with U-19 (build vs. extend), U-22 (team,
+  funding, PDK access), and U-29 (NUL-T/NUL-D partition). Do not freeze the
+  NUL-P profile before U-19.</li>
+<li>Separately gate Part II: approve the NUL-N/NUL-G re-partition and a versioned
+  NUL-XE class extension before treating NUL-T/G/M/S as baseline blocks.</li>
+<li>Do not write NUL-P or accelerator RTL until Phase 2 sweeps justify a design
+  point.</li>
+</ul>
+<h2 id="open-phase-2-models">Open: Phase 2 models</h2>
+<ol>
+<li>Build a functional model for NUL-R, NUL-XE, and the reduced NUL-D tile.</li>
+<li>Build a software reference model for descriptor validation, queue ownership,
+   completion records, and graph execution.</li>
+<li>Build a cycle-level CPU/dataflow model and a memory-traffic/energy model.</li>
+<li>Define the model input set: pipeline width/depth, cache geometry, PE count,
+   buffer sizes, queue depth, fabric latency/bandwidth, memory latency, clock,
+   voltage, technology, and activity factors.</li>
+<li>Compare candidate widths, depths, cache sizes, queue depths, and vector
+    widths against a defined conventional baseline.</li>
+<li>Demonstrate at least one workload where dataflow or memory-local execution
+    has a modeled energy or performance benefit.</li>
+<li>Measure descriptor-fetch, validation, and doorbell overhead; decide whether
+    a custom instruction is justified.</li>
+<li>Select the product coherence protocol and IOMMU integration approach.</li>
+<li>Select the benchmark suite and baseline workloads.</li>
+</ol>
+<h2 id="open-phase-3-5-rtl">Open: Phase 3-5 RTL</h2>
+<ol>
+<li>Integrate the pinned CVA6 release with the NUL wrapper; audit license,
+    debug, PMP, cache configuration, and interrupts.</li>
+<li>Implement NUL-XE descriptor fetch, validation, queues, contexts, completion,
+    errors, and register block.</li>
+<li>Implement the NUL-D graph manager, token engine, scheduler, memory-range
+    checker, and completion path.</li>
+<li>Implement NUL-E0 and the product NUL-E/NUL-P roadmap.</li>
+<li>Implement the memory subsystem, NUL-Fabric, EPM, and security subset.</li>
+<li>Add unit, randomized, formal, and integration tests.</li>
+<li>Add CDC/RDC checks, assertion coverage, and gate-level simulation.</li>
+</ol>
+<h2 id="open-physical-and-product">Open: physical and product</h2>
+<ol>
+<li>Install and validate the SKY130 open-source flow: Yosys, OpenROAD/ORFS,
+    KLayout, Magic, Netgen, and the PDK.</li>
+<li>Run the NXD-1 synthesis/area experiment and decide between NXD-1 and
+    NXD-1A.</li>
+<li>Select SRAM macros, ECC support, and the boot ROM implementation.</li>
+<li>Complete the NUL-mini SKY130 test chip: SRAM/ROM, pads, floorplan,
+    placement, CTS, routing, DRC/LVS, GDSII.</li>
+<li>Build the package and board, then bring up silicon.</li>
+<li>Complete the commercial-class scoping study: product requirements, funding,
+    PDK/EDA/IP access, staffing, and go/no-go gates.</li>
+<li>Do not start advanced-node layout until the commercial prerequisites and a
+    de-risking test chip exist.</li>
+</ol>
+<h2 id="open-software">Open: software</h2>
+<ol>
+<li>Extend the assembler with a linker and relocatable output.</li>
+<li>Build the LLVM backend, runtime, and NUL-XE intrinsics.</li>
+<li>Bring up Linux on the NUL-R profile in QEMU.</li>
+<li>Build the SDK, profiler, trace, and benchmark harness.</li>
+<li>Write the NUL-XE kernel driver and userspace runtime reference
+    implementation.</li>
+</ol>
+<h2 id="open-decisions-and-owners">Open decisions and owners</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Decision</th>
+<th>Owner (proposed)</th>
+<th>Target</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CVA6 release, license, debug audit</td>
+<td>NUL-R lead</td>
+<td>2026-12-16</td>
+</tr>
+<tr>
+<td>NUL-E0 pipeline and area</td>
+<td>CPU lead</td>
+<td>Phase 2</td>
+</tr>
+<tr>
+<td>NUL-D PE count and buffer size</td>
+<td>Dataflow lead</td>
+<td>Phase 2</td>
+</tr>
+<tr>
+<td>Product coherence protocol</td>
+<td>Memory lead</td>
+<td>Phase 2</td>
+</tr>
+<tr>
+<td>IOMMU integration</td>
+<td>Security/memory lead</td>
+<td>Phase 3</td>
+</tr>
+<tr>
+<td>DVFS pairs and thermal thresholds</td>
+<td>Power lead</td>
+<td>Phase 5</td>
+</tr>
+<tr>
+<td>Secure-boot root of trust</td>
+<td>Security lead</td>
+<td>Phase 3</td>
+</tr>
+<tr>
+<td>FPGA board and toolchain</td>
+<td>Prototype lead</td>
+<td>Phase 6 entry</td>
+</tr>
+<tr>
+<td>SKY130 shuttle and pad ring</td>
+<td>Physical design lead</td>
+<td>Phase 7 entry</td>
+</tr>
+<tr>
+<td>Benchmark suite and baseline</td>
+<td>Performance lead</td>
+<td>Phase 2</td>
+</tr>
+</tbody>
+</table></div>
+<p>These dates are planning targets. A missed target is a status update, not a
+silent slip.</p>
+<h2 id="evidence-rules">Evidence rules</h2>
+<ul>
+<li>Do not claim an instruction is supported without implementation and tests.</li>
+<li>Do not claim a power reduction without a defined baseline and measurement.</li>
+<li>Do not claim a GDSII is tapeout-ready without the required physical checks.</li>
+<li>Do not present simulation cycles, estimates, or conceptual diagrams as
+  silicon results.</li>
+<li>Do not claim NXD-1 security, Linux capability, low power, or area until the
+  relevant evidence exists.</li>
+</ul>
+<h2 id="phase-2a-follow-ups-2026-12-05">Phase 2a follow-ups (2026-12-05)</h2>
+<ul>
+<li>Resolve the 19 findings in <code>models/SPEC_FINDINGS.md</code> with the specification
+  owners. Do not edit Phase 1 documents from model work.</li>
+<li>Review <code>GAP-70</code> through <code>GAP-77</code> and either specify the missing behavior or
+  keep the documented model choice.</li>
+<li>Add NUL-P load/store queue capacities and a pipeline-depth parameter when the
+  U-21 timing assumptions are fixed (<code>GAP-77</code>).</li>
+<li>Add Spike trace conversion when <code>spike</code> is available (<code>GAP-69</code>); synthetic
+  traces remain the only exercised input.</li>
+<li>Re-run <code>make models-test</code> and <code>make models-sweep</code> if the Phase 1 baseline
+  changes, and discard or revise the models if DR-23 no longer applies.</li>
+<li>Keep NUL-X RTL, compiler, Linux port, floorplan, and GDSII work gated on Phase
+  1 approval.</li>
+</ul>
+<h2 id="open-class-extension-and-review-addendum-2026-12-06">Open: class extension and review addendum (2026-12-06)</h2>
+<ul>
+<li>Review <a href="../docs/reports/SPEC_REVISION_REVIEW.html">reports/SPEC_REVISION_REVIEW.md</a>: five
+  differences against the Stage 10 proposal (SF-4, SF-11, SF-13, SF-14, SF-19)
+  and proposed text for the four Low findings.</li>
+<li>Review <a href="../docs/architecture/NUL_XE_CLASS_EXTENSION_ANNEX.html">architecture/NUL_XE_CLASS_EXTENSION_ANNEX.md</a>
+  (proposal, DR-24..DR-28): decide NUL-N/NUL-G naming first, then the class
+  registry, isolation layering, and the NUL-XE block interface.</li>
+<li>New open items from the annex: U-37 product NUL-E, U-38 NUL-MC owner/spec,
+  U-39 VP9 patent status, U-40 NUL-XE block interface.</li>
+</ul></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

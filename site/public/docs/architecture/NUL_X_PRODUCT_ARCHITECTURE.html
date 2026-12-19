@@ -1,0 +1,517 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NUL-X Product Architecture: NUL-P Performance Core and Unified SoC: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../../index.html">Overview</a><a href="../../architecture.html">Architecture</a><a href="../../isa.html">ISA</a><a href="../../resilience.html">Resilience</a><a href="../../silicon.html">Silicon</a><a href="../../verification.html">Verification</a><a href="../../roadmap.html">Roadmap</a><a href="../../docs/index.html" aria-current=page>Docs</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../../docs/index.html">All documents</a></p><h1 id="nul-x-product-architecture-nul-p-performance-core-and-unified-soc">NUL-X Product Architecture: NUL-P Performance Core and Unified SoC</h1>
+<p><strong>Status:</strong> Phase 1 Addendum (combined A + B), Draft 0.4. <strong>Not part of the Phase 1 approval baseline.</strong>
+<strong>Evidence label for all content: Specified.</strong> Nothing here is Modeled, Implemented, Verified, Synthesized, Fabricated, or Measured. No performance, power, area, security or capability claims.
+<strong>Date:</strong> 2026-12-04
+<strong>Combines:</strong> Addendum A (NUL-P core, Draft 0.3) and Addendum B (unified SoC accelerator integration, Draft 0.2) into one document. Content is consolidated from those drafts with editorial corrections for baseline consistency; the open-item and decision tables are consolidated in Part III.
+<strong>Depends on:</strong> Phase 1 baseline (<code>SYSTEM_ARCHITECTURE.md</code>, <code>MEMORY_ARCHITECTURE.md</code>, <code>POWER_ARCHITECTURE.md</code>, <code>SECURITY_ARCHITECTURE.md</code>), NUL-XE, NUL-D, NUL-Fabric, NUL-EPM. Does not change NXD-1.
+<strong>Supersedes:</strong> the earlier NUL-P Addendum A draft filed as <code>NUL_P_ARCHITECTURE.md</code> (Draft 0.2).
+<strong>How to read:</strong> section numbers (<code>§N</code>) inside Part I or Part II refer to that Part. References to other documents name the file explicitly.</p>
+<h2 id="relationship-to-the-phase-1-baseline">Relationship to the Phase 1 baseline</h2>
+<ul>
+<li>Part I is an update to Addendum A. It does not change the Phase 1 approval set.</li>
+<li>Part II introduces NUL-T, NUL-M, NUL-S, and NUL-MC proposals. It also re-partitions two Phase 1 product block names: NUL-N (neural) becomes NUL-T + NUL-D, and NUL-G (graphics/media) is narrowed to GPU with media moving to NUL-M. That re-partition requires a <code>SYSTEM_ARCHITECTURE.md</code> revision. Until that revision is approved, the Phase 1 names remain normative.</li>
+<li>Part II requires a <code>POWER_ARCHITECTURE.md</code> domain-table revision (DR-21), a memory/coherence revision (DR-20), and a security-architecture revision for NUL-S.</li>
+<li>Part II defines product requirements that address CR-23 (IOMMU/page isolation) and CR-24 (secure boot). It does <strong>not</strong> close either finding for NXD-1; both remain open in the Phase 1 consistency report.</li>
+<li>New NUL-XE classes for NUL-T, NUL-G, NUL-M, and NUL-S require a versioned NUL-XE revision or a registered class-extension table. They are not a silent extension of the frozen NUL-XE 1.0 class space.</li>
+<li>No Phase 2 work, RTL, compiler, floorplan, or GDSII may start before the applicable approval gate.</li>
+</ul>
+<h2 id="contents">Contents</h2>
+<ul>
+<li><strong>Part I:</strong> NUL-P performance core (ISA profile, microarchitecture, power, security, verification)</li>
+<li><strong>Part II:</strong> Unified SoC accelerator integration (NUL-T, NUL-G, NUL-M, NUL-S, common contract)</li>
+<li><strong>Part III:</strong> Consolidated registers (open items U-17..U-36, decision records DR-11..DR-22)</li>
+</ul>
+<h1 id="part-i-nul-p-performance-core">Part I: NUL-P Performance Core</h1>
+<h2 id="1-mission-and-charter">1. Mission and charter</h2>
+<ul>
+<li>Target: an open, royalty-free RISC-V performance core class that <strong>targets</strong> competitive perf/W and perf/mm² <strong>at equal process node</strong> versus a representative commercial client-class model built from public data.</li>
+<li>No superiority claim is permitted without Measured evidence, and then only node-normalized.</li>
+<li>Openness: RTL, models, specs and benchmarks public. Proposed licenses in DR-11 (Apache-2.0 or CERN-OHL-P hardware; CC-BY-4.0 docs).</li>
+<li>No custom ISA encodings in v1.0.</li>
+</ul>
+<h2 id="2-program-split">2. Program split</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Class</th>
+<th>Target</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>NUL-P0</strong></td>
+<td>4-wide, 128-192 ROB, 32 KiB L1I/L1D, 512 KiB private L2</td>
+<td>Phase 2 reference model; FPGA-feasible subset</td>
+</tr>
+<tr>
+<td><strong>NUL-P1</strong></td>
+<td>6-wide (8-wide as sweep point), 256-512 ROB, 64-128 KiB L1, 1 MiB private L2</td>
+<td>Flagship; gated on Phase 2 sweeps and advanced-node access (U-22)</td>
+</tr>
+</tbody>
+</table></div>
+<p>All numbers are <strong>exploration targets</strong>, not commitments.</p>
+<h2 id="3-isa-profiles">3. ISA profiles</h2>
+<p><strong><code>NUL-P64-1.0</code></strong> (scalar; vector lives in NUL-V, see DR-12):</p>
+<ul>
+<li>RV64GC, M/S/U, Sv39, PMP</li>
+<li>Zba, Zbb, Zbs, Zbc, Zicond</li>
+<li>Zicbom, Zicboz, Zihintpause, Zihpm, <strong>Sscofpmf</strong> (counter-overflow interrupts for <code>perf</code> sampling, DR-17), Svpbmt, Svnapot</li>
+<li>Crypto, AES/SHA-2 subset (exact list): Zbkb, Zbkc, Zknd, Zkne, Zknh</li>
+<li>Address/cache parameters (proposed; must match NUL-R64GC-1.0 and <code>MEMORY_ARCHITECTURE.md</code>, U-18): physical address width 48 bits; cache-line and Zicbom/Zicboz block size 64 B; PMP 16 entries</li>
+<li>Interrupts: <strong>PLIC 1.0.0</strong> (matches platform plan; AIA deferred to NUL-P 1.1, DR-13)</li>
+<li>Debug: RISC-V Debug 1.0</li>
+</ul>
+<p><strong>Variants (separate profiles, not optional features):</strong> <code>NUL-P64-1.0-Sv48</code>; <code>NUL-P64GV</code> (scalar + integrated RVV) reserved, not specified.</p>
+<h2 id="4-vector-ownership">4. Vector ownership</h2>
+<p>NUL-P 1.0 is scalar plus FP (D). Vector execution belongs to the separate <strong>NUL-V</strong> complex per <code>SYSTEM_ARCHITECTURE.md</code> §4 and Phase 4. NUL-P issues no RVV instructions in 1.0. Whether NUL-V becomes an integrated <code>NUL-P64GV</code> variant is U-27.</p>
+<h2 id="5-core-microarchitecture-exploration-ranges">5. Core microarchitecture (exploration ranges)</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Block</th>
+<th>P0</th>
+<th>P1</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Decode/rename width</td>
+<td>4</td>
+<td>6 (sweep 8)</td>
+</tr>
+<tr>
+<td>Fetch</td>
+<td>16-32 B/cycle, decoupled FTQ</td>
+<td>32 B/cycle, decoupled FTQ</td>
+</tr>
+<tr>
+<td>Branch prediction</td>
+<td>TAGE-class, BTB, RAS, indirect</td>
+<td>TAGE-SC-L class, multi-level BTB, loop pred.</td>
+</tr>
+<tr>
+<td>µop cache</td>
+<td>optional</td>
+<td>~4K µops (sweep)</td>
+</tr>
+<tr>
+<td>Macro-op fusion</td>
+<td>lui+addi, shift+add (Zba), compare+branch</td>
+<td>same plus load-address patterns</td>
+</tr>
+<tr>
+<td>ROB</td>
+<td>128-192</td>
+<td>256-512</td>
+</tr>
+<tr>
+<td>Issue</td>
+<td>distributed schedulers</td>
+<td>distributed schedulers</td>
+</tr>
+<tr>
+<td>Integer ALU</td>
+<td>3-4</td>
+<td>4-6</td>
+</tr>
+<tr>
+<td>FP pipes</td>
+<td>1-2</td>
+<td>2</td>
+</tr>
+<tr>
+<td>LSU</td>
+<td>2 load AGU, 1 store AGU</td>
+<td>2-3 load, 1-2 store</td>
+</tr>
+<tr>
+<td>Phys. regfile</td>
+<td>~128 int / ~96 FP</td>
+<td>~192-288 int / ~192 FP</td>
+</tr>
+<tr>
+<td>L1I / L1D</td>
+<td>32 KiB, 8-way</td>
+<td>64-128 KiB, 8-way</td>
+</tr>
+<tr>
+<td>L2</td>
+<td><strong>512 KiB private per core</strong>, NINE w.r.t. L1</td>
+<td><strong>1 MiB private per core</strong>, NINE w.r.t. L1</td>
+</tr>
+<tr>
+<td>L3</td>
+<td>shared L3 slice per <code>MEMORY_ARCHITECTURE.md</code> §5; victim-fill policy (U-23)</td>
+<td>same</td>
+</tr>
+<tr>
+<td>Prefetch</td>
+<td>stride + stream</td>
+<td>stride + stream + spatial</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Cache policy:</strong> L2 is non-inclusive non-exclusive (NINE) relative to L1. L3 victim behavior is defined separately (U-23).</p>
+<h2 id="6-pipeline-frequency-and-timing-parameters-to-be-set-in-phase-2">6. Pipeline, frequency and timing (parameters to be set in Phase 2)</h2>
+<ul>
+<li>Pipeline depth, target frequency, voltage and FO4 budget: <strong>TBD, set by cycle/energy model</strong> (U-21 cannot be evaluated until set).</li>
+<li>Rename width, wakeup/select and ROB are the expected critical structures.</li>
+<li>Initial P0 modeling assumption: 10-12 stage front-to-retire; P1 assumption set after P0 sweeps.</li>
+</ul>
+<h2 id="7-rename-and-recovery">7. Rename and recovery</h2>
+<ul>
+<li>Free list plus RAT checkpoints at branches (checkpoint count: sweep parameter).</li>
+<li>Mispredict recovery: checkpoint restore; fallback to ROB walk for exceptions and checkpoint exhaustion.</li>
+<li>Precise exceptions at commit; recovery latency recorded as a model output.</li>
+</ul>
+<h2 id="8-loadstore-subsystem">8. Load/store subsystem</h2>
+<ul>
+<li>Separate load queue and store queue; sizes are sweep parameters (initial P0 32/24).</li>
+<li>Store-to-load forwarding with partial-overlap replay.</li>
+<li>Memory disambiguation predictor for speculative loads past unknown-address stores.</li>
+<li>Memory model: RVWMO; Ztso not supported.</li>
+<li>Speculation policy for loads is constrained by §14.</li>
+</ul>
+<h2 id="9-address-translation">9. Address translation</h2>
+<ul>
+<li>L1 I/D TLBs, shared L2 TLB, page-walk caches, hardware walker (parallel walks: parameter).</li>
+<li>ASID supported; VMID reserved (no H extension in 1.0).</li>
+<li>TLB shootdown via SBI IPI plus <code>sfence.vma</code>; hardware broadcast is not provided in 1.0.</li>
+</ul>
+<h2 id="10-coherence-and-cluster-topology">10. Coherence and cluster topology</h2>
+<ul>
+<li><strong>Product NUL-P is a coherent agent</strong> in the CPU cluster coherent domain (<code>SYSTEM_ARCHITECTURE.md</code> §4).</li>
+<li>Protocol (directory vs. snoop) and L3 organization: <strong>U-20</strong>.</li>
+<li>Cluster: the reference product has <strong>2 NUL-P cores</strong> per cluster (<code>SYSTEM_ARCHITECTURE.md</code> §4); 4 cores is a scaling-study parameter only. Cluster L3 slice; QoS classes defined at the fabric interface.</li>
+<li>NXD-1 contains no NUL-P; nothing here changes NXD-1.</li>
+</ul>
+<h2 id="11-power-and-clocking-aligned-to-power_architecturemd-22">11. Power and clocking (aligned to <code>POWER_ARCHITECTURE.md</code> §2.2)</h2>
+<ul>
+<li>NUL-P sits in <strong><code>PD_CPU_P</code></strong>, a <strong>domain-level</strong> (per-cluster) DVFS and power-gating domain.</li>
+<li>No per-core DVFS and no NUL-P retention state unless the domain table is revised (DR-14).</li>
+<li>Fine-grained clock gating (DR-07), operand isolation, banked register files and structure-level gating of large predictor/µop-cache arrays are in scope.</li>
+<li>Voltage-frequency pairs: <strong>U-09</strong>.</li>
+<li>Race-to-idle policy and energy telemetry counters exposed to firmware.</li>
+</ul>
+<h2 id="12-pmu-debug-and-trace">12. PMU, debug and trace</h2>
+<ul>
+<li>Zihpm + Sscofpmf: event set (cycles, instret, branch mispredicts, cache/TLB misses, stalls by class), 64-bit counters; counter overflow is signaled by the hart-local counter-overflow interrupt (LCOFI, not routed through PLIC), enabling <code>perf</code> sampling.</li>
+<li>RISC-V Debug 1.0: halt/resume, abstract commands, triggers (count: 4).</li>
+<li>Trace transport and encoding: U-24.</li>
+</ul>
+<h2 id="13-core-boundary-interfaces">13. Core boundary interfaces</h2>
+<ul>
+<li>Reset, clock, power-domain and isolation controls from NUL-EPM.</li>
+<li>Fabric port with per-request context and security metadata (<code>NUL-Fabric</code>).</li>
+<li>Interrupt inputs from PLIC; timer from CLINT-style mtime/mtimecmp.</li>
+<li>Debug module attachment, trace port, DFT ports.</li>
+</ul>
+<h2 id="14-speculation-security">14. Speculation security</h2>
+<ul>
+<li>Threat model: Spectre-class transient execution, cache and predictor side channels, cross-privilege and cross-context leakage.</li>
+<li>Required baseline: predictor/BTB state flush or partition on privilege and context switch; cache way or set partitioning option for secure contexts; no speculative forwarding across privilege boundary.</li>
+<li><strong>Speculation-barrier mechanism:</strong> RISC-V has no ratified speculation-barrier instruction, so NUL-P defines a documented software sequence: <code>fence</code>, then a write to a predictor-flush CSR in the vendor-defined CSR space, then <code>fence</code>. This adds no new instruction encodings. U-25 fixes the CSR address, semantics and cost. The CSR is implementation-defined and must be discoverable; a portable software fallback remains required.</li>
+<li>Final posture must be reconciled with <code>SECURITY_ARCHITECTURE.md</code> before any security claim. <strong>No security claim is made for NUL-P.</strong></li>
+</ul>
+<h2 id="15-ras">15. RAS</h2>
+<ul>
+<li>Parity on L1; SECDED ECC on L2/L3 and register files (register-file ECC vs. parity: U-26).</li>
+<li>Error reporting via local interrupts and status CSRs; cache scrub policy defined with NUL-EPM.</li>
+</ul>
+<h2 id="16-dft">16. DFT</h2>
+<ul>
+<li>Full scan, MBIST for all SRAMs, test wrappers, clock controllability for scan. Details with the physical-design plan.</li>
+</ul>
+<h2 id="17-evaluation-plan-phase-2-onward-after-approval">17. Evaluation plan (Phase 2 onward, after approval)</h2>
+<ol>
+<li>Functional model: scalar RV64GC golden model (Spike/Sail).</li>
+<li>Cycle model: parameterized OoO model (gem5 or custom); sweep width, ROB, caches, predictors, starting with NUL-P0.</li>
+<li>Energy model: per-structure tables from open-PDK data, labeled <strong>Modeled</strong>.</li>
+<li>Workloads: suite per <strong>U-16</strong> (e.g., Embench, CoreMark-Pro, STREAM, pointer-chasing, mixed traces).</li>
+<li>Baselines at equal node: CVA6, SonicBOOM, and a representative commercial client-class model from public data.</li>
+<li>Metrics (node-normalized): IPC, perf/W, perf/mm², energy per instruction, power density (W/mm²), temperature, mispredict-energy share.</li>
+<li>Evidence labels advance only with reproducible artifacts.</li>
+</ol>
+<h2 id="18-verification-strategy">18. Verification strategy</h2>
+<ul>
+<li>riscv-arch-test, riscv-tests; randomized co-simulation against the golden model (riscv-dv style).</li>
+<li><strong>Memory ordering:</strong> herd7 litmus tests, bounded model checking of ordering rules, randomized co-simulation. Full formal RVWMO proof is out of scope.</li>
+<li>Formal checks on privilege transitions and LSU invariants where tractable.</li>
+<li>Fabric deadlock proof is a CR-22 obligation that this document does not discharge.</li>
+</ul>
+<h2 id="19-next-step-on-approval">19. Next step on approval</h2>
+<p>Phase 2: NUL-P0 cycle and energy model alongside NUL-R/NUL-XE/NUL-D functional models. No NUL-P RTL until sweeps and U-19 justify a design point.</p>
+<h1 id="part-ii-unified-soc-accelerator-integration">Part II: Unified SoC Accelerator Integration</h1>
+<h2 id="1-goal">1. Goal</h2>
+<p>One open SoC family: CPU (NUL-P/E/R), tensor, dataflow, vector, GPU, media and security blocks sharing one memory system, one command interface, one power manager.</p>
+<h2 id="2-block-map-no-duplicate-engines">2. Block map (no duplicate engines)</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Requested</th>
+<th>NUL-X block</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CPU big/little</td>
+<td>NUL-P / NUL-E</td>
+<td>Addendum A</td>
+</tr>
+<tr>
+<td>TPU (dense matrix)</td>
+<td><strong>NUL-T</strong> (new): systolic/tensor array</td>
+<td>GEMM, conv, attention; INT8/FP8/BF16/FP16 (formats: U-31)</td>
+</tr>
+<tr>
+<td>NPU</td>
+<td><strong>NUL-T + NUL-D</strong> as a system-level "NPU"</td>
+<td>NPU is a name for the combination, not a third engine (DR-18)</td>
+</tr>
+<tr>
+<td>Irregular dataflow, DSP-like</td>
+<td>NUL-D (specified)</td>
+<td>guarded DAG v0.1</td>
+</tr>
+<tr>
+<td>SIMD/vector, DSP</td>
+<td>NUL-V (planned, Phase 4)</td>
+<td></td>
+</tr>
+<tr>
+<td>GPU</td>
+<td><strong>NUL-G</strong> (proposed)</td>
+<td>compute first, graphics later (DR-19)</td>
+</tr>
+<tr>
+<td>Video/ISP/display</td>
+<td><strong>NUL-M</strong> (new)</td>
+<td>encode/decode, ISP, display controller; AV1/VP9 first (open, royalty-free)</td>
+</tr>
+<tr>
+<td>Security</td>
+<td><strong>NUL-S</strong> (new)</td>
+<td>root of trust, secure boot, key store; product counterpart of CR-24, NXD-1 remains open</td>
+</tr>
+<tr>
+<td>Memory</td>
+<td>NUL-MC</td>
+<td>LPDDR/DDR controller, SLC</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Block-name reconciliation:</strong> Phase 1 defines <strong>NUL-N</strong> as the neural complex and <strong>NUL-G</strong> as the graphics/media complex. Part II proposes NUL-N = NUL-T + NUL-D and NUL-G = GPU with media moved to NUL-M. This is a re-partition requiring a <code>SYSTEM_ARCHITECTURE.md</code> revision; until approved, the Phase 1 names remain normative.</p>
+<h2 id="3-common-integration-contract">3. Common integration contract</h2>
+<ul>
+<li><strong>Command path:</strong> every accelerator is driven through <strong>NUL-XE</strong> (128-byte descriptor, 32-byte completion, per-context queues and address windows). No final NUL-XE instruction encodings (existing constraint). Class-specific payloads ride in descriptor opcodes defined per block. NUL-XE 1.0 defines the common descriptor/queue ABI, not block-specific opcodes; adding NUL-T/G/M/S classes requires a versioned NUL-XE revision or a registered class-extension table.</li>
+<li><strong>Memory:</strong> unified physical memory behind a shared system-level cache. CPU cluster is cache-coherent; accelerators are <strong>I/O-coherent or non-coherent via explicit sync</strong> (CPU coherence protocol: U-20; accelerator coherence mode: U-30; DR-20).</li>
+<li><strong>Isolation:</strong> an <strong>IOMMU/SMMU is required</strong> for every accelerator with DMA in the product SoC. This defines the product requirement that addresses CR-23. RISC-V IOMMU spec as baseline. NXD-1 CR-23 remains open.</li>
+<li><strong>Fabric:</strong> NUL-Fabric carries context ID and security metadata on every request; QoS classes per block.</li>
+<li><strong>Power:</strong> one power domain per block (<code>PD_T</code>, <code>PD_G</code>, <code>PD_M</code>, <code>PD_S</code>, etc.), domain-level DVFS and gating under NUL-EPM; table revision DR-21.</li>
+<li><strong>Interrupts:</strong> PLIC 1.0.0 (DR-13); AIA revisit in 1.1.</li>
+<li><strong>Software:</strong> single runtime and graph-compiler front end (MLIR-based, U-32); open driver model per block.</li>
+</ul>
+<h2 id="4-block-outlines-exploration-level">4. Block outlines (exploration level)</h2>
+<p><strong>NUL-T (tensor):</strong> parameterized MAC array (sweep 16x16 to 128x128), local SRAM scratchpad with double buffering, DMA descriptors submitted through NUL-XE (system DMA or a local DMA engine), sparsity and quantization support (U-31). Descriptor-driven; no instruction stream.</p>
+<p><strong>NUL-G (GPU):</strong> two-stage plan.
+- <em>G1, GPGPU:</em> RISC-V-based SIMT compute (Vortex-style ideas; build vs. adopt: U-33), OpenCL/Vulkan-compute target.
+- <em>G2, graphics:</em> tile-based raster, texture units, Vulkan via Mesa. Gated on G1 and team capacity; not required for the first unified tape-out candidate.</p>
+<p><strong>NUL-M (media):</strong> decode first (AV1, VP9, H.264 baseline), then encode, ISP, display. H.265/VVC deferred (patent pools; DR-22).</p>
+<p><strong>NUL-S (security):</strong> immutable boot ROM, measured/secure boot, key storage, crypto offload. Defines the product counterpart of CR-24; NXD-1 remains open. Required before any security claim.</p>
+<h2 id="5-constraints-and-honest-scoping">5. Constraints and honest scoping</h2>
+<ul>
+<li>Unified SoC area and power are <strong>not evaluated</strong>; U-34 requires per-block area/energy models before any integration decision.</li>
+<li>SKY130 can demonstrate methodology for small blocks only. A unified SoC is an advanced-node target, blocked on U-22.</li>
+<li>The software stack (compiler, runtime, drivers, Vulkan/OpenCL) is likely the largest effort, larger than RTL.</li>
+<li>Recommended build order: NUL-P0 model, then NUL-T, then NUL-S, then NUL-G1, then NUL-M, then NUL-G2.</li>
+</ul>
+<h2 id="6-phase-placement">6. Phase placement</h2>
+<ul>
+<li>Addendum review: this document, spec only.</li>
+<li>Phase 2: NUL-P0 and NUL-D baseline models first; a NUL-T model is a Phase 2b candidate after the NUL-XE class extension and U-29 work partition are defined. No RTL.</li>
+<li>Do not start Phase 2, RTL, compiler, floorplan or GDSII before Phase 1 and this addendum are approved.</li>
+</ul>
+<h1 id="part-iii-consolidated-registers">Part III: Consolidated Registers</h1>
+<h2 id="iii1-open-items">III.1 Open items</h2>
+<p>Phase 1 owns U-01..U-16. Part I owns U-17..U-27. Part II owns U-28..U-36. CR-22..CR-25 carry over from the consistency report.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Item</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>U-17</td>
+<td>Final open-source licenses and contribution model</td>
+</tr>
+<tr>
+<td>U-18</td>
+<td>Confirm PA width, cache-line/block size and PMP entry count against NUL-R64GC-1.0 and <code>MEMORY_ARCHITECTURE.md</code></td>
+</tr>
+<tr>
+<td>U-19</td>
+<td>Build vs. extend: evaluate SonicBOOM/XiangShan as starting point vs. clean-sheet RTL; <strong>resolve before freezing the profile</strong></td>
+</tr>
+<tr>
+<td>U-20</td>
+<td>Coherence protocol (directory vs. snoop) and L3 organization</td>
+</tr>
+<tr>
+<td>U-21</td>
+<td>Timing feasibility of wide rename/ROB on available nodes (needs §6 parameters)</td>
+</tr>
+<tr>
+<td>U-22</td>
+<td>Team, funding, PDK access (blocks advanced node)</td>
+</tr>
+<tr>
+<td>U-23</td>
+<td>L3 victim-fill policy</td>
+</tr>
+<tr>
+<td>U-24</td>
+<td>Trace transport and encoding</td>
+</tr>
+<tr>
+<td>U-25</td>
+<td>Predictor/BTB flush or partition mechanism</td>
+</tr>
+<tr>
+<td>U-26</td>
+<td>Register-file ECC vs. parity</td>
+</tr>
+<tr>
+<td>U-27</td>
+<td>NUL-V integration: separate vs. <code>NUL-P64GV</code></td>
+</tr>
+<tr>
+<td>U-28</td>
+<td>NUL-T array size and number format set</td>
+</tr>
+<tr>
+<td>U-29</td>
+<td>NUL-T vs. NUL-D work partition and compiler split</td>
+</tr>
+<tr>
+<td>U-30</td>
+<td>Accelerator coherence mode (I/O-coherent vs. non-coherent)</td>
+</tr>
+<tr>
+<td>U-31</td>
+<td>Quantization/sparsity formats</td>
+</tr>
+<tr>
+<td>U-32</td>
+<td>Compiler/runtime stack (MLIR-based) and driver model</td>
+</tr>
+<tr>
+<td>U-33</td>
+<td>NUL-G build vs. adopt (open SIMT GPU cores)</td>
+</tr>
+<tr>
+<td>U-34</td>
+<td>Per-block area/energy budgets for unified SoC</td>
+</tr>
+<tr>
+<td>U-35</td>
+<td>NUL-M codec scope and patent exposure</td>
+</tr>
+<tr>
+<td>U-36</td>
+<td>NUL-S root of trust design</td>
+</tr>
+<tr>
+<td>Carried</td>
+<td>CR-22..CR-25 from the consistency report</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="iii2-decision-records-to-add-to-decisionsmd">III.2 Decision records (to add to <code>DECISIONS.md</code>)</h2>
+<p>Phase 1 owns DR-01..DR-10. Part I owns DR-11..DR-17. Part II owns DR-18..DR-22.</p>
+<h3 id="part-i-decisions-dr-11dr-17">Part I decisions (DR-11..DR-17)</h3>
+<p><strong>DR-11: Open-source licensing</strong>
+- Context: program goal is an open CPU avoiding vendor lock-in.
+- Decision: Apache-2.0 or CERN-OHL-P for RTL; CC-BY-4.0 for docs (final choice U-17).
+- Alternatives: GPL-style copyleft; source-available.
+- Consequences: permissive reuse; limits upstream-code compatibility (check U-19).
+- Status: Proposed.</p>
+<p><strong>DR-12: Scalar NUL-P with separate NUL-V</strong>
+- Context: Phase 1 defines NUL-V as a separate vector complex.
+- Decision: <code>NUL-P64-1.0</code> has no RVV; <code>NUL-P64GV</code> reserved.
+- Alternatives: integrated RVV in NUL-P.
+- Consequences: smaller core, clean interface; vector perf depends on NUL-V.
+- Status: Proposed.</p>
+<p><strong>DR-13: PLIC for NUL-P 1.0, AIA deferred to 1.1</strong>
+- Context: DR-01 excludes AIA from NUL-R64GC-1.0; platform uses PLIC 1.0.0.
+- Decision: one interrupt architecture per SoC; revisit AIA for 1.1 together with NUL-R.
+- Alternatives: revise NUL-R and platform for AIA now.
+- Consequences: simpler, consistent; lower multi-core/virtualization scalability.
+- Status: Proposed.</p>
+<p><strong>DR-14: Cluster-level power domain</strong>
+- Context: <code>POWER_ARCHITECTURE.md</code> §2.2 defines <code>PD_CPU_P</code> at domain level; retention only for <code>PD_AON</code>, <code>PD_CPU_E</code>, <code>PD_MEM</code>.
+- Decision: per-cluster DVFS/gating; no per-core domains and no NUL-P retention.
+- Alternatives: per-core domains (requires domain-table revision).
+- Consequences: lower power-delivery complexity; coarser energy control.
+- Status: Proposed.</p>
+<p><strong>DR-15: Parameter governance</strong>
+- Context: §5 values are untested targets.
+- Decision: all microarchitecture values are exploration bounds; final values are set only by Phase 2 model results.
+- Alternatives: freeze values now.
+- Consequences: avoids premature commitment; delays RTL parameters.
+- Status: Proposed.</p>
+<p><strong>DR-16: Node-normalized evidence rule</strong>
+- Context: process node dominates cross-vendor comparisons.
+- Decision: every comparison is node-normalized and evidence-labeled; no superiority claim without Measured evidence.
+- Alternatives: absolute comparisons.
+- Consequences: defensible claims; weaker headline numbers.
+- Status: Proposed.</p>
+<p><strong>DR-17: Include Sscofpmf in <code>NUL-P64-1.0</code></strong>
+- Context: Linux <code>perf</code> sampling requires counter-overflow interrupts; polling is inadequate for a performance-core charter.
+- Decision: add ratified Sscofpmf; overflow via hart-local LCOFI.
+- Alternatives: polled overflow (Zihpm only), defer to 1.1.
+- Consequences: small CSR/interrupt cost; much better profiling. Must be reflected in the platform interrupt plan.
+- Status: Proposed.</p>
+<h3 id="part-ii-decisions-dr-18dr-22">Part II decisions (DR-18..DR-22)</h3>
+<p><strong>DR-18: NPU is NUL-T plus NUL-D, not a separate engine.</strong>
+- Context: avoid duplicate matrix hardware; Phase 1 leaves NUL-N unspecified.
+- Decision: one tensor engine (NUL-T) and the existing dataflow complex (NUL-D) form the NPU. NUL-N is retired as a separate block.
+- Alternatives: separate NPU and TPU blocks; keep NUL-N as a third engine.
+- Consequences: less area and a shared compiler, but requires a <code>SYSTEM_ARCHITECTURE.md</code> rename and a NUL-T/NUL-D work partition (U-29).
+- Status: Proposed.</p>
+<p><strong>DR-19: GPU delivered in two stages (G1 compute, G2 graphics).</strong>
+- Context: the graphics software stack is very large. Phase 1 defines NUL-G as a graphics/media complex; this decision narrows NUL-G to GPU and moves media to NUL-M, requiring a <code>SYSTEM_ARCHITECTURE.md</code> revision.
+- Decision: build G1 SIMT compute first; G2 graphics is gated on G1 and team capacity and is not required for the first unified tape-out candidate.
+- Alternatives: full graphics GPU at once; no GPU.
+- Consequences: earlier useful compute block; graphics delayed. U-33 decides build vs. adopt.
+- Status: Proposed.</p>
+<p><strong>DR-20: Unified accelerator contract: NUL-XE command path, IOMMU isolation, and explicit coherence.</strong>
+- Context: one command and memory model is required for a unified SoC; full hardware coherence for every accelerator is expensive.
+- Decision: every DMA-capable accelerator is driven through NUL-XE and protected by an IOMMU. The CPU cluster is coherent; accelerators are I/O-coherent or non-coherent with explicit synchronization. New accelerator classes require a versioned NUL-XE revision.
+- Alternatives: full coherence for all blocks; per-block command interfaces; no IOMMU.
+- Consequences: simpler verification and explicit sync cost; NUL-XE and IOMMU architecture work is required. Does not close CR-23 for NXD-1.
+- Status: Proposed.</p>
+<p><strong>DR-21: One power domain per accelerator block; domain-level DVFS only.</strong>
+- Context: the Phase 1 power table has CPU, GPU, NPU, fabric, memory, and I/O domains, not per-block accelerator domains.
+- Decision: add <code>PD_T</code>, <code>PD_G</code>, <code>PD_M</code>, <code>PD_S</code> and related domains; use domain-level DVFS and gating. Requires a <code>POWER_ARCHITECTURE.md</code> table revision.
+- Alternatives: share existing <code>PD_NPU</code>/<code>PD_GPU</code> domains; per-core DVFS.
+- Consequences: independent block power control; more domain crossings and isolation verification.
+- Status: Proposed.</p>
+<p><strong>DR-22: Royalty-free codecs first (AV1/VP9); patent-pool codecs deferred.</strong>
+- Context: media codec patent exposure is a program risk.
+- Decision: implement AV1 and VP9 decode first, with H.264 baseline as a compatibility target; defer H.265/VVC. Legal review is U-35.
+- Alternatives: H.265/VVC first; no media block.
+- Consequences: lower patent risk and a codec coverage gap.
+- Status: Proposed.</p></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

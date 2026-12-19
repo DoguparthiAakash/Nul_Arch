@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>L6: Physical (chip) view: cells and mask layers: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../../../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../../../index.html">Overview</a><a href="../../../architecture.html">Architecture</a><a href="../../../isa.html">ISA</a><a href="../../../resilience.html">Resilience</a><a href="../../../silicon.html">Silicon</a><a href="../../../verification.html">Verification</a><a href="../../../roadmap.html">Roadmap</a><a href="../../../docs/index.html" aria-current=page>Docs</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../../../docs/index.html">All documents</a></p><h1 id="l6-physical-chip-view-cells-and-mask-layers">L6: Physical (chip) view: cells and mask layers</h1>
+<p>What this is: the synthesized core placed with the <strong>real SKY130 HD standard-cell
+layouts</strong> (GDS polygons), so you can see the design at mask-layer level. Cell
+area of the placed block equals the synthesis area exactly (5,497 um^2
+at XLEN=8, 21,840 um^2 at XLEN=32), which cross-checks the PDK geometry
+against the liberty data.</p>
+<h2 id="floorplan-coloured-by-function">Floorplan, coloured by function</h2>
+<p><img alt="XLEN=8 floorplan" src="../../../assets/img/floorplan_xlen8.png" /></p>
+<p>The 64 register-file flops (red) take the top of the block; the read-port
+multiplexers (orange) sit next to them; ALU, decode and PC logic fill the rest.
+XLEN=32 version: <a href="https://github.com/DoguparthiAakash/Nul_Arch/blob/main/docs/architecture/images/floorplan_xlen32.png">floorplan_xlen32.png</a>.</p>
+<h2 id="zoom-standard-cell-region-about-22-x-16-um">Zoom: standard-cell region (about 22 x 16 um)</h2>
+<p><img alt="region" src="../../../assets/img/layers_region_20um.png" /></p>
+<h2 id="zoom-a-single-flip-flop-and-a-nand2-neighbourhood">Zoom: a single flip-flop and a NAND2 neighbourhood</h2>
+<p><img alt="flip-flop" src="../../../assets/img/layers_flipflop_cell.png" />
+<img alt="nand2 area" src="../../../assets/img/layers_nand2_cell.png" /></p>
+<p>Reading the layer colours: <strong>red vertical stripes = polysilicon gates</strong>, green
+= diffusion (a gate crossing diffusion is a transistor), black squares =
+contacts, orange outline = local interconnect (li1), blue = metal 1 (power
+rails run horizontally), pale green/hatched = n-well.</p>
+<h2 id="what-this-is-not-read-before-relating-it-to-manufacturing">What this is NOT (read before relating it to manufacturing)</h2>
+<ul>
+<li>Placed but <strong>unrouted</strong>: cells are not wired to each other, there is no
+  clock tree, no power grid beyond cell rails, no tap/fill cells, no I/O ring.</li>
+<li>Rows are packed with no whitespace, so the block size is bare cell area, not
+  a floorplan (a routed design needs roughly 2x or more).</li>
+<li>No DRC, LVS, timing, or power check has been run <strong>on this placed view</strong>. A
+  separate routed run exists in CI (OpenLane, DRC/LVS clean for the 8-bit core;
+  see <code>NXD0_PROTOTYPE.md</code> section 6), but this picture is not it. <strong>This view is
+  not mask data.</strong></li>
+<li>Lithography machines (ASML scanners) are not designed from this file. The
+  chip-design hand-off is a verified, routed, DRC/LVS-clean GDSII/OASIS to a
+  foundry, which does mask making and exposure. Getting there needs the
+  back-end flow in <code>prototype/openlane/</code> (not runnable in this workspace).</li>
+</ul>
+<p>Files: <code>prototype/layout/nulmini_8_placed_unrouted.gds</code> (open with KLayout),
+<code>..._32_...gds</code>, the placement JSON files, <code>place_view.py</code>, <code>render_view.py</code>,
+<code>render_floorplan.py</code>. Needs <code>pip install klayout matplotlib</code> and the SKY130 HD
+cell GDS from the OpenROAD-flow-scripts sky130hd platform.</p></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../../verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

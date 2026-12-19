@@ -1,0 +1,1086 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NUL-X interface specification: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../../index.html">Overview</a><a href="../../architecture.html">Architecture</a><a href="../../isa.html">ISA</a><a href="../../resilience.html">Resilience</a><a href="../../silicon.html">Silicon</a><a href="../../verification.html">Verification</a><a href="../../roadmap.html">Roadmap</a><a href="../../docs/index.html" aria-current=page>Docs</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../../docs/index.html">All documents</a></p><h1 id="nul-x-interface-specification">NUL-X interface specification</h1>
+<p>Revision 1.0, 2026-12-02.</p>
+<p>This document defines the common signal conventions and the block-level
+interfaces of NUL-X. Every interface has a clock, reset, protocol, latency
+expectation, backpressure rule, error path, interrupt path, power behaviour,
+security metadata, and verification requirement.</p>
+<p>No block may assume a signal or ordering that is not defined here or in its
+block specification.</p>
+<h2 id="1-common-conventions">1. Common conventions</h2>
+<h3 id="11-clock-and-reset">1.1 Clock and reset</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Signal</th>
+<th>Direction</th>
+<th style="text-align: right;">Width</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>clk_i</code></td>
+<td>Input</td>
+<td style="text-align: right;">1</td>
+<td>Block clock</td>
+</tr>
+<tr>
+<td><code>rst_ni</code></td>
+<td>Input</td>
+<td style="text-align: right;">1</td>
+<td>Asynchronous assert, synchronous de-assert, active low</td>
+</tr>
+<tr>
+<td><code>clk_en_i</code></td>
+<td>Input</td>
+<td style="text-align: right;">1</td>
+<td>Clock enable from EPM; 0 gates the block clock</td>
+</tr>
+<tr>
+<td><code>pwr_ok_i</code></td>
+<td>Input</td>
+<td style="text-align: right;">1</td>
+<td>Power domain is stable</td>
+</tr>
+<tr>
+<td><code>isolate_i</code></td>
+<td>Input</td>
+<td style="text-align: right;">1</td>
+<td>Outputs are isolated; block must not drive the fabric</td>
+</tr>
+<tr>
+<td><code>retain_i</code></td>
+<td>Input</td>
+<td style="text-align: right;">1</td>
+<td>Retain state across a power transition (product only)</td>
+</tr>
+<tr>
+<td><code>test_mode_i</code></td>
+<td>Input</td>
+<td style="text-align: right;">1</td>
+<td>Test mode; disables normal security checks only under test</td>
+</tr>
+<tr>
+<td><code>scan_en_i</code></td>
+<td>Input</td>
+<td style="text-align: right;">1</td>
+<td>Scan enable (Phase 7 DFT)</td>
+</tr>
+</tbody>
+</table></div>
+<p>A block must not emit <code>valid</code> while <code>rst_ni=0</code>, <code>pwr_ok_i=0</code>, or
+<code>isolate_i=1</code>. A block must tolerate <code>clk_en_i=0</code> without losing architectural
+state unless it is being power-gated.</p>
+<h3 id="12-validready">1.2 Valid/ready</h3>
+<ul>
+<li><code>valid</code> is asserted by the sender and held until <code>ready</code>.</li>
+<li><code>ready</code> may be asserted independently.</li>
+<li>Payload is stable while <code>valid=1</code> and <code>ready=0</code>.</li>
+<li>A transfer occurs when <code>valid=1</code> and <code>ready=1</code>.</li>
+<li>A receiver must not assert <code>ready</code> for a response it cannot store.</li>
+<li>A sender must not wait for a response before accepting a new request unless
+  its outstanding limit is reached.</li>
+</ul>
+<h3 id="13-fault-and-error">1.3 Fault and error</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Signal</th>
+<th>Direction</th>
+<th style="text-align: right;">Width</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>fault_valid_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">1</td>
+<td>A fault event is valid</td>
+</tr>
+<tr>
+<td><code>fault_code_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">16</td>
+<td>Fault code</td>
+</tr>
+<tr>
+<td><code>fault_info_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">32</td>
+<td>Block-specific detail</td>
+</tr>
+<tr>
+<td><code>fault_ready_i</code></td>
+<td>Input</td>
+<td style="text-align: right;">1</td>
+<td>Fault record accepted</td>
+</tr>
+<tr>
+<td><code>fatal_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">1</td>
+<td>Unrecoverable fault</td>
+</tr>
+</tbody>
+</table></div>
+<p>A fault event is a single-cycle pulse or a valid/ready record, as specified by
+the block. A fatal fault must reach the EPM and NUL-R error path.</p>
+<h3 id="14-interrupts">1.4 Interrupts</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Signal</th>
+<th>Direction</th>
+<th style="text-align: right;">Width</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>irq_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">1</td>
+<td>Level-sensitive interrupt</td>
+</tr>
+<tr>
+<td><code>irq_ack_i</code></td>
+<td>Input</td>
+<td style="text-align: right;">1</td>
+<td>Controller has claimed the interrupt</td>
+</tr>
+<tr>
+<td><code>irq_id_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">8</td>
+<td>Source ID where needed</td>
+</tr>
+</tbody>
+</table></div>
+<p>An interrupt source remains asserted until its cause is cleared. A controller
+must not lose an interrupt that asserts while masked; it becomes pending.</p>
+<h3 id="15-security-metadata">1.5 Security metadata</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Signal</th>
+<th>Direction</th>
+<th style="text-align: right;">Width</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>priv_i</code></td>
+<td>Input</td>
+<td style="text-align: right;">2</td>
+<td>0=U, 1=S, 2=M, 3=secure</td>
+</tr>
+<tr>
+<td><code>sec_domain_i</code></td>
+<td>Input</td>
+<td style="text-align: right;">8</td>
+<td>Security domain</td>
+</tr>
+<tr>
+<td><code>secure_boot_done_i</code></td>
+<td>Input</td>
+<td style="text-align: right;">1</td>
+<td>Boot chain completed</td>
+</tr>
+<tr>
+<td><code>debug_auth_i</code></td>
+<td>Input</td>
+<td style="text-align: right;">1</td>
+<td>Debug is authenticated</td>
+</tr>
+<tr>
+<td><code>access_fault_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">1</td>
+<td>Security violation detected</td>
+</tr>
+</tbody>
+</table></div>
+<p>Metadata travels with a request. The receiver enforces it; the sender does not
+self-authorize.</p>
+<h3 id="16-power-quiesce">1.6 Power quiesce</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Signal</th>
+<th>Direction</th>
+<th style="text-align: right;">Width</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>quiesce_req_i</code></td>
+<td>Input</td>
+<td style="text-align: right;">1</td>
+<td>Stop accepting new work and drain</td>
+</tr>
+<tr>
+<td><code>quiesce_ack_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">1</td>
+<td>Block is idle and safe to gate/isolate</td>
+</tr>
+<tr>
+<td><code>idle_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">1</td>
+<td>No outstanding work</td>
+</tr>
+<tr>
+<td><code>pwr_state_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">2</td>
+<td>0=off, 1=on, 2=retained, 3=transition</td>
+</tr>
+</tbody>
+</table></div>
+<p>A block must assert <code>quiesce_ack_o</code> only when it has no outstanding requests,
+responses, or internal state that would be lost.</p>
+<h2 id="2-nul-fabric-master-interface">2. NUL-Fabric master interface</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Signal</th>
+<th>Direction</th>
+<th style="text-align: right;">Width</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>m_req_valid_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">1</td>
+<td>Request valid</td>
+</tr>
+<tr>
+<td><code>m_req_ready_i</code></td>
+<td>Input</td>
+<td style="text-align: right;">1</td>
+<td>Slave/crossbar ready</td>
+</tr>
+<tr>
+<td><code>m_req_addr_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">32/64</td>
+<td>Byte address</td>
+</tr>
+<tr>
+<td><code>m_req_write_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">1</td>
+<td>1=write</td>
+</tr>
+<tr>
+<td><code>m_req_wdata_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">64</td>
+<td>Write data</td>
+</tr>
+<tr>
+<td><code>m_req_wstrb_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">8</td>
+<td>Byte enables</td>
+</tr>
+<tr>
+<td><code>m_req_id_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">4/8</td>
+<td>Transaction ID</td>
+</tr>
+<tr>
+<td><code>m_req_len_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">8</td>
+<td>Beats minus one</td>
+</tr>
+<tr>
+<td><code>m_req_qos_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">2/3</td>
+<td>QoS</td>
+</tr>
+<tr>
+<td><code>m_req_ctx_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">4/8</td>
+<td>NUL-XE context; 0 for non-XE masters</td>
+</tr>
+<tr>
+<td><code>m_req_sec_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">8</td>
+<td>Security domain</td>
+</tr>
+<tr>
+<td><code>m_req_priv_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">2</td>
+<td>Privilege</td>
+</tr>
+<tr>
+<td><code>m_req_cache_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">2/3</td>
+<td>Cacheability</td>
+</tr>
+<tr>
+<td><code>m_rsp_valid_i</code></td>
+<td>Input</td>
+<td style="text-align: right;">1</td>
+<td>Response valid</td>
+</tr>
+<tr>
+<td><code>m_rsp_ready_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">1</td>
+<td>Master can accept</td>
+</tr>
+<tr>
+<td><code>m_rsp_rdata_i</code></td>
+<td>Input</td>
+<td style="text-align: right;">64</td>
+<td>Read data</td>
+</tr>
+<tr>
+<td><code>m_rsp_id_i</code></td>
+<td>Input</td>
+<td style="text-align: right;">4/8</td>
+<td>Matching ID</td>
+</tr>
+<tr>
+<td><code>m_rsp_status_i</code></td>
+<td>Input</td>
+<td style="text-align: right;">2</td>
+<td>OKAY/SLVERR/DECERR</td>
+</tr>
+<tr>
+<td><code>m_rsp_last_i</code></td>
+<td>Input</td>
+<td style="text-align: right;">1</td>
+<td>Last beat</td>
+</tr>
+</tbody>
+</table></div>
+<p>A master must not issue a request with an ID that is still outstanding. A
+master must accept every response it is offered when <code>m_rsp_ready_o=1</code>.</p>
+<h2 id="3-nul-fabric-slave-interface">3. NUL-Fabric slave interface</h2>
+<p>The slave interface is the mirror of the master interface:</p>
+<ul>
+<li><code>s_req_valid_i</code>, <code>s_req_ready_o</code>, <code>s_req_*</code>,</li>
+<li><code>s_rsp_valid_o</code>, <code>s_rsp_ready_i</code>, <code>s_rsp_*</code>.</li>
+</ul>
+<p>A slave must return exactly one response per request. A slave must not assert
+<code>s_rsp_valid_o</code> without a request. A slave may backpressure requests
+indefinitely but must not deadlock the response channel.</p>
+<h2 id="4-nul-r-subsystem-interface">4. NUL-R subsystem interface</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Signal</th>
+<th>Direction</th>
+<th style="text-align: right;">Width</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>clk_i</code>, <code>rst_ni</code></td>
+<td>Input</td>
+<td style="text-align: right;">1</td>
+<td>Core clock/reset</td>
+</tr>
+<tr>
+<td><code>boot_addr_i</code></td>
+<td>Input</td>
+<td style="text-align: right;">64</td>
+<td>Reset vector</td>
+</tr>
+<tr>
+<td><code>hart_id_i</code></td>
+<td>Input</td>
+<td style="text-align: right;">64</td>
+<td>0</td>
+</tr>
+<tr>
+<td><code>time_i</code></td>
+<td>Input</td>
+<td style="text-align: right;">64</td>
+<td>CLINT time</td>
+</tr>
+<tr>
+<td><code>irq_m_ext_i</code></td>
+<td>Input</td>
+<td style="text-align: right;">1</td>
+<td>Machine external</td>
+</tr>
+<tr>
+<td><code>irq_m_timer_i</code></td>
+<td>Input</td>
+<td style="text-align: right;">1</td>
+<td>Machine timer</td>
+</tr>
+<tr>
+<td><code>irq_m_soft_i</code></td>
+<td>Input</td>
+<td style="text-align: right;">1</td>
+<td>Machine software</td>
+</tr>
+<tr>
+<td><code>irq_s_ext_i</code></td>
+<td>Input</td>
+<td style="text-align: right;">1</td>
+<td>Supervisor external</td>
+</tr>
+<tr>
+<td><code>irq_s_timer_i</code></td>
+<td>Input</td>
+<td style="text-align: right;">1</td>
+<td>Supervisor timer</td>
+</tr>
+<tr>
+<td><code>irq_s_soft_i</code></td>
+<td>Input</td>
+<td style="text-align: right;">1</td>
+<td>Supervisor software</td>
+</tr>
+<tr>
+<td><code>debug_req_i</code></td>
+<td>Input</td>
+<td style="text-align: right;">1</td>
+<td>Debug request</td>
+</tr>
+<tr>
+<td><code>debug_auth_i</code></td>
+<td>Input</td>
+<td style="text-align: right;">1</td>
+<td>Debug authenticated</td>
+</tr>
+<tr>
+<td><code>debug_rsp_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">1</td>
+<td>Debug response</td>
+</tr>
+<tr>
+<td><code>m_*</code></td>
+<td>Both</td>
+<td style="text-align: right;">—</td>
+<td>Fabric master</td>
+</tr>
+<tr>
+<td><code>fault_*</code></td>
+<td>Output</td>
+<td style="text-align: right;">—</td>
+<td>Fault event</td>
+</tr>
+<tr>
+<td><code>wfi_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">1</td>
+<td>Core is in WFI</td>
+</tr>
+<tr>
+<td><code>idle_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">1</td>
+<td>No outstanding transactions</td>
+</tr>
+<tr>
+<td><code>quiesce_req_i</code> / <code>quiesce_ack_o</code></td>
+<td>Input/Output</td>
+<td style="text-align: right;">1</td>
+<td>Power quiesce</td>
+</tr>
+</tbody>
+</table></div>
+<p>Latency: the core may stall on instruction or data memory. The wrapper must
+not assume a fixed latency. Backpressure: the fabric may hold <code>ready</code> low
+indefinitely. Error: a fabric error becomes a load/store access fault.</p>
+<h2 id="5-nul-e0-interface">5. NUL-E0 interface</h2>
+<p>Same as NUL-R minus MMU/FPU/debug signals:</p>
+<ul>
+<li><code>boot_addr_i</code>, <code>time_i</code>, <code>irq_m_timer_i</code>, <code>irq_m_soft_i</code>,</li>
+<li>fabric master,</li>
+<li><code>fault_*</code>, <code>idle_o</code>, <code>quiesce_*</code>,</li>
+<li><code>reset_i</code> from EPM.</li>
+</ul>
+<p>NUL-E0 has no PLIC context and no external interrupt in NXD-1.</p>
+<h2 id="6-nul-xe-interface">6. NUL-XE interface</h2>
+<h3 id="61-register-slave">6.1 Register slave</h3>
+<p>The NUL-XE register block is a fabric slave at <code>0x1002_0000</code>. It accepts
+32-bit reads/writes, returns <code>SLVERR</code> for invalid access, and never blocks the
+fabric indefinitely.</p>
+<h3 id="62-descriptor-master">6.2 Descriptor master</h3>
+<p>NUL-XE has a fabric master for:</p>
+<ul>
+<li>descriptor fetch (128-byte reads),</li>
+<li>dependency list reads,</li>
+<li>completion writes (32-byte writes),</li>
+<li>optional graph metadata reads.</li>
+</ul>
+<p>The master uses the same NUL-Fabric protocol. Descriptor fetch may be split
+into 16 64-bit beats; the command processor must tolerate interleaving with
+other masters.</p>
+<h3 id="63-engine-command-interface">6.3 Engine command interface</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Signal</th>
+<th>Direction</th>
+<th style="text-align: right;">Width</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cmd_valid_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">1</td>
+<td>Command valid</td>
+</tr>
+<tr>
+<td><code>cmd_ready_i</code></td>
+<td>Input</td>
+<td style="text-align: right;">1</td>
+<td>Engine ready</td>
+</tr>
+<tr>
+<td><code>cmd_class_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">8</td>
+<td>NUL-XE class</td>
+</tr>
+<tr>
+<td><code>cmd_opcode_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">8</td>
+<td>Opcode</td>
+</tr>
+<tr>
+<td><code>cmd_descriptor_id_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">64</td>
+<td>Descriptor ID</td>
+</tr>
+<tr>
+<td><code>cmd_graph_addr_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">64</td>
+<td>Graph address for NDP</td>
+</tr>
+<tr>
+<td><code>cmd_completion_addr_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">64</td>
+<td>Completion address</td>
+</tr>
+<tr>
+<td><code>cmd_context_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">16</td>
+<td>Context</td>
+</tr>
+<tr>
+<td><code>cmd_engine_mask_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">32</td>
+<td>Target engines</td>
+</tr>
+<tr>
+<td><code>cmd_done_i</code></td>
+<td>Input</td>
+<td style="text-align: right;">1</td>
+<td>Engine completed</td>
+</tr>
+<tr>
+<td><code>cmd_status_i</code></td>
+<td>Input</td>
+<td style="text-align: right;">16</td>
+<td>Completion status</td>
+</tr>
+<tr>
+<td><code>cmd_fault_i</code></td>
+<td>Input</td>
+<td style="text-align: right;">32</td>
+<td>Fault detail</td>
+</tr>
+</tbody>
+</table></div>
+<p>The command interface is a simple valid/ready transfer. A command is accepted
+only when the engine can guarantee a completion or fault response.</p>
+<h3 id="64-interrupts">6.4 Interrupts</h3>
+<ul>
+<li><code>irq_completion_o</code>: level-sensitive, set when a completion record is
+  published and <code>COMPLETION_IRQ</code> or CQ threshold is active.</li>
+<li><code>irq_error_o</code>: level-sensitive, set on any fault record.</li>
+<li>Both are cleared by the handler through the register block.</li>
+</ul>
+<h3 id="65-power">6.5 Power</h3>
+<ul>
+<li><code>idle_o</code> when no descriptor is in flight.</li>
+<li><code>quiesce_req_i</code> stops new doorbells and drains.</li>
+<li><code>quiesce_ack_o</code> when all queues are quiescent.</li>
+</ul>
+<h2 id="7-nul-d-interface">7. NUL-D interface</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Signal</th>
+<th>Direction</th>
+<th style="text-align: right;">Width</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cmd_*</code></td>
+<td>Input</td>
+<td style="text-align: right;">—</td>
+<td>From NUL-XE</td>
+</tr>
+<tr>
+<td><code>m_*</code></td>
+<td>Both</td>
+<td style="text-align: right;">—</td>
+<td>Fabric master</td>
+</tr>
+<tr>
+<td><code>done_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">1</td>
+<td>Graph completed</td>
+</tr>
+<tr>
+<td><code>status_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">16</td>
+<td>Completion status</td>
+</tr>
+<tr>
+<td><code>fault_*</code></td>
+<td>Output</td>
+<td style="text-align: right;">—</td>
+<td>Fault event</td>
+</tr>
+<tr>
+<td><code>perf_*</code></td>
+<td>Output</td>
+<td style="text-align: right;">—</td>
+<td>Counters</td>
+</tr>
+<tr>
+<td><code>idle_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">1</td>
+<td>No active graph</td>
+</tr>
+<tr>
+<td><code>quiesce_*</code></td>
+<td>Both</td>
+<td style="text-align: right;">1</td>
+<td>Power quiesce</td>
+</tr>
+</tbody>
+</table></div>
+<p>NUL-XE validates the graph header, tables, config blocks, and completion address
+against the context windows before issuing <code>cmd_*</code>; NUL-D does not receive window
+registers and is not the isolation boundary.</p>
+<p>NUL-D does not take interrupts. It reports through NUL-XE completion records.</p>
+<h2 id="8-dma-interface">8. DMA interface</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Signal</th>
+<th>Direction</th>
+<th style="text-align: right;">Width</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>reg_*</code></td>
+<td>Both</td>
+<td style="text-align: right;">—</td>
+<td>Register slave at <code>0x1006_0000</code></td>
+</tr>
+<tr>
+<td><code>m_*</code></td>
+<td>Both</td>
+<td style="text-align: right;">—</td>
+<td>Fabric master</td>
+</tr>
+<tr>
+<td><code>cmd_*</code></td>
+<td>Input</td>
+<td style="text-align: right;">—</td>
+<td>NMT command from NUL-XE</td>
+</tr>
+<tr>
+<td><code>done_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">1</td>
+<td>Transfer complete</td>
+</tr>
+<tr>
+<td><code>error_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">1</td>
+<td>Transfer error</td>
+</tr>
+<tr>
+<td><code>irq_done_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">1</td>
+<td>Completion interrupt</td>
+</tr>
+<tr>
+<td><code>irq_error_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">1</td>
+<td>Error interrupt</td>
+</tr>
+<tr>
+<td><code>idle_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">1</td>
+<td>No active channel</td>
+</tr>
+<tr>
+<td><code>quiesce_*</code></td>
+<td>Both</td>
+<td style="text-align: right;">1</td>
+<td>Power quiesce</td>
+</tr>
+</tbody>
+</table></div>
+<p>A DMA channel must not start a transfer until its descriptor has been validated
+against the context window.</p>
+<h2 id="9-memory-interface">9. Memory interface</h2>
+<p>SRAM and ROM slaves use the NUL-Fabric slave interface. Additional signals:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Signal</th>
+<th>Direction</th>
+<th style="text-align: right;">Width</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ecc_corrected_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">1</td>
+<td>Corrected error</td>
+</tr>
+<tr>
+<td><code>ecc_uncorrected_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">1</td>
+<td>Uncorrectable error</td>
+</tr>
+<tr>
+<td><code>ecc_addr_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">32/64</td>
+<td>Error address</td>
+</tr>
+<tr>
+<td><code>ecc_syndrome_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">8</td>
+<td>Syndrome</td>
+</tr>
+</tbody>
+</table></div>
+<p>An uncorrectable error returns <code>SLVERR</code> and raises a fault. A corrected error
+returns <code>OKAY</code> and increments a counter.</p>
+<h2 id="10-epm-interface">10. EPM interface</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Signal</th>
+<th>Direction</th>
+<th style="text-align: right;">Width</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>reg_*</code></td>
+<td>Both</td>
+<td style="text-align: right;">—</td>
+<td>Register slave</td>
+</tr>
+<tr>
+<td><code>clk_en_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">N</td>
+<td>Per-block clock enables</td>
+</tr>
+<tr>
+<td><code>pwr_req_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">N</td>
+<td>Per-domain power requests</td>
+</tr>
+<tr>
+<td><code>pwr_ack_i</code></td>
+<td>Input</td>
+<td style="text-align: right;">N</td>
+<td>Power state acknowledged</td>
+</tr>
+<tr>
+<td><code>quiesce_req_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">N</td>
+<td>Per-block quiesce</td>
+</tr>
+<tr>
+<td><code>quiesce_ack_i</code></td>
+<td>Input</td>
+<td style="text-align: right;">N</td>
+<td>Per-block quiesce</td>
+</tr>
+<tr>
+<td><code>reset_ctrl_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">N</td>
+<td>Per-block reset</td>
+</tr>
+<tr>
+<td><code>thermal_i</code></td>
+<td>Input</td>
+<td style="text-align: right;">—</td>
+<td>Temperature sensor</td>
+</tr>
+<tr>
+<td><code>fault_*</code></td>
+<td>Output</td>
+<td style="text-align: right;">—</td>
+<td>Fault event</td>
+</tr>
+<tr>
+<td><code>irq_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">1</td>
+<td>Thermal/error interrupt</td>
+</tr>
+</tbody>
+</table></div>
+<p>The EPM must not remove a clock or power until the corresponding quiesce
+acknowledgement is received.</p>
+<h2 id="11-clint-and-plic-interfaces">11. CLINT and PLIC interfaces</h2>
+<p>CLINT:</p>
+<ul>
+<li>register slave,</li>
+<li><code>mtime_i</code> or internal counter,</li>
+<li><code>irq_m_timer_o</code>, <code>irq_m_soft_o</code>, <code>irq_s_timer_o</code>, <code>irq_s_soft_o</code>.</li>
+</ul>
+<p>PLIC:</p>
+<ul>
+<li>register slave,</li>
+<li><code>irq_src_i[31:0]</code>,</li>
+<li><code>irq_m_ext_o</code>, <code>irq_s_ext_o</code>,</li>
+<li>claim/complete handshake through registers.</li>
+</ul>
+<p>Interrupt sources are level-sensitive. A source that remains asserted after
+completion re-pends.</p>
+<p>NXD-1 PLIC source assignment:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th style="text-align: right;">Source</th>
+<th>Source</th>
+<th>Destination</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">1</td>
+<td>UART</td>
+<td>NUL-R M/S</td>
+</tr>
+<tr>
+<td style="text-align: right;">2</td>
+<td>NUL-XE completion</td>
+<td>NUL-R M/S</td>
+</tr>
+<tr>
+<td style="text-align: right;">3</td>
+<td>NUL-XE error</td>
+<td>NUL-R M</td>
+</tr>
+<tr>
+<td style="text-align: right;">4</td>
+<td>DMA completion</td>
+<td>NUL-R M/S</td>
+</tr>
+<tr>
+<td style="text-align: right;">5</td>
+<td>DMA error</td>
+<td>NUL-R M</td>
+</tr>
+<tr>
+<td style="text-align: right;">6</td>
+<td>EPM thermal (optional)</td>
+<td>NUL-R M</td>
+</tr>
+<tr>
+<td style="text-align: right;">7</td>
+<td>EPM error</td>
+<td>NUL-R M</td>
+</tr>
+<tr>
+<td style="text-align: right;">8</td>
+<td>NUL-D fatal hardware error</td>
+<td>NUL-R M</td>
+</tr>
+<tr>
+<td style="text-align: right;">9-31</td>
+<td>Reserved</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<p>A NUL-D descriptor or graph error is reported through the NUL-XE error source
+(3). Source 8 is reserved for a fatal NUL-D hardware error that cannot be
+reported through a completion record.</p>
+<h2 id="12-debug-interface">12. Debug interface</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Signal</th>
+<th>Direction</th>
+<th style="text-align: right;">Width</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>jtag_tck_i</code>, <code>jtag_tms_i</code>, <code>jtag_tdi_i</code>, <code>jtag_tdo_o</code></td>
+<td>Both</td>
+<td style="text-align: right;">1</td>
+<td>JTAG</td>
+</tr>
+<tr>
+<td><code>debug_auth_i</code></td>
+<td>Input</td>
+<td style="text-align: right;">1</td>
+<td>Debug lock state</td>
+</tr>
+<tr>
+<td><code>debug_req_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">1</td>
+<td>Request to NUL-R</td>
+</tr>
+<tr>
+<td><code>debug_rsp_i</code></td>
+<td>Input</td>
+<td style="text-align: right;">1</td>
+<td>Response</td>
+</tr>
+<tr>
+<td><code>trace_valid_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">1</td>
+<td>Trace record valid</td>
+</tr>
+<tr>
+<td><code>trace_data_o</code></td>
+<td>Output</td>
+<td style="text-align: right;">64</td>
+<td>Trace payload</td>
+</tr>
+<tr>
+<td><code>trace_ready_i</code></td>
+<td>Input</td>
+<td style="text-align: right;">1</td>
+<td>Trace sink ready</td>
+</tr>
+</tbody>
+</table></div>
+<p>Debug accesses are subject to PMP and context windows. A locked debug port must
+not drive <code>debug_req_o</code>.</p>
+<p>Trace is optional. If the selected NUL-R implementation has no trace interface,
+<code>trace_valid_o</code> is tied low and <code>trace_data_o</code> is zero; trace is then
+simulation-only.</p>
+<h2 id="13-latency-and-backpressure-expectations">13. Latency and backpressure expectations</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Expectation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NUL-R to private SRAM</td>
+<td>Lowest latency; implementation-defined</td>
+</tr>
+<tr>
+<td>NUL-R to shared SRAM</td>
+<td>Fabric latency plus SRAM latency</td>
+</tr>
+<tr>
+<td>NUL-XE descriptor fetch</td>
+<td>16 beats of 64-bit data; may be interleaved</td>
+</tr>
+<tr>
+<td>NUL-XE completion write</td>
+<td>4 beats of 64-bit data</td>
+</tr>
+<tr>
+<td>DMA burst</td>
+<td>Up to 16 beats; may be split by the fabric</td>
+</tr>
+<tr>
+<td>MMIO</td>
+<td>Device-defined; may be slow</td>
+</tr>
+<tr>
+<td>Interrupt</td>
+<td>Asynchronous; no fixed latency</td>
+</tr>
+</tbody>
+</table></div>
+<p>No block may assume a zero-wait response. Every block must tolerate
+backpressure indefinitely and must not create a combinational path from
+<code>ready</code> to <code>valid</code> that forms a loop.</p>
+<h2 id="14-verification-requirements">14. Verification requirements</h2>
+<ul>
+<li>Protocol assertions for every valid/ready interface.</li>
+<li>Reset and isolation behavior.</li>
+<li>Quiesce with outstanding traffic.</li>
+<li>Error response and fault propagation.</li>
+<li>Interrupt set/clear/claim.</li>
+<li>Security metadata propagation.</li>
+<li>CDC assertions for every asynchronous crossing.</li>
+<li>Latency/backpressure stress tests.</li>
+<li>Formal checks for no response loss and no combinational loop.</li>
+</ul>
+<h2 id="15-open-issues">15. Open issues</h2>
+<ul>
+<li>Exact port lists for the CVA6 wrapper depend on the selected CVA6 release.</li>
+<li>NUL-E0 and NUL-D interfaces are architectural, not RTL.</li>
+<li>Product fabric widths and virtual channels are not fixed.</li>
+<li>Debug transport details depend on the selected DTM.</li>
+</ul></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

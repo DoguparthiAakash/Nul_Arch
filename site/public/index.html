@@ -1,0 +1,51 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NUL: a processor architecture built to survive</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="index.html" aria-current=page>Overview</a><a href="architecture.html">Architecture</a><a href="isa.html">ISA</a><a href="resilience.html">Resilience</a><a href="silicon.html">Silicon</a><a href="verification.html">Verification</a><a href="roadmap.html">Roadmap</a><a href="docs/index.html">Docs</a></nav></div></header>
+
+<div class="hero"><div class="wrap">
+<h1 style="max-width:20ch">A processor that keeps working when parts of it do not.</h1>
+<p class="lede">NUL is an open processor architecture with two aims: power only the cores the work needs, and survive damage by electing a new leader and moving work to the cores that remain.</p>
+<div style="display:flex;gap:12px;flex-wrap:wrap;margin:22px 0 34px"><a class="btn" href="resilience.html">How it survives damage</a><a class="btn alt" href="silicon.html">See the silicon results</a></div>
+<div class="demo" id="demo" aria-label="Interactive model of a four core NUL cluster">
+<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline"><h3 style="margin:0">Cut a core and watch the cluster recover</h3><span style="font-size:14px;color:var(--mut)">Click any core. Eight jobs are running.</span></div>
+<div class="jobs" aria-hidden="true" style="margin:12px 0"></div>
+<div class="cores">
+<button class="core" data-s="off"><span class="lead" style="display:none">leader</span><b>Core 0</b><small></small><span class="st" style="font-size:14px"></span><span class="bar"><i></i></span></button><button class="core" data-s="off"><span class="lead" style="display:none">leader</span><b>Core 1</b><small></small><span class="st" style="font-size:14px"></span><span class="bar"><i></i></span></button><button class="core" data-s="off"><span class="lead" style="display:none">leader</span><b>Core 2</b><small></small><span class="st" style="font-size:14px"></span><span class="bar"><i></i></span></button><button class="core" data-s="off"><span class="lead" style="display:none">leader</span><b>Core 3</b><small></small><span class="st" style="font-size:14px"></span><span class="bar"><i></i></span></button>
+</div>
+<div class="stats"><span><b data-k="done">0 / 8</b>jobs done</span><span><b data-k="alive">4 / 4</b>cores healthy</span><span><b data-k="pc">0</b>core-ticks powered</span><span><b data-k="base">0</b>if all cores stayed on</span></div>
+<pre class="log" aria-live="polite"></pre>
+<div class="row"><button class="btn alt" data-a="reset">Restart</button><button class="btn alt" data-a="pause">Pause</button></div>
+<p style="font-size:13.5px;color:var(--mut);margin:12px 0 0;max-width:none">This is a JavaScript model of the power manager policy, for explanation. The hardware version is simulated in Verilog and its results are on the <a href="resilience.html">resilience page</a>.</p>
+</div></div></div>
+
+<section><div class="wrap grid">
+<div class="c5"><h2>Use only what the work needs</h2></div>
+<div class="c7"><p>Most chips keep every core powered and clocked whether or not there is work. In NUL a power manager turns on as many cores as there are jobs, puts the strongest cores on the heaviest work, and cuts power to the rest. A sleeping core draws no dynamic power and almost no leakage.</p><p>In our four core simulation, six short jobs used 328 powered core-cycles against 364 for an always-on cluster. The saving is small on short jobs and grows when load is light. Measured silicon numbers do not exist yet.</p></div>
+</div></section>
+
+<section><div class="wrap grid">
+<div class="c5"><h2>Durable before comfortable</h2></div>
+<div class="c7"><p>Every core reports a heartbeat and fault flags to the manager. A silent core is isolated and powered down. If the leader fails, a medium performance core takes over coordination and the high performance cores take the heavy jobs. The surviving cores finish the work.</p>
+<div class="tw"><table><thead><tr><th>Simulated scenario</th><th class="num">Cycles</th><th>Results</th></tr></thead><tbody>
+<tr><td>All four cores healthy</td><td class="num">91</td><td>6 of 6 correct</td></tr>
+<tr><td>High core cut mid-job</td><td class="num">134</td><td>6 of 6 correct</td></tr>
+<tr><td>Leader cut mid-job</td><td class="num">111</td><td>6 of 6 correct</td></tr>
+<tr><td>Three of four cores cut</td><td class="num">203</td><td>6 of 6 correct</td></tr></tbody></table></div>
+<p>Failed jobs restart from scratch, and shared parts such as the memory controller are still single points of failure. <a href="resilience.html">The limits are listed in full.</a></p></div>
+</div></section>
+
+<section><div class="wrap">
+<h2>Where the project stands</h2>
+<div class="tw"><table><thead><tr><th>Part</th><th>What exists</th><th>Evidence</th></tr></thead><tbody>
+<tr><td><b>NXD-0</b> prototype chip</td><td>8-bit core, ROM, RAM and GPIO; laid out in the open SKY130 130 nm process; DRC and LVS clean; 100 MHz at the slow corner</td><td><span class="tag v">Verified</span><span class="tag">Synthesized</span></td></tr>
+<tr><td><b>NUL-P1</b> pipelined core</td><td>Five stages, forwarding, branch prediction; matches the reference model on every committed instruction; about 90 MHz at the slow corner</td><td><span class="tag v">Verified</span><span class="tag">Synthesized</span></td></tr>
+<tr><td><b>NUL-ISA v0.1</b></td><td>Own 32-bit instruction set with assembler, simulator and QEMU cross-check</td><td><span class="tag m">Specified</span><span class="tag">Implemented</span></td></tr>
+<tr><td><b>NUL-PHM</b> power and health manager</td><td>Verilog, 8 scenarios pass, synthesizes</td><td><span class="tag">Implemented</span></td></tr>
+<tr><td>Voltage regulation, GPU, NPU, compiler</td><td>Planned</td><td><span class="tag m">Specified</span></td></tr></tbody></table></div>
+<p>No NUL chip has been made. All timing and power figures come from open-source tools with an assumed clock constraint and are not measurements.</p>
+</div></section><script src="assets/demo.js"></script>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="docs/UPDATES.html">Update log</a></div></div></footer></body></html>

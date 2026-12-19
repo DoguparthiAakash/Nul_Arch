@@ -1,0 +1,399 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Architecture decisions: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../index.html">Overview</a><a href="../architecture.html">Architecture</a><a href="../isa.html">ISA</a><a href="../resilience.html">Resilience</a><a href="../silicon.html">Silicon</a><a href="../verification.html">Verification</a><a href="../roadmap.html">Roadmap</a><a href="../docs/index.html" aria-current=page>Docs</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../docs/index.html">All documents</a></p><h1 id="architecture-decisions">Architecture decisions</h1>
+<h2 id="phase-1-structured-decision-records">Phase 1 structured decision records</h2>
+<p>These records define the Phase 1 architecture baseline. They are <strong>proposed</strong>
+until the Phase 1 specification set is approved. Approval freezes them for
+Phase 2 modeling; a later change requires a new record and a version bump.</p>
+<h3 id="dr-01-nul-r-profile">DR-01: NUL-R profile</h3>
+<p><strong>Context:</strong> NUL-R needs a standard control environment that can reuse
+compilers, operating systems, debuggers, and firmware. The profile must be
+stable enough to build a model and later an RTL integration against.</p>
+<p><strong>Decision:</strong> Adopt <code>NUL-R64GC-1.0</code>: RV64I 2.1, M 2.0, A 2.1, F 2.2, D 2.2,
+C 2.0, Zicsr 2.0, Zifencei 2.0, Zicntr 2.0, Zihpm 2.0, M/S/U privilege,
+Sv39, 16-entry PMP with 4 KiB granularity, RVWMO 2.0, CLINT, PLIC 1.0.0,
+RISC-V Debug 1.0 (compliance to be audited), and LP64D.</p>
+<p><strong>Alternatives:</strong> RV64IMAC only; RV64GC without Sv39; RV32; a NUL-specific
+scalar ISA; a commercial application core.</p>
+<p><strong>Consequences:</strong> Standard toolchains and Linux are viable. The profile is
+larger than a microcontroller core and requires a Linux-capable verification
+effort. Optional extensions such as V, B, Sv48, H, Sstc, AIA, Zicbom, and
+Zicboz are excluded from v1.0 and require a profile revision.</p>
+<p><strong>Status:</strong> Proposed. Owner: NUL-R lead. Review: Phase 1 approval.</p>
+<h3 id="dr-02-nul-r-implementation-strategy">DR-02: NUL-R implementation strategy</h3>
+<p><strong>Context:</strong> A from-scratch RV64GC application core would consume the program's
+limited verification budget and delay the NUL-specific work.</p>
+<p><strong>Decision:</strong> Reuse a pinned CVA6 release for NUL-R in NXD-1 and the first FPGA
+prototype. Keep a NUL-owned wrapper for reset, clock, PMP, interrupt, fabric,
+and debug adaptation. Do not track CVA6 <code>main</code>. Audit the license, debug
+compliance, cache configuration, and SKY130 area before RTL integration.</p>
+<p><strong>Alternatives:</strong> Rocket Chip; BOOM; an independent NUL RV64 core; a commercial
+core.</p>
+<p><strong>Consequences:</strong> Faster bring-up and a proven Linux-capable core. The program
+depends on an external codebase and must accept its verification and license
+obligations. If CVA6 fails a documented requirement, the fallback is Rocket
+Chip or an independent core, with a new decision record.</p>
+<p><strong>Status:</strong> Proposed, conditional on the audit. Owner: NUL-R lead. Review:
+before Phase 3 RTL integration.</p>
+<h3 id="dr-03-nul-xe-command-abi">DR-03: NUL-XE command ABI</h3>
+<p><strong>Context:</strong> NUL-specific heterogeneous work needs a stable interface that does
+not require a custom compiler backend before the semantics are proven.</p>
+<p><strong>Decision:</strong> NUL-XE 1.0 is a memory-mapped interface with a 128-byte
+descriptor, a 32-byte completion record, 32-bit free-running SQ/CQ indices,
+doorbell and completion registers, four address windows per context, and a
+versioned class/opcode space. NXD-1 uses four contexts and 16-entry queues.
+There is no CPU instruction encoding in v1.0.</p>
+<p><strong>Alternatives:</strong> A custom instruction-set extension; a CPU trap-handler
+interface; a packet-based NoC command format; variable-length descriptors.</p>
+<p><strong>Consequences:</strong> The interface works with any NUL-R implementation and can be
+modeled before RTL. Descriptor fetch and doorbell overhead are unmeasured and
+must be evaluated in Phase 2. The ABI is frozen for Phase 2; changes require a
+version bump.</p>
+<p><strong>Status:</strong> Proposed. Owner: architecture/compiler leads. Review: Phase 1
+approval.</p>
+<h3 id="dr-04-nul-d-execution-model">DR-04: NUL-D execution model</h3>
+<p><strong>Context:</strong> The dataflow complex is the primary architectural research
+subsystem. An unconstrained dataflow model would be difficult to verify and
+could deadlock or starve.</p>
+<p><strong>Decision:</strong> NUL-D v0.1 executes guarded, directed acyclic graphs of
+token-based operations. A node fires only when inputs, outputs, an engine,
+memory dependencies, and energy/security constraints permit. The model uses
+static admission, dynamic readiness scheduling, declared memory ranges, and
+explicit fences. Cyclic graphs and mutable shared tokens are deferred.</p>
+<p><strong>Alternatives:</strong> A cyclic dataflow machine; a pure von Neumann accelerator; a
+systolic array with a fixed schedule; a dynamically compiled graph model.</p>
+<p><strong>Consequences:</strong> The model is analyzable and testable. It may serialize some
+memory-conflicting work and may not cover iterative workloads. Phase 2 must
+compare it with a matched CPU implementation before claiming an advantage.</p>
+<p><strong>Status:</strong> Proposed. Owner: dataflow lead. Review: Phase 1 approval.</p>
+<h3 id="dr-05-memory-and-coherence-model">DR-05: Memory and coherence model</h3>
+<p><strong>Context:</strong> Hardware coherence between CPUs and accelerators is expensive to
+verify and is not required for a small demonstrator.</p>
+<p><strong>Decision:</strong> NXD-1 has no hardware coherence. NUL-R private SRAM is cacheable
+and not shared; shared SRAM and the NUL-D scratchpad are non-cacheable. Every
+cross-agent dependency uses a release/acquire fence, doorbell, completion
+record, token, or explicit memory edge. Product NUL-X adds CPU-cluster
+coherence and an IOMMU in a later phase.</p>
+<p><strong>Alternatives:</strong> A fully coherent NXD-1; a snooping cluster; a directory
+protocol; cacheable shared SRAM with software maintenance.</p>
+<p><strong>Consequences:</strong> NXD-1 is simpler to verify but has higher shared-memory
+latency and no cache reuse for shared data. Product coherence remains an open
+Phase 2 decision.</p>
+<p><strong>Status:</strong> Proposed. Owner: memory lead. Review: Phase 1 approval.</p>
+<h3 id="dr-06-nul-fabric-topology">DR-06: NUL-Fabric topology</h3>
+<p><strong>Context:</strong> NXD-1 has four masters and four slaves. A mesh would add routing,
+virtual-channel, and deadlock-proof burden without a demonstrated need.</p>
+<p><strong>Decision:</strong> NXD-1 uses a 4x4 crossbar with separate request/response channels,
+per-slave arbitration, QoS hints, and response-space reservation. The
+agent-facing protocol is topology-independent. Product NUL-X may use a
+hierarchical crossbar or a 2D mesh after modeling.</p>
+<p><strong>Alternatives:</strong> A ring; a 2D mesh; a shared bus; a packet-switched NoC.</p>
+<p><strong>Consequences:</strong> The crossbar is simple and verifiable for NXD-1. It may not
+scale to the product's bandwidth or wiring needs. Product topology and virtual
+channels are Phase 2 decisions.</p>
+<p><strong>Status:</strong> Proposed. Owner: fabric lead. Review: Phase 1 approval.</p>
+<h3 id="dr-07-power-management">DR-07: Power management</h3>
+<p><strong>Context:</strong> NXD-1 needs a software-visible power model but cannot afford DVFS,
+power gating, retention, or thermal instrumentation.</p>
+<p><strong>Decision:</strong> NXD-1 implements per-block clock gating, a quiesce protocol, a
+watchdog, activity counters, and the EPM register ABI. It does not implement
+DVFS, power gating, retention, a thermal sensor, or calibrated energy
+measurement. Product domains and DVFS pairs are deferred.</p>
+<p><strong>Alternatives:</strong> Clock gating only with no EPM block; full DVFS on NXD-1;
+power gating without retention; no power management.</p>
+<p><strong>Consequences:</strong> Software and verification can be developed before the product
+power features exist. NXD-1 must not be described as low-power or thermally
+managed.</p>
+<p><strong>Status:</strong> Proposed. Owner: power lead. Review: Phase 1 approval.</p>
+<h3 id="dr-08-nxd-1-security-baseline">DR-08: NXD-1 security baseline</h3>
+<p><strong>Context:</strong> A production security stack requires a root of trust, OTP, crypto,
+IOMMU, lifecycle management, and side-channel work that NXD-1 cannot support.</p>
+<p><strong>Decision:</strong> NXD-1 provides M/S/U privilege, PMP, Sv39, NUL-XE range windows,
+DMA context checking, a debug-lock strap, and a CRC boot-image check. It does
+not provide cryptographic secure boot, an IOMMU, attestation, secure update, or
+side-channel mitigation. Product NUL-X uses a signed boot chain, OTP key store,
+RISC-V IOMMU, and authenticated debug.</p>
+<p><strong>Alternatives:</strong> A full secure boot chain on NXD-1; no security features; a
+separate secure element.</p>
+<p><strong>Consequences:</strong> NXD-1 demonstrates isolation mechanics but is not a secure
+product. Contexts must not share writable windows because range checking is
+coarser than page protection.</p>
+<p><strong>Status:</strong> Proposed. Owner: security lead. Review: Phase 1 approval.</p>
+<h3 id="dr-09-nxd-1-scope-and-area-gate">DR-09: NXD-1 scope and area gate</h3>
+<p><strong>Context:</strong> The two-core NXD-1 configuration may exceed a small SKY130
+shuttle. The shared-SRAM budget also limits queue depth and graph metadata.</p>
+<p><strong>Decision:</strong> NXD-1 baseline is one NUL-R, one NUL-E0, one NUL-D tile, four
+NUL-XE contexts with 16-entry queues, 64 KiB boot ROM, 64 KiB NUL-R private
+SRAM, 64 KiB shared SRAM, 32 KiB scratchpad, four DMA channels, and a 4x4
+crossbar. NUL-D supports 96 nodes, 192 edges, and 192 tokens. NXD-1A removes
+NUL-E0, uses 32 KiB private plus 32 KiB shared SRAM, two DMA channels, and a 3x3
+crossbar. The choice is made after synthesis and area evaluation.</p>
+<p><strong>Alternatives:</strong> Commit to two cores without an area gate; start with NXD-1A;
+use external DRAM for graph metadata; reduce NUL-XE to two contexts.</p>
+<p><strong>Consequences:</strong> The baseline fits the calculated SRAM budget with about 20 KiB
+of shared SRAM left for buffers. The queue depth is the ABI minimum. If
+synthesis shows the two-core design does not fit, NXD-1A is the documented
+fallback and the lost experiment is the second-core interaction.</p>
+<p><strong>Status:</strong> Proposed, area-gated. Owner: program/physical design leads. Review:
+Phase 7 entry, after synthesis.</p>
+<h3 id="dr-10-no-final-nul-xe-instruction-encodings-in-phase-1">DR-10: No final NUL-XE instruction encodings in Phase 1</h3>
+<p><strong>Context:</strong> The descriptor ABI and runtime are not stable enough to justify a
+custom opcode allocation. A premature encoding would freeze an interface that
+may change after modeling.</p>
+<p><strong>Decision:</strong> NUL-XE v1.0 has no CPU instruction encoding. A future revision may
+add optional custom instructions in the RISC-V custom opcode space for
+doorbells, completion, descriptor prefetch, or scratchpad access. Any such
+instruction must have a memory-mapped fallback, be discoverable, be disabled by
+default, and be verified against the fallback.</p>
+<p><strong>Alternatives:</strong> Define custom instructions now; use a vendor-specific
+co-processor interface; use only MMIO.</p>
+<p><strong>Consequences:</strong> The compiler backend stays standard and the model can be built
+first. Doorbell overhead may be material; Phase 2 must measure it before a
+custom instruction is justified.</p>
+<p><strong>Status:</strong> Proposed. Owner: architecture/compiler leads. Review: Phase 2
+results, then Phase 3 encoding decision.</p>
+<h3 id="dr-11-nul-p-open-source-licensing">DR-11: NUL-P open-source licensing</h3>
+<p><strong>Context:</strong> The NUL-P charter requires publicly released RTL, models,
+specifications, and benchmarks. The license must permit commercial reuse while
+remaining compatible with upstream open-source components that NUL-P may extend.</p>
+<p><strong>Decision:</strong> Release NUL-P RTL under Apache-2.0 or CERN-OHL-P, and documentation
+under CC-BY-4.0. The final hardware license and the contribution model are
+selected in U-17 after the U-19 build-versus-extend review.</p>
+<p><strong>Alternatives:</strong> GPL-style copyleft; source-available licensing; a dual
+open/commercial license.</p>
+<p><strong>Consequences:</strong> Permissive licensing encourages adoption and FPGA use. It
+provides no copyleft protection for derivatives and may be incompatible with
+copyleft upstream RTL, so U-19 must include a license-compatibility check.
+Patent grants, RISC-V trademark use, and compliance-test obligations must be
+reviewed before release.</p>
+<p><strong>Status:</strong> Proposed. Owner: program lead. Review: before the first public RTL
+release.</p>
+<h3 id="dr-12-scalar-nul-p-with-a-separate-nul-v-complex">DR-12: Scalar NUL-P with a separate NUL-V complex</h3>
+<p><strong>Context:</strong> Phase 1 defines NUL-V as a separate vector complex in the product
+configuration. Integrating RVV into NUL-P would duplicate vector ownership and
+complicate the core's rename, register-file, and power design.</p>
+<p><strong>Decision:</strong> <code>NUL-P64-1.0</code> is scalar RV64GC plus D and issues no RVV
+instructions. Vector execution belongs to NUL-V. <code>NUL-P64GV</code>, an integrated
+scalar-plus-vector variant, is reserved and not specified. U-27 decides whether
+NUL-V remains separate or becomes integrated in a later product generation.</p>
+<p><strong>Alternatives:</strong> Integrate RVV 1.0 into NUL-P now; provide vector only through
+NUL-V; omit vector from the product entirely.</p>
+<p><strong>Consequences:</strong> NUL-P stays smaller and has a cleaner verification boundary.
+Vector performance depends on NUL-V and on the fabric path between the core
+cluster and NUL-V. Software must treat vector as a separate capability.</p>
+<p><strong>Status:</strong> Proposed. Owner: CPU/vector leads. Review: Phase 2 modeling.</p>
+<h3 id="dr-13-plic-for-nul-p-10-aia-deferred-to-11">DR-13: PLIC for NUL-P 1.0, AIA deferred to 1.1</h3>
+<p><strong>Context:</strong> DR-01 excludes AIA from <code>NUL-R64GC-1.0</code>, and the NXD-1 platform
+uses PLIC 1.0.0. Adopting AIA for NUL-P alone would create two interrupt
+architectures in one SoC.</p>
+<p><strong>Decision:</strong> NUL-P 1.0 uses PLIC 1.0.0 and CLINT-style timer interrupts. AIA
+(APLIC/IMSIC) is deferred to a coordinated NUL-P/NUL-R 1.1 profile revision.</p>
+<p><strong>Alternatives:</strong> Revise NUL-R and the platform for AIA now; give NUL-P a
+private interrupt architecture; defer interrupts to the platform.</p>
+<p><strong>Consequences:</strong> One interrupt architecture is simpler to verify and to support
+in firmware. Multi-core and virtualization interrupt scalability is lower until
+the 1.1 revision.</p>
+<p><strong>Status:</strong> Proposed. Owner: architecture/interrupt leads. Review: Phase 2.</p>
+<h3 id="dr-14-cluster-level-power-domain">DR-14: Cluster-level power domain</h3>
+<p><strong>Context:</strong> <code>POWER_ARCHITECTURE.md</code> §2.2 defines <code>PD_CPU_P</code> at domain level and
+lists retention only for <code>PD_AON</code>, <code>PD_CPU_E</code>, and <code>PD_MEM</code>.</p>
+<p><strong>Decision:</strong> NUL-P uses per-cluster (domain-level) DVFS and power gating; no
+per-core voltage domains and no NUL-P retention state unless the domain table is
+revised.</p>
+<p><strong>Alternatives:</strong> Per-core DVFS and retention, which requires a power-domain
+table revision and additional power-delivery verification.</p>
+<p><strong>Consequences:</strong> Lower power-delivery and verification complexity, but coarser
+energy control and no fast per-core retention.</p>
+<p><strong>Status:</strong> Proposed. Owner: power/architecture leads. Review: Phase 2 modeling.</p>
+<h3 id="dr-15-nul-p-parameter-governance">DR-15: NUL-P parameter governance</h3>
+<p><strong>Context:</strong> The NUL-P0 and NUL-P1 width, ROB, cache, and queue values are
+untested exploration targets. Freezing them now would prejudge the Phase 2
+design-space exploration.</p>
+<p><strong>Decision:</strong> All NUL-P microarchitecture values are exploration bounds. Final
+values are set only by Phase 2 model results, and any change is recorded with the
+model evidence that justified it.</p>
+<p><strong>Alternatives:</strong> Freeze a single design point now; let RTL implementation choose
+values without a model.</p>
+<p><strong>Consequences:</strong> Avoids premature commitment and preserves exploration freedom.
+It delays fixed RTL parameters and requires disciplined model bookkeeping.</p>
+<p><strong>Status:</strong> Proposed. Owner: architecture lead. Review: Phase 2 results.</p>
+<h3 id="dr-16-node-normalized-evidence-rule">DR-16: Node-normalized evidence rule</h3>
+<p><strong>Context:</strong> Process node dominates cross-vendor performance, power, and area
+comparisons. An absolute comparison across nodes is not defensible.</p>
+<p><strong>Decision:</strong> Every NUL-P comparison is node-normalized and evidence-labeled. No
+superiority claim is permitted without Measured evidence.</p>
+<p><strong>Alternatives:</strong> Absolute comparisons; marketing-style headline claims.</p>
+<p><strong>Consequences:</strong> Claims are defensible but headline numbers are weaker. The
+program must record the normalization method and input data for every comparison.</p>
+<p><strong>Status:</strong> Proposed. Owner: performance lead. Review: Phase 2.</p>
+<h3 id="dr-17-include-sscofpmf-in-nul-p64-10">DR-17: Include Sscofpmf in <code>NUL-P64-1.0</code></h3>
+<p><strong>Context:</strong> Linux <code>perf</code> sampling requires counter-overflow interrupts. Polling
+Zihpm counters is inadequate for a performance-core charter.</p>
+<p><strong>Decision:</strong> Add ratified Sscofpmf to <code>NUL-P64-1.0</code>. Counter overflow is
+signaled by the hart-local counter-overflow interrupt (LCOFI), not through the
+PLIC.</p>
+<p><strong>Alternatives:</strong> Polled overflow with Zihpm only; defer Sscofpmf to NUL-P 1.1.</p>
+<p><strong>Consequences:</strong> Small CSR and interrupt cost, much better profiling. The
+platform interrupt plan must include LCOFI delivery and the OS must support it.</p>
+<p><strong>Status:</strong> Proposed. Owner: architecture/performance leads. Review: Phase 2.</p>
+<h3 id="dr-18-npu-is-nul-t-plus-nul-d-not-a-separate-engine">DR-18: NPU is NUL-T plus NUL-D, not a separate engine</h3>
+<p><strong>Context:</strong> Phase 1 leaves the NUL-N neural complex unspecified. A separate
+NPU plus a tensor engine plus NUL-D would duplicate matrix hardware.</p>
+<p><strong>Decision:</strong> The product NPU is NUL-T (tensor engine) plus NUL-D (dataflow
+complex). NUL-N is retired as a separate block. The NUL-T/NUL-D work partition
+is U-29.</p>
+<p><strong>Alternatives:</strong> Separate NPU and TPU blocks; keep NUL-N as a third engine.</p>
+<p><strong>Consequences:</strong> Less area and a shared compiler, but requires a
+<code>SYSTEM_ARCHITECTURE.md</code> rename and a clear work partition between dense tensor
+work and irregular dataflow.</p>
+<p><strong>Status:</strong> Proposed. Owner: ML architecture lead. Review: Part II approval.</p>
+<h3 id="dr-19-gpu-delivered-in-two-stages-g1-compute-g2-graphics">DR-19: GPU delivered in two stages (G1 compute, G2 graphics)</h3>
+<p><strong>Context:</strong> The graphics software stack is very large and would delay a useful
+compute block. Phase 1 defines NUL-G as a graphics/media complex; narrowing it
+to GPU and moving media to NUL-M requires a <code>SYSTEM_ARCHITECTURE.md</code> revision.</p>
+<p><strong>Decision:</strong> Build G1 SIMT compute first (Vortex-style build-vs-adopt decision:
+U-33), targeting OpenCL/Vulkan compute. G2 graphics is gated on G1 and team
+capacity and is not required for the first unified tape-out candidate.</p>
+<p><strong>Alternatives:</strong> Full graphics GPU at once; no GPU.</p>
+<p><strong>Consequences:</strong> An earlier useful compute block, with graphics delayed.
+U-33 decides whether to build or adopt an open SIMT core.</p>
+<p><strong>Status:</strong> Proposed. Owner: GPU lead. Review: Part II approval.</p>
+<h3 id="dr-20-unified-accelerator-contract-nul-xe-iommu-explicit-coherence">DR-20: Unified accelerator contract: NUL-XE, IOMMU, explicit coherence</h3>
+<p><strong>Context:</strong> A unified SoC needs one command and memory model. Full hardware
+coherence for every accelerator is expensive and unproven for this program.</p>
+<p><strong>Decision:</strong> Every DMA-capable accelerator is driven through NUL-XE and
+protected by an IOMMU. The CPU cluster is coherent; accelerators are
+I/O-coherent or non-coherent with explicit synchronization. New accelerator
+classes require a versioned NUL-XE revision or a registered class-extension
+table, not a silent extension of NUL-XE 1.0.</p>
+<p><strong>Alternatives:</strong> Full coherence for all blocks; per-block command interfaces; no
+IOMMU.</p>
+<p><strong>Consequences:</strong> Simpler verification and explicit synchronization cost.
+NUL-XE and IOMMU architecture work is required. This addresses the product
+counterpart of CR-23; NXD-1 CR-23 remains open.</p>
+<p><strong>Status:</strong> Proposed. Owner: system architecture/security leads. Review: Part II
+approval and a memory-architecture revision.</p>
+<h3 id="dr-21-one-power-domain-per-accelerator-block-domain-level-dvfs">DR-21: One power domain per accelerator block; domain-level DVFS</h3>
+<p><strong>Context:</strong> The Phase 1 power table has CPU, GPU, NPU, fabric, memory, and I/O
+domains, not per-block accelerator domains.</p>
+<p><strong>Decision:</strong> Add <code>PD_T</code>, <code>PD_G</code>, <code>PD_M</code>, <code>PD_S</code>, and related domains; use
+domain-level DVFS and gating. Requires a <code>POWER_ARCHITECTURE.md</code> table revision.</p>
+<p><strong>Alternatives:</strong> Share the existing <code>PD_NPU</code>/<code>PD_GPU</code> domains; per-core DVFS.</p>
+<p><strong>Consequences:</strong> Independent block power control, but more domain crossings and
+isolation verification.</p>
+<p><strong>Status:</strong> Proposed. Owner: power lead. Review: Part II approval.</p>
+<h3 id="dr-22-royalty-free-codecs-first-av1vp9-patent-pool-codecs-deferred">DR-22: Royalty-free codecs first (AV1/VP9); patent-pool codecs deferred</h3>
+<p><strong>Context:</strong> Media codec patent exposure is a program risk.</p>
+<p><strong>Decision:</strong> Implement AV1 and VP9 decode first, with H.264 baseline as a
+compatibility target; defer H.265/VVC. Legal review is U-35.</p>
+<p><strong>Alternatives:</strong> H.265/VVC first; no media block.</p>
+<p><strong>Consequences:</strong> Lower patent risk and a codec coverage gap.</p>
+<p><strong>Status:</strong> Proposed. Owner: media lead. Review: Part II approval and U-35.</p>
+<h3 id="dr-23-start-phase-2a-before-formal-phase-1-approval">DR-23: Start Phase 2a before formal Phase 1 approval</h3>
+<p><strong>Context:</strong> The owner authorized executable reference models of NUL-D, NUL-XE,
+their integration, and the NUL-P0 cycle model before the Phase 1 specification
+set is formally approved. The models are needed to find specification defects
+and to make the Phase 2 plan concrete.</p>
+<p><strong>Decision:</strong> Start Phase 2a immediately. Every Phase 2a artifact is labeled
+"Phase 2a, pre-approval" and may be discarded if Phase 1 review changes the
+baseline. All Phase 1 hard constraints remain in force: no NUL-X RTL, no
+compiler, no Linux port, no floorplan or GDSII, no custom ISA encodings, and no
+performance, power, area, thermal, or security claims. CR-22 through CR-25 remain
+open.</p>
+<p><strong>Alternatives:</strong> Wait for formal Phase 1 approval; build only paper models.</p>
+<p><strong>Consequences:</strong> Specification defects surface earlier and the Phase 2 plan is
+testable. The models are not an approved baseline, and any result may be
+invalidated by a Phase 1 change.</p>
+<p><strong>Status:</strong> Accepted (owner decision, 2026-12-04).</p>
+<h2 id="2026-12-02-nul-x-is-a-new-parallel-program-not-a-v1-rewrite">2026-12-02: NUL-X is a new parallel program, not a V1 rewrite</h2>
+<ul>
+<li>Preserve NUL CISC V0 and Hybrid V1 as the working compatibility and research baseline. Do not modify their encodings or delete their test paths during NUL-X work.</li>
+<li>Start NUL-X as a separate architecture program with its own specification, models, RTL tree, verification, software, and physical-design gates. See <a href="../docs/NUL_X_SPEC.html">NUL_X_SPEC.md</a>, <a href="../docs/MIGRATION_PLAN.html">MIGRATION_PLAN.md</a>, and <a href="../docs/ROADMAP.html">ROADMAP.md</a>.</li>
+<li>Do not write NUL-X RTL before the Phase 1 NUL-R profile, NUL-XE descriptor ABI, memory/coherence model, and performance/energy model are reviewed. A specification is not an implementation.</li>
+<li>Keep the V0/V1 Makefile targets working. Freeze the V1 baseline with a commit and tag before the first NUL-X commit.</li>
+</ul>
+<h2 id="2026-12-02-nul-r-uses-risc-v-compatibility-nul-xe-is-the-differentiator">2026-12-02: NUL-R uses RISC-V compatibility; NUL-XE is the differentiator</h2>
+<ul>
+<li>NUL-R is the RISC-V-compatible control and general-purpose execution environment. Pin a ratified RV64 profile, privilege architecture, ABI, memory model, and debug specification in Phase 1. Do not invent incompatible replacements for ratified RISC-V instructions.</li>
+<li>NUL-XE is the NUL-specific descriptor-based interface for graph, dataflow, vector, matrix, memory, power, synchronization, and debug operations. It is not a replacement for NUL-R and does not reuse ARM encodings.</li>
+<li>Do not force the independent NUL V0/V1 CISC ISA into RV64 compatibility. V0/V1 remain the legacy baseline; NUL-X software targets NUL-R and NUL-XE.</li>
+<li>Keep NUL-XE encodings unfinalized until the execution model, runtime, and compiler interface are stable. A provisional command ABI must be versioned.</li>
+</ul>
+<h2 id="2026-12-02-nxd-1-is-area-gated-and-sky130-based">2026-12-02: NXD-1 is area-gated and SKY130-based</h2>
+<ul>
+<li>The first physical NUL-X demonstrator is NXD-1: one NUL-R management core, one NUL-E core, a simplified NUL-D dataflow engine, NUL-XE command interface, small SRAM, basic DMA, simple NoC/crossbar, interrupt controller, clock gating, basic power experiments, and debug/test.</li>
+<li>Do not commit to the full NXD-1 block set until a synthesis/area experiment proves it fits the selected SKY130 shuttle. If it does not fit, use the documented NXD-1A reduction and record the decision.</li>
+<li>Defer the full NUL-P cluster, large NPU, GPU, production multimedia, high-speed LPDDR/HBM PHY, and advanced packaging.</li>
+<li>Do not treat SKY130 area, timing, or power as representative of an advanced-node product.</li>
+</ul>
+<h2 id="2026-12-02-documentation-truth-reset">2026-12-02: Documentation truth reset</h2>
+<ul>
+<li>Legacy Glacier marketing pages, die viewers, board renderings, and conceptual RTL are historical artifacts, not evidence of a product, chip, layout, or performance result.</li>
+<li>No document may claim production readiness, TOPS, process node, die area, competitiveness with commercial products, or silicon results without a fabricated and measured device.</li>
+<li>The current evidence is limited to the V0/V1 functional tests and QEMU V0 smoke tests recorded in <a href="../docs/NUL_BASELINE.html">NUL_BASELINE.md</a>.</li>
+<li>Update <a href="../docs/STATUS.html">STATUS.md</a>, <a href="../docs/TODO.html">TODO.md</a>, and the affected legacy pages when a claim is corrected.</li>
+</ul>
+<h2 id="2026-12-02-physical-design-is-gated-by-an-commercial-class-scoping-study">2026-12-02: Physical design is gated by an commercial-class scoping study</h2>
+<ul>
+<li>Treat "commercial-class" as a long-term product ambition, not the next engineering step. commercial-class SoCs require advanced-node PDKs, commercial EDA, custom libraries, SRAM/PHY IP, packaging, validation, software, volume manufacturing, and a large team.</li>
+<li>Make the active deliverable a scoping study: product requirements, funding case, foundry/PDK access, EDA and IP strategy, verification/DFT, packaging, software, staffing, and go/no-go gates. See <a href="../docs/COMMERCIAL_SOC_SCOPING.html">COMMERCIAL_SOC_SCOPING.md</a>.</li>
+<li>Keep a small open SKY130 test chip as the recommended technical de-risking path, not as an commercial-class substitute. It would prove RTL-to-GDSII, pads, memory integration, packaging, and board bring-up with open tools. See <a href="../docs/PHYSICAL_DESIGN.html">PHYSICAL_DESIGN.md</a>.</li>
+<li>Do not start advanced-node layout until commercial PDK/EDA/IP access, funding, team, and product requirements exist. A GDSII without those prerequisites is not a credible product milestone.</li>
+<li>Do not describe simulation cycles, estimated area, or a test-chip result as commercial-class performance, power, or silicon evidence.</li>
+</ul>
+<h2 id="2026-12-02-add-nul-hybrid-v1-as-a-parallel-prototype">2026-12-02: Add NUL Hybrid V1 as a parallel prototype</h2>
+<ul>
+<li>Keep the independent NUL CISC V0 ISA and core as the compatibility baseline. V1 preserves every V0 encoding and behaviour instead of switching to an ARM-style fixed-width mode or a CISC-only variable-length mode.</li>
+<li>Use one instruction stream with 32-bit word granularity. A read-only 256-entry opcode map returns instruction length, execution class, control-barrier status, and legality immediately from the first word. V1.0 implements 1- and 2-word forms; the map reserves encodings for 3- and 4-word macros.</li>
+<li>Add a two-entry instruction queue so fetch can overlap execution for ordinary instructions. Stop fetching after a control instruction and resume only when it redirects the PC. Do not add speculation, branch prediction, a cache, or a reorder buffer.</li>
+<li>Fetch only the words named by the map, leave unused queue entries and execution units idle, isolate ALU operands outside active phases, and qualify address/compare logic by decoded operation. These are activity-reduction choices, not measured power claims.</li>
+<li>Add compact CISC forms that do more per fetch: <code>CMPBR</code>/<code>CMPBRL</code>, <code>LDWX</code>/<code>STWX</code>, <code>RMEM</code>, <code>LEA</code>, and <code>CMOV</code>. Keep their semantics explicit and use reserved NUL opcode space, not ARM or RISC-V encodings.</li>
+<li>Run V1 as a parallel RTL/ISS target. QEMU continues to model V0 until a V1 translation is implemented. Simulation-cycle comparisons on two small directed images do not establish synthesis timing, general IPC, energy, thermal behaviour, or ARM-level performance.</li>
+</ul>
+<h2 id="2026-09-30-replace-the-risc-v-baseline-with-nul-cisc-v0">2026-09-30: Replace the RISC-V baseline with NUL CISC V0</h2>
+<ul>
+<li>The active baseline ISA is the independent NUL CISC V0 described in <a href="../docs/NUL_ISA_V0.html">NUL_ISA_V0.md</a>. The previous RISC-V-oriented decoder/core is not the active architecture.</li>
+<li>Use eight 32-bit general registers and a two-address instruction model. <code>R7</code> is the stack pointer by convention; <code>R0</code> is writable.</li>
+<li>Keep the first implementation single-issue and microsequenced. The core performs no speculative fetch, has no branch predictor, and sends memory requests only for explicit loads/stores or stack operations. This removes pipeline forwarding and flush complexity from the bring-up baseline.</li>
+<li>Use 32-bit base instruction words and a 64-bit <code>LDIL</code> form. PC-relative displacements are scaled in words. This gives extended immediates and memory operands without a variable-byte fetch boundary in V0.</li>
+<li>Use a ready/valid request interface where data transfers on <code>valid &amp;&amp; ready</code>; the flat test RAM responds in the same cycle. A request stays asserted with stable fields until accepted.</li>
+<li>Use synchronous enables and ALU operand isolation. Do not create a derived gated clock. The core has no cache in V0, so it cannot cause cache tag/data-array activity.</li>
+<li>Reserve opcodes <code>70</code>-<code>7F</code> for future NUL-specific extensions. Do not reuse another ISA's custom opcode slots.</li>
+<li>Baseline misalignment and illegal-instruction behavior is sticky <code>illegal_instr</code> plus halt. A trap vector, interrupts, and recovery are deferred until the execution baseline is stable.</li>
+</ul>
+<h2 id="evidence-limits">Evidence limits</h2>
+<p>These are design choices intended to reduce unnecessary switching and implementation area. They do not establish lower energy, lower temperature, higher throughput, or an ARM replacement. Those claims require a synthesizable implementation, comparable process/clock constraints, representative software, and power/performance/thermal measurements. The microsequenced baseline is selected for correctness and low activity first; its one-instruction-at-a-time execution may reduce throughput compared with a pipelined ARM core.</p>
+<h2 id="2026-09-30-qemu-is-a-software-execution-model-for-nul">2026-09-30: QEMU is a software execution model for NUL</h2>
+<ul>
+<li>Keep the QEMU port in its own upstream checkout at <code>Nul_Cpu/qemu-upstream</code>, on branch <code>nul-cisc-v0</code>; do not vendor the full QEMU tree into the NUL RTL commit.</li>
+<li>Implement the custom CPU as a TCG system-emulation target. QEMU validates instruction/software behavior; it does not model NUL RTL cycle timing, switching activity, power, or temperature.</li>
+<li>Name the QEMU target <code>nul32</code> and the initial machine <code>nul32-sim</code>. Windows reserves <code>nul</code> as a device path, so the longer build-target name keeps the QEMU source editable in this workspace.</li>
+<li>The bring-up machine loads a flat NUL image at address zero, maps RAM from zero, and provides a test-exit MMIO register at <code>0x10000000</code>. This is a development board contract, not a Linux boot ABI.</li>
+<li>A stock ARM or x86 Linux ISO is not compatible with NUL. Linux needs a NUL compiler/toolchain, a kernel architecture port and a NUL boot protocol; a bootable ISO can be packaged after those pieces exist.</li>
+<li>NUL V0 lacks privilege levels, recoverable traps, interrupts, CSRs, and virtual memory. Select and document these in a later privileged-architecture spec before attempting a standard Linux kernel port.</li>
+</ul>
+<h2 id="2026-12-05-phase-2a-reference-models-status-record-dr-23">2026-12-05: Phase 2a reference models (status record, DR-23)</h2>
+<p>This is a status record under DR-23, not a new Phase 1 decision.</p>
+<ul>
+<li>Stages 1-7 built executable Python models of NUL-D v0.1, NUL-XE 1.0, their
+  integration, seeded fuzzing, and a NUL-P0/P1 trace-driven cycle model on
+  branch <code>phase2a-models</code>.</li>
+<li>Every artifact is labeled <strong>Modeled (Phase 2a, pre-approval, DR-23)</strong>. The
+  models are not an approved baseline and may be discarded if Phase 1 review
+  changes the baseline. CR-22 through CR-25 remain open.</li>
+<li>The suite has 354 passing tests. The NUL-P sweep has 288 rows; every energy
+  and power field is <code>0</code>. No performance, power, energy, area, thermal,
+  security, or Linux result is claimed.</li>
+<li><code>models/SPEC_FINDINGS.md</code> records 19 specification findings: 6 High,
+  9 Medium, 4 Low. The Phase 1 documents were reviewed but not edited.</li>
+<li>No NUL-X RTL, compiler, Linux port, floorplan, GDSII, custom ISA encoding, or
+  final NUL-XE instruction encoding was created.</li>
+<li>See <code>models/PHASE2A_REPORT.md</code>, <code>models/COVERAGE.md</code>, <code>models/PROGRESS.md</code>,
+  and <code>models/SPEC_GAPS.md</code>.</li>
+</ul></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

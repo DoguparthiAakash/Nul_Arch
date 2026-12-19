@@ -1,0 +1,66 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NUL on QEMU: bring-up scope: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../index.html">Overview</a><a href="../architecture.html">Architecture</a><a href="../isa.html">ISA</a><a href="../resilience.html">Resilience</a><a href="../silicon.html">Silicon</a><a href="../verification.html">Verification</a><a href="../roadmap.html">Roadmap</a><a href="../docs/index.html" aria-current=page>Docs</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../docs/index.html">All documents</a></p><h1 id="nul-on-qemu-bring-up-scope">NUL on QEMU: bring-up scope</h1>
+<p>QEMU is being extended with a TCG CPU target for NUL CISC V0. Its first board,
+<code>nul32-sim</code>, exists to run NUL software against a simple system model and to
+compare software behavior with the RTL/ISS. It is not a cycle-accurate or
+power/thermal model of the RTL.</p>
+<h2 id="initial-board-contract">Initial board contract</h2>
+<ul>
+<li>One 32-bit NUL CPU, 16 MiB of RAM starting at address zero.</li>
+<li><code>-kernel</code> accepts a flat raw NUL program loaded at address zero.</li>
+<li>The test board maps a 32-bit test-exit register at <code>0x10000000</code>; writing one
+  reports success, any other value reports failure.</li>
+<li>Unsupported instructions produce a failing QEMU guest exit.</li>
+<li>The QEMU executable target is named <code>qemu-system-nul32</code> because Windows
+  reserves the path component <code>nul</code>.</li>
+</ul>
+<p>Build the QEMU target in WSL from <code>Nul_Cpu/qemu-upstream</code> after installing
+QEMU's build dependencies:</p>
+<pre><code class="language-sh">./configure --target-list=nul32-softmmu --disable-docs --disable-gtk \
+  --disable-sdl --disable-vnc --disable-slirp --disable-tools \
+  --disable-guest-agent --disable-werror
+ninja -C build qemu-system-nul32
+</code></pre>
+<p>From the repository root, <code>make qemu-test</code> builds the target if needed and runs
+the directed success and illegal-instruction programs.</p>
+<h2 id="linux-compatibility">Linux compatibility</h2>
+<p>A Linux ISO is not a generic operating-system image. Its bootloader, kernel,
+and userspace binaries target a specific processor architecture and firmware
+interface. An ARM or x86 ISO cannot execute on NUL just because QEMU can load
+its files.</p>
+<p>The current board and ISA are also short of the interfaces a Linux kernel
+expects. NUL V0 has no privilege levels, recoverable exception/trap vectors,
+interrupt controller, timer, CSR set, virtual-memory unit, or Linux ABI. The
+QEMU board currently has no firmware, serial console, storage, or device tree.
+There is not yet a C compiler/binutils backend that emits NUL binaries.</p>
+<p>The next OS-enablement milestones are:</p>
+<ol>
+<li>Specify NUL privilege, exception/interrupt, timer, CSR, memory-protection,
+   and ABI behavior. Decide whether the first Linux target is a constrained
+   NOMMU profile or a full MMU-capable profile.</li>
+<li>Implement the specification in RTL and QEMU, with shared tests for traps,
+   interrupts, atomics/memory ordering, and page translation where applicable.</li>
+<li>Bring up an assembler/linker and compiler backend, then a small freestanding
+   program and boot monitor.</li>
+<li>Add QEMU console, timer/interrupt, storage, and firmware/boot loading. Port
+   Linux under <code>arch/nul</code>, build a kernel and initramfs for NUL, and boot those
+   images on <code>nul32-sim</code>.</li>
+<li>Package a NUL-specific bootable ISO only if the chosen firmware/bootloader
+   flow uses ISO media. The ISO still needs NUL kernel and userspace binaries.</li>
+</ol>
+<p>Until those milestones are complete, QEMU testing is ISA and bare-metal
+software validation; it is not evidence that Linux boots on NUL.</p>
+<h2 id="supplied-iso-check-2026-09-30">Supplied ISO check (2026-09-30)</h2>
+<p><code>C:\Users\dogup\Downloads\test_iso\linux.iso</code> is an El Torito BIOS/ISOLINUX
+image containing an x86 Linux 2.6.34.14 kernel and an ext2 root image. Attaching
+it to <code>nul32-sim</code> did not boot a guest. Loading the ISO as a raw NUL image
+failed at PC <code>0x00008008</code> with an illegal NUL instruction, as expected for x86
+boot data. Booting this image requires an x86 CPU model; it cannot validate
+Linux on the NUL CPU.</p></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

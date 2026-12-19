@@ -1,0 +1,274 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NUL-X hybrid ISA model: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../../index.html">Overview</a><a href="../../architecture.html">Architecture</a><a href="../../isa.html">ISA</a><a href="../../resilience.html">Resilience</a><a href="../../silicon.html">Silicon</a><a href="../../verification.html">Verification</a><a href="../../roadmap.html">Roadmap</a><a href="../../docs/index.html" aria-current=page>Docs</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../../docs/index.html">All documents</a></p><h1 id="nul-x-hybrid-isa-model">NUL-X hybrid ISA model</h1>
+<p>Revision 1.0, 2026-12-02.</p>
+<p>NUL-X has two software-visible execution interfaces:</p>
+<ol>
+<li><strong>NUL-R</strong>, a ratified RISC-V RV64 environment.</li>
+<li><strong>NUL-XE</strong>, a memory-mapped descriptor and queue interface for heterogeneous
+   engines.</li>
+</ol>
+<p>This document defines how they coexist, what is standard, what is NUL-specific,
+and what is deliberately deferred. It does not define final NUL-XE instruction
+encodings, because NUL-XE 1.0 is not an instruction-set extension.</p>
+<h2 id="1-why-a-hybrid-model">1. Why a hybrid model</h2>
+<p>A conventional CPU instruction stream is efficient for scalar control and
+general-purpose code but inefficient for describing large, parallel, or
+dataflow computations. A pure accelerator command interface is efficient for
+large operations but poor at control, traps, and operating-system interaction.</p>
+<p>NUL-X combines:</p>
+<ul>
+<li>a standard RISC-V control environment for boot, OS, drivers, and scalar code,</li>
+<li>a descriptor interface for work that is too large or too structured for
+  scalar instructions,</li>
+<li>a dataflow graph model for dependency-driven execution,</li>
+<li>an optional custom instruction path for low-overhead doorbells, if later
+  measurements justify it.</li>
+</ul>
+<p>The combination is a layered architecture, not a modified RISC-V ISA.</p>
+<h2 id="2-layer-1-nul-r">2. Layer 1: NUL-R</h2>
+<p>NUL-R is defined by <code>NUL-R64GC-1.0</code> in
+<a href="../../docs/architecture/NUL_R_ARCHITECTURE.html">NUL_R_ARCHITECTURE.md</a>:</p>
+<ul>
+<li>RV64GC with Zicsr, Zifencei, Zicntr, Zihpm,</li>
+<li>M/S/U privilege,</li>
+<li>Sv39 translation,</li>
+<li>PMP,</li>
+<li>CLINT and PLIC,</li>
+<li>RVWMO,</li>
+<li>LP64D ABI.</li>
+</ul>
+<p>NUL-R instructions are standard RISC-V instructions. NUL does not repurpose
+standard opcodes, change CSR behaviour, or require a non-standard compiler
+backend for scalar code. A standard RV64GC toolchain must be able to generate
+NUL-R code.</p>
+<h2 id="3-layer-2-nul-xe">3. Layer 2: NUL-XE</h2>
+<p>NUL-XE is a memory-mapped command interface. Its normative definition is
+<a href="../../docs/specifications/NUL_XE_SPEC.html"><code>NUL_XE_SPEC.md</code></a>.</p>
+<p>A NUL-XE command is a 128-byte descriptor placed in a submission queue. The
+producer writes the descriptor, executes a release fence, and rings a doorbell.
+The NUL-XE command processor validates the descriptor, dispatches it to the
+target engine, and writes a 32-byte completion record to a completion queue.</p>
+<p>NUL-XE operation classes:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Class</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NGR</td>
+<td>Graph creation, destruction, and metadata</td>
+</tr>
+<tr>
+<td>NDP</td>
+<td>Dataflow graph launch, query, and cancellation</td>
+</tr>
+<tr>
+<td>NVX</td>
+<td>Vector operations</td>
+</tr>
+<tr>
+<td>NMX</td>
+<td>Matrix and neural operations</td>
+</tr>
+<tr>
+<td>NMT</td>
+<td>Memory copy, fill, prefetch, and fences</td>
+</tr>
+<tr>
+<td>NPR</td>
+<td>Power and energy hints</td>
+</tr>
+<tr>
+<td>NSY</td>
+<td>Barriers, semaphores, events</td>
+</tr>
+<tr>
+<td>NDB</td>
+<td>Debug markers, timestamps, counters</td>
+</tr>
+</tbody>
+</table></div>
+<p>NUL-XE is not a replacement for NUL-R. It does not execute scalar control flow,
+handle traps, or provide an OS ABI. It is the command and synchronization layer
+for engines that do not fit a scalar instruction stream.</p>
+<h2 id="4-hybrid-execution-model">4. Hybrid execution model</h2>
+<p>A typical NUL-X program has four layers:</p>
+<pre><code>application
+  -&gt; runtime / graph builder
+    -&gt; NUL-XE descriptors and queues
+      -&gt; NUL-D graph manager and engine dispatch
+        -&gt; NUL-E / NUL-P / NUL-V / NUL-N / NUL-D execution
+</code></pre>
+<p>The NUL-R core may also execute the same work through a scalar fallback. The
+runtime must choose a path based on:</p>
+<ul>
+<li>operation type and precision,</li>
+<li>data size and reuse,</li>
+<li>dependency structure,</li>
+<li>latency and throughput requirements,</li>
+<li>energy budget and thermal state,</li>
+<li>engine availability and capability.</li>
+</ul>
+<p>A program is correct only if the CPU fallback produces the same result within
+the defined numerical tolerances. Accelerator-specific precision or rounding
+must be documented and tested.</p>
+<h2 id="5-instruction-set-extension-policy">5. Instruction-set extension policy</h2>
+<h3 id="51-10-policy">5.1 1.0 policy</h3>
+<p>NUL-XE 1.0 has <strong>no CPU instruction encoding</strong>. All control is memory-mapped.
+This has several advantages:</p>
+<ul>
+<li>no custom opcode allocation is required before the semantics are stable,</li>
+<li>the same interface works with any NUL-R implementation,</li>
+<li>the functional model can be built before RTL,</li>
+<li>the interface is easier to version and validate,</li>
+<li>a standard compiler can emit doorbell stores without a custom backend.</li>
+</ul>
+<p>The cost is doorbell and queue-management overhead. Phase 2 must measure
+whether that overhead matters for the target workloads.</p>
+<h3 id="52-optional-custom-instructions">5.2 Optional custom instructions</h3>
+<p>A future revision may add a small custom instruction set for:</p>
+<ul>
+<li>queue tail doorbell with release semantics,</li>
+<li>completion head doorbell with acquire semantics,</li>
+<li>descriptor prefetch,</li>
+<li>local scratchpad address translation,</li>
+<li>vector/matrix register access.</li>
+</ul>
+<p>If added, the instructions must use the RISC-V custom opcode space
+(<code>custom-0</code>, <code>custom-1</code>, <code>custom-2</code>, or <code>custom-3</code>) and must not overlap
+standard encodings. They must be:</p>
+<ul>
+<li>disabled by default,</li>
+<li>discoverable through a capability CSR or device-tree property,</li>
+<li>optional for correctness,</li>
+<li>specified with exact encodings, exceptions, and ordering,</li>
+<li>verified against the memory-mapped fallback.</li>
+</ul>
+<p>No custom instruction is defined in Phase 1. The encoding space and exact
+instruction formats are Phase 3 work, after the descriptor ABI and runtime are
+stable.</p>
+<h3 id="53-no-standard-encoding-changes">5.3 No standard-encoding changes</h3>
+<p>NUL must not:</p>
+<ul>
+<li>change the meaning of a ratified RISC-V instruction,</li>
+<li>reuse a standard opcode for a NUL operation,</li>
+<li>require a non-standard CSR number for standard functionality,</li>
+<li>change the page-table format or trap model,</li>
+<li>make standard software depend on a NUL-only instruction.</li>
+</ul>
+<p>NUL-specific functionality belongs in NUL-XE, a custom instruction space, or a
+platform device.</p>
+<h2 id="6-abi-boundary">6. ABI boundary</h2>
+<p>NUL-R uses the standard LP64D ABI. NUL-XE uses a separate command ABI:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Item</th>
+<th>NUL-R</th>
+<th>NUL-XE</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Argument passing</td>
+<td>Registers and stack per psABI</td>
+<td>Descriptor fields in memory</td>
+</tr>
+<tr>
+<td>Synchronization</td>
+<td>Fences, atomics, syscalls</td>
+<td>Doorbells, completion records, fences</td>
+</tr>
+<tr>
+<td>Error reporting</td>
+<td>Traps and return codes</td>
+<td>Completion status and fault records</td>
+</tr>
+<tr>
+<td>Isolation</td>
+<td>PMP, page tables</td>
+<td>Context windows, IOMMU (product)</td>
+</tr>
+<tr>
+<td>Versioning</td>
+<td>ISA profile</td>
+<td>Descriptor version and capability registers</td>
+</tr>
+</tbody>
+</table></div>
+<p>The runtime library is responsible for translating application requests into
+descriptors, allocating queues, pinning buffers, and handling completion. The
+kernel driver owns queue creation and context isolation.</p>
+<h2 id="7-memory-and-synchronization-contract">7. Memory and synchronization contract</h2>
+<ul>
+<li>Descriptor memory is owned by the producer until the doorbell write.</li>
+<li>The command processor owns the descriptor after the doorbell.</li>
+<li>Completion memory is owned by the consumer after the completion record is
+  visible.</li>
+<li>A release fence is required before a doorbell write.</li>
+<li>An acquire fence is required after observing a completion.</li>
+<li>Descriptor buffers must remain mapped and pinned until completion or
+  cancellation.</li>
+<li>Shared buffers must follow the platform cacheability rules. In NXD-1, shared
+  SRAM is non-cacheable.</li>
+<li>The command processor must not read a descriptor more than once after
+  validation; a descriptor is immutable while in flight.</li>
+</ul>
+<h2 id="8-toolchain-model">8. Toolchain model</h2>
+<p>Phase 2-3 toolchain work:</p>
+<ul>
+<li>standard RV64GC compiler for NUL-R,</li>
+<li>assembler and linker for NUL-R,</li>
+<li>NUL-XE runtime library with queue and graph APIs,</li>
+<li>descriptor builder and validator,</li>
+<li>graph compiler from a high-level representation,</li>
+<li>simulator with NUL-R, NUL-XE, and NUL-D models,</li>
+<li>profiler and trace tools.</li>
+</ul>
+<p>The first compiler target is LLVM. NUL-XE intrinsics are optional; the initial
+runtime uses ordinary loads, stores, and fences to the memory-mapped interface.
+This keeps the compiler backend standard and reduces bring-up risk.</p>
+<h2 id="9-compatibility-rules">9. Compatibility rules</h2>
+<ul>
+<li>A NUL-XE descriptor carries a major and minor version.</li>
+<li>A major-version mismatch is rejected with <code>BAD_VERSION</code>.</li>
+<li>A minor-version mismatch is accepted if the consumer supports the older
+  minor version and all required fields.</li>
+<li>Unknown classes or opcodes return <code>NOT_SUPPORTED</code>; they must not be silently
+  ignored.</li>
+<li>Capability registers advertise supported classes, precisions, and queue
+  features.</li>
+<li>A compiler or runtime must not emit a descriptor for an unsupported
+  capability.</li>
+<li>NUL-R profile changes require a new profile revision and a compiler/OS
+  compatibility note.</li>
+</ul>
+<h2 id="10-what-is-deliberately-not-defined">10. What is deliberately not defined</h2>
+<ul>
+<li>Final NUL-XE instruction encodings.</li>
+<li>A NUL-specific scalar ISA.</li>
+<li>A custom calling convention for NUL-XE.</li>
+<li>Vector or matrix register files visible to NUL-R.</li>
+<li>A unified virtual address space across all engines.</li>
+<li>Implicit cache coherence between CPUs and accelerators.</li>
+<li>A binary graph format beyond the v0.1 simulator format.</li>
+</ul>
+<p>These are deferred until the functional model and runtime demonstrate a need.</p>
+<h2 id="11-open-issues">11. Open issues</h2>
+<ul>
+<li>Doorbell overhead versus a custom instruction must be measured.</li>
+<li>The runtime API shape is not final.</li>
+<li>Graph binary format versioning is not final.</li>
+<li>The capability CSR/device-tree discovery mechanism is not selected.</li>
+<li>The compiler's numerical contract for reduced precision is not defined.</li>
+</ul></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

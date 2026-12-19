@@ -1,0 +1,439 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NUL-Fabric interconnect architecture: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../../index.html">Overview</a><a href="../../architecture.html">Architecture</a><a href="../../isa.html">ISA</a><a href="../../resilience.html">Resilience</a><a href="../../silicon.html">Silicon</a><a href="../../verification.html">Verification</a><a href="../../roadmap.html">Roadmap</a><a href="../../docs/index.html" aria-current=page>Docs</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../../docs/index.html">All documents</a></p><h1 id="nul-fabric-interconnect-architecture">NUL-Fabric interconnect architecture</h1>
+<p>Revision 1.0, 2026-12-02.</p>
+<p>NUL-Fabric is the on-chip communication system for NUL-X. It carries memory
+requests, responses, interrupts as sideband signals, and power/security
+metadata. This document defines the protocol, NXD-1 topology, arbitration, flow
+control, ordering, error handling, and verification requirements.</p>
+<h2 id="1-design-goals">1. Design goals</h2>
+<ul>
+<li>simple enough to verify for NXD-1,</li>
+<li>scalable to a product mesh without changing the agent interface,</li>
+<li>explicit request/response separation,</li>
+<li>bounded outstanding transactions,</li>
+<li>no combinational loops through agents,</li>
+<li>deadlock-free by construction,</li>
+<li>observable bandwidth, latency, and errors,</li>
+<li>isolation metadata carried with every request.</li>
+</ul>
+<h2 id="2-topology">2. Topology</h2>
+<h3 id="21-nxd-1">2.1 NXD-1</h3>
+<p>NXD-1 uses a 4x4 crossbar.</p>
+<p>Masters:</p>
+<ol>
+<li>NUL-R (instruction and data),</li>
+<li>NUL-E0,</li>
+<li>DMA,</li>
+<li>NUL-XE/NUL-D.</li>
+</ol>
+<p>The NUL-R wrapper merges the core's instruction and data ports into one fabric
+master. NUL-XE and NUL-D share the fourth master port through a small arbiter:
+NUL-XE has priority for descriptor fetch and completion writes, while NUL-D
+uses the port for graph metadata and scratchpad traffic. The arbiter must not
+allow continuous descriptor fetch to starve NUL-D indefinitely; it uses aging or
+a bounded burst.</p>
+<p>Slaves:</p>
+<ol>
+<li>boot ROM,</li>
+<li>SRAM (private and shared),</li>
+<li>MMIO (CLINT, PLIC, XE, UART, debug, EPM, DMA, NUL-D, counters),</li>
+<li>DRAM/SPI external window.</li>
+</ol>
+<p>The crossbar is fully connected for the four masters and four slaves. Each
+master has one request port and one response port. Each slave has one request
+port and one response port. Arbitration is per slave.</p>
+<h3 id="22-product">2.2 Product</h3>
+<p>The product may use:</p>
+<ul>
+<li>a hierarchical crossbar for small configurations,</li>
+<li>a 2D mesh with XY routing for larger configurations,</li>
+<li>a ring for a small number of agents if modelling shows it is better.</li>
+</ul>
+<p>The agent-facing protocol is the same. The topology is selected after modelling
+bandwidth, latency, area, and wiring. A mesh is not automatically better than a
+crossbar.</p>
+<h2 id="3-protocol">3. Protocol</h2>
+<h3 id="31-channels">3.1 Channels</h3>
+<p>Each master/slave connection has:</p>
+<ul>
+<li>a request channel (master to slave),</li>
+<li>a response channel (slave to master).</li>
+</ul>
+<p>The channels are independent and may make progress concurrently.</p>
+<h3 id="32-request-fields">3.2 Request fields</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th style="text-align: right;">NXD-1 width</th>
+<th style="text-align: right;">Product width</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>addr</code></td>
+<td style="text-align: right;">32</td>
+<td style="text-align: right;">64</td>
+<td>Byte address</td>
+</tr>
+<tr>
+<td><code>write</code></td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">1</td>
+<td>1 = write, 0 = read</td>
+</tr>
+<tr>
+<td><code>wdata</code></td>
+<td style="text-align: right;">64</td>
+<td style="text-align: right;">64/128</td>
+<td>Write data per beat</td>
+</tr>
+<tr>
+<td><code>wstrb</code></td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">8/16</td>
+<td>Byte enables</td>
+</tr>
+<tr>
+<td><code>id</code></td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">8</td>
+<td>Transaction ID</td>
+</tr>
+<tr>
+<td><code>len</code></td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">8</td>
+<td>Beats minus one, max 15</td>
+</tr>
+<tr>
+<td><code>qos</code></td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">3</td>
+<td>Service class</td>
+</tr>
+<tr>
+<td><code>ctx</code></td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">8</td>
+<td>NUL-XE context; 0 for non-XE masters</td>
+</tr>
+<tr>
+<td><code>sec</code></td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">8</td>
+<td>Security domain</td>
+</tr>
+<tr>
+<td><code>priv</code></td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">2</td>
+<td>0=U, 1=S, 2=M, 3=secure</td>
+</tr>
+<tr>
+<td><code>cache</code></td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">3</td>
+<td>Cacheability hint</td>
+</tr>
+<tr>
+<td><code>user</code></td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">8</td>
+<td>Optional sideband</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>len=0</code> is a single beat. A burst must not cross a 4 KiB boundary unless the
+slave explicitly supports it.</p>
+<h3 id="33-response-fields">3.3 Response fields</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th style="text-align: right;">NXD-1 width</th>
+<th style="text-align: right;">Product width</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>rdata</code></td>
+<td style="text-align: right;">64</td>
+<td style="text-align: right;">64/128</td>
+<td>Read data per beat</td>
+</tr>
+<tr>
+<td><code>id</code></td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">8</td>
+<td>Matches the request</td>
+</tr>
+<tr>
+<td><code>status</code></td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">2</td>
+<td>OKAY, SLVERR, DECERR</td>
+</tr>
+<tr>
+<td><code>last</code></td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">1</td>
+<td>Final beat of the response</td>
+</tr>
+<tr>
+<td><code>error_info</code></td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">8</td>
+<td>Optional detail</td>
+</tr>
+</tbody>
+</table></div>
+<p>A response always corresponds to exactly one request. A slave must not drop a
+request without a response.</p>
+<h3 id="34-handshake">3.4 Handshake</h3>
+<ul>
+<li><code>valid</code> is asserted by the sender and held until <code>ready</code>.</li>
+<li><code>ready</code> may be asserted before <code>valid</code>.</li>
+<li>Payload fields must remain stable while <code>valid</code> is high and <code>ready</code> is low.</li>
+<li>A transfer occurs on the cycle where both <code>valid</code> and <code>ready</code> are high.</li>
+<li>A sender must not wait for a response before issuing another request unless
+  its outstanding-transaction limit is reached.</li>
+</ul>
+<h3 id="35-outstanding-transactions">3.5 Outstanding transactions</h3>
+<p>NXD-1:</p>
+<ul>
+<li>NUL-R: up to 8 outstanding reads and 8 outstanding writes,</li>
+<li>NUL-E0: up to 4 and 4,</li>
+<li>DMA: up to 4,</li>
+<li>NUL-XE/NUL-D: up to 8.</li>
+</ul>
+<p>The crossbar tracks outstanding responses per master and ID. A master must not
+reuse an ID while a transaction with that ID is outstanding.</p>
+<h2 id="4-ordering">4. Ordering</h2>
+<ul>
+<li>Transactions with the same <code>id</code> from the same master are ordered.</li>
+<li>Transactions with different IDs may complete out of order.</li>
+<li>A write response means the write has reached the point of coherence defined
+  by the slave. For MMIO, it means the device has accepted the write.</li>
+<li>Reads and writes to different slaves have no order unless a fence or
+  completion rule establishes it.</li>
+<li>The fabric must not reorder two same-ID transactions.</li>
+<li>The fabric may interleave beats of different IDs.</li>
+</ul>
+<h2 id="5-arbitration-and-qos">5. Arbitration and QoS</h2>
+<h3 id="51-nxd-1">5.1 NXD-1</h3>
+<p>Each slave arbitrates its request port using:</p>
+<ol>
+<li>fixed priority for a small set of critical requests (debug, error),</li>
+<li>round-robin among the remaining masters,</li>
+<li>aging to prevent starvation.</li>
+</ol>
+<p>QoS values:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th style="text-align: right;">QoS</th>
+<th>Class</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">0</td>
+<td>best effort</td>
+<td>bulk DMA, background</td>
+</tr>
+<tr>
+<td style="text-align: right;">1</td>
+<td>normal</td>
+<td>CPU data</td>
+</tr>
+<tr>
+<td style="text-align: right;">2</td>
+<td>latency</td>
+<td>CPU instruction fetch, queue doorbell</td>
+</tr>
+<tr>
+<td style="text-align: right;">3</td>
+<td>critical</td>
+<td>debug, error, safety</td>
+</tr>
+</tbody>
+</table></div>
+<p>QoS is a hint. It does not override a full queue or a security violation.</p>
+<h3 id="52-product">5.2 Product</h3>
+<p>The product adds:</p>
+<ul>
+<li>per-QoS credit pools,</li>
+<li>deadline-aware arbitration,</li>
+<li>bandwidth quotas,</li>
+<li>virtual channels where a single channel would deadlock or violate QoS.</li>
+</ul>
+<p>No QoS scheme is claimed to meet a latency bound until it is modelled and
+measured.</p>
+<h2 id="6-flow-control">6. Flow control</h2>
+<h3 id="61-nxd-1">6.1 NXD-1</h3>
+<ul>
+<li>Ready/valid handshake with a one-entry skid buffer per channel.</li>
+<li>A slave may backpressure a master indefinitely; the master must not deadlock
+  other agents.</li>
+<li>Response channel backpressure must not block request acceptance at the same
+  slave if the response buffer has space.</li>
+<li>The crossbar must reserve response space before accepting a request, or
+  guarantee that a response can always be returned.</li>
+</ul>
+<h3 id="62-product">6.2 Product</h3>
+<ul>
+<li>Credit-based flow control per virtual channel.</li>
+<li>Credits are returned when a buffer slot is freed.</li>
+<li>A sender must not send a beat without a credit.</li>
+<li>Credit counters are sized so that a full round trip does not underflow.</li>
+<li>Credit initialization is part of reset.</li>
+</ul>
+<h2 id="7-clock-domains-and-cdc">7. Clock domains and CDC</h2>
+<p>NXD-1 has one <code>clk_sys</code> for the fabric and one <code>clk_io</code> for UART. The fabric is
+synchronous; UART is behind an asynchronous bridge.</p>
+<p>Product domains may include CPU, accelerator, memory, and always-on. Every
+crossing uses:</p>
+<ul>
+<li>an async FIFO with Gray-coded pointers for data,</li>
+<li>a two-flop synchronizer for single-bit control,</li>
+<li>a reset synchronizer per domain,</li>
+<li>a documented latency and throughput.</li>
+</ul>
+<p>No combinational path crosses a clock domain. No CDC path is left to synthesis
+without a constraint and a verification assertion.</p>
+<h2 id="8-reset">8. Reset</h2>
+<ul>
+<li>Fabric reset is synchronous to <code>clk_sys</code>, asserted asynchronously.</li>
+<li>A reset must not corrupt a response already accepted by a master.</li>
+<li>Agents must drain or cancel outstanding transactions before a block reset.</li>
+<li>The reset controller asserts <code>isolate</code> before a power domain is removed.</li>
+<li>After reset, all credit counters, outstanding tables, and error registers are
+  cleared.</li>
+</ul>
+<h2 id="9-deadlock-prevention">9. Deadlock prevention</h2>
+<p>NUL-Fabric is designed to be deadlock-free:</p>
+<ol>
+<li>Request and response channels are separate.</li>
+<li>A response does not depend on a new request from the same agent.</li>
+<li>The crossbar routes requests combinationally or through a single stage, not
+   through a cycle of agents.</li>
+<li>Each slave accepts a request only when it can eventually return a response.</li>
+<li>A master with a full response queue stops issuing requests.</li>
+<li>No agent holds a resource while waiting for a response that requires that
+   resource.</li>
+</ol>
+<p>For a product mesh:</p>
+<ul>
+<li>use XY routing with a fixed turn model,</li>
+<li>provide separate virtual channels for request and response if needed,</li>
+<li>prove that the routing function is deadlock-free,</li>
+<li>verify with a formal or randomized test.</li>
+</ul>
+<p>A ring or mesh with a cycle in the dependency graph is not accepted without a
+deadlock proof.</p>
+<h2 id="10-errors">10. Errors</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Meaning</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>OKAY</code></td>
+<td>Success</td>
+<td>None</td>
+</tr>
+<tr>
+<td><code>SLVERR</code></td>
+<td>Slave detected an error</td>
+<td>Fault record, interrupt</td>
+</tr>
+<tr>
+<td><code>DECERR</code></td>
+<td>No slave or address decode error</td>
+<td>Fault record, interrupt</td>
+</tr>
+</tbody>
+</table></div>
+<p>Error handling:</p>
+<ul>
+<li>An error response is delivered exactly once.</li>
+<li>The fabric records the master, address, ID, and security domain.</li>
+<li>A correctable error is counted; an uncorrectable error is fatal to the
+  transaction.</li>
+<li>A slave must not return <code>OKAY</code> for a write it did not accept.</li>
+<li>A read error must not return stale data as valid.</li>
+</ul>
+<h2 id="11-isolation-and-security">11. Isolation and security</h2>
+<p>Every request carries <code>ctx</code>, <code>sec</code>, and <code>priv</code>. The slave or an address checker
+selects the window set from <code>ctx</code> and enforces:</p>
+<ul>
+<li>the context is allowed to access the address,</li>
+<li>the security domain is allowed to access the address,</li>
+<li>the privilege level is sufficient,</li>
+<li>the request does not cross a protected window,</li>
+<li>a debug request is authenticated.</li>
+</ul>
+<p>NXD-1 applies the range checker to NUL-XE, NUL-D, and DMA traffic in front of
+shared SRAM and the NUL-D scratchpad. NUL-R and NUL-E0 rely on their PMP and the
+firmware-locked partition instead; their requests are not subject to the NUL-XE
+window table. A master that reaches the range checker without a NUL-XE context
+uses <code>ctx=0</code> and is checked against the firmware window. Product NUL-X places
+the IOMMU in front of accelerator/DMA traffic.</p>
+<p>The fabric itself does not grant access; it transports the metadata. A slave
+must not rely on the fabric to have checked it.</p>
+<h2 id="12-performance-counters">12. Performance counters</h2>
+<p>Per slave:</p>
+<ul>
+<li>accepted requests,</li>
+<li>accepted writes,</li>
+<li>read/write beats,</li>
+<li>stalled cycles,</li>
+<li>error responses,</li>
+<li>average latency (if a timestamp is available).</li>
+</ul>
+<p>Per master:</p>
+<ul>
+<li>issued requests,</li>
+<li>outstanding peak,</li>
+<li>response stalls,</li>
+<li>QoS class distribution.</li>
+</ul>
+<p>Counters are 64-bit or saturating 32-bit, readable through the counters block.
+They must be clearable and must not overflow silently.</p>
+<h2 id="13-verification-requirements">13. Verification requirements</h2>
+<ul>
+<li>Protocol assertions: stable payload, valid/ready, response exactly once.</li>
+<li>Same-ID ordering and different-ID concurrency.</li>
+<li>Burst boundary and 4 KiB crossing tests.</li>
+<li>Arbitration fairness and starvation tests.</li>
+<li>Full/empty credit and backpressure tests.</li>
+<li>CDC formal checks and async FIFO tests.</li>
+<li>Reset with outstanding transactions.</li>
+<li>Decode error and slave error tests.</li>
+<li>Security metadata propagation tests.</li>
+<li>Deadlock freedom proof or exhaustive small-system test.</li>
+<li>Randomized traffic against a reference model.</li>
+</ul>
+<h2 id="14-open-issues">14. Open issues</h2>
+<ul>
+<li>Product topology and virtual-channel count are not selected.</li>
+<li>NXD-1 response buffering depth is not fixed.</li>
+<li>QoS is a hint; latency bounds are not proven.</li>
+<li>The 64-bit product data width may be widened for accelerators.</li>
+<li>The mesh routing and credit scheme require a Phase 2 model.</li>
+</ul></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

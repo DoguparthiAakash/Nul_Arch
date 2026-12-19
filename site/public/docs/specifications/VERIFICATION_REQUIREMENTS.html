@@ -1,0 +1,774 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NUL-X verification requirements: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../../index.html">Overview</a><a href="../../architecture.html">Architecture</a><a href="../../isa.html">ISA</a><a href="../../resilience.html">Resilience</a><a href="../../silicon.html">Silicon</a><a href="../../verification.html">Verification</a><a href="../../roadmap.html">Roadmap</a><a href="../../docs/index.html" aria-current=page>Docs</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../../docs/index.html">All documents</a></p><h1 id="nul-x-verification-requirements">NUL-X verification requirements</h1>
+<p>Revision 1.0, 2026-12-02.</p>
+<p>Status: <strong>normative Phase 1 verification plan</strong>. No NUL-X verification has been
+performed. This document defines the evidence required before a NUL-X claim may
+move from Specified to Modeled, Implemented, Verified, Synthesized, Fabricated,
+or Measured.</p>
+<h2 id="1-purpose-and-scope">1. Purpose and scope</h2>
+<p>This document defines:</p>
+<ul>
+<li>verification levels and methods,</li>
+<li>requirement identifiers and traceability,</li>
+<li>block, subsystem, SoC, FPGA, and silicon gates,</li>
+<li>regression and coverage requirements,</li>
+<li>benchmark and model-input requirements,</li>
+<li>legacy V0/V1 preservation requirements,</li>
+<li>the evidence needed for each claim label.</li>
+</ul>
+<p>It does not define the RTL testbench hierarchy, the final CI vendor, or the
+silicon lab equipment. Those are Phase 2-7 implementation choices.</p>
+<h2 id="2-claim-and-evidence-rules">2. Claim and evidence rules</h2>
+<p>Every verification claim must cite:</p>
+<ol>
+<li>the requirement identifier,</li>
+<li>the verification method,</li>
+<li>the test, assertion, or formal property,</li>
+<li>the configuration and seed,</li>
+<li>the pass/fail result and artifact location,</li>
+<li>the evidence label.</li>
+</ol>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Label</th>
+<th>Minimum evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Specified</td>
+<td>Normative text and review record</td>
+</tr>
+<tr>
+<td>Modeled</td>
+<td>Reproducible model and input set</td>
+</tr>
+<tr>
+<td>Implemented</td>
+<td>RTL, lint, and unit tests</td>
+</tr>
+<tr>
+<td>Verified</td>
+<td>Regression, formal, or equivalence results</td>
+</tr>
+<tr>
+<td>Synthesized</td>
+<td>Netlist, area, and timing reports</td>
+</tr>
+<tr>
+<td>Fabricated</td>
+<td>Manufactured die and test access</td>
+</tr>
+<tr>
+<td>Measured</td>
+<td>Calibrated silicon measurement</td>
+</tr>
+</tbody>
+</table></div>
+<p>A lower label must never be reported as a higher one. A simulation cycle count
+is not timing. An estimated power is not a measurement. A GDSII is not a
+product.</p>
+<h2 id="3-verification-levels">3. Verification levels</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Level</th>
+<th>Scope</th>
+<th>Entry</th>
+<th>Exit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>L0</td>
+<td>Specification review</td>
+<td>Document complete</td>
+<td>Cross-references and consistency review pass</td>
+</tr>
+<tr>
+<td>L1</td>
+<td>Unit</td>
+<td>Block RTL compiles</td>
+<td>Directed unit tests and assertions pass</td>
+</tr>
+<tr>
+<td>L2</td>
+<td>Block</td>
+<td>Unit tests pass</td>
+<td>Block regression, coverage, and formal properties pass</td>
+</tr>
+<tr>
+<td>L3</td>
+<td>Subsystem</td>
+<td>Blocks integrate</td>
+<td>Interface, ordering, error, and power tests pass</td>
+</tr>
+<tr>
+<td>L4</td>
+<td>SoC</td>
+<td>Subsystems integrate</td>
+<td>Boot, demo, fault, and stress tests pass</td>
+</tr>
+<tr>
+<td>L5</td>
+<td>FPGA</td>
+<td>SoC synthesizes for FPGA</td>
+<td>Workloads run and measurements are recorded</td>
+</tr>
+<tr>
+<td>L6</td>
+<td>Silicon</td>
+<td>Fabricated samples</td>
+<td>Bring-up, validation, and measurement complete</td>
+</tr>
+</tbody>
+</table></div>
+<p>Phase 1 delivers L0 only. Phase 2 delivers Modeled evidence. Phase 3-5 deliver
+L1-L4. Phase 6 delivers L5. Phase 7-9 deliver L6.</p>
+<h2 id="4-verification-methods">4. Verification methods</h2>
+<h3 id="41-static-checks">4.1 Static checks</h3>
+<ul>
+<li>SystemVerilog lint with all warnings enabled.</li>
+<li>Elaboration and parameter-boundary checks.</li>
+<li>Clock-domain crossing (CDC) and reset-domain crossing (RDC) checks.</li>
+<li>Lint for unused, undriven, and multiply-driven signals.</li>
+<li>Synthesis sanity check for latches and combinational loops.</li>
+</ul>
+<h3 id="42-directed-simulation">4.2 Directed simulation</h3>
+<p>Directed tests must cover:</p>
+<ul>
+<li>reset and boot,</li>
+<li>every instruction or command class,</li>
+<li>every status and fault code,</li>
+<li>boundary values,</li>
+<li>illegal and reserved encodings,</li>
+<li>backpressure and error injection.</li>
+</ul>
+<h3 id="43-constrained-random-simulation">4.3 Constrained-random simulation</h3>
+<p>Randomized tests must use a recorded seed and a reference model. A failure must
+be reproducible from the seed and configuration. Randomization must include:</p>
+<ul>
+<li>descriptor fields and queue indices,</li>
+<li>graph topology and token counts,</li>
+<li>memory addresses and aliasing,</li>
+<li>arbitration and backpressure,</li>
+<li>interrupt timing,</li>
+<li>power-state requests.</li>
+</ul>
+<h3 id="44-iss-and-reference-model-co-simulation">4.4 ISS and reference-model co-simulation</h3>
+<ul>
+<li>NUL-R: compare architectural state against a RISC-V reference model or QEMU.</li>
+<li>NUL-XE: compare descriptor validation, queue state, and completion records
+  against a software reference model.</li>
+<li>NUL-D: compare graph results and token state against a reference interpreter.</li>
+<li>Mismatches must report the first divergent cycle and the architectural state.</li>
+</ul>
+<h3 id="45-formal-verification">4.5 Formal verification</h3>
+<p>Formal properties are required for:</p>
+<ul>
+<li>queue ownership and no overwrite,</li>
+<li>no out-of-window access,</li>
+<li>no response loss,</li>
+<li>no combinational valid/ready loop,</li>
+<li>no clock or power removal before quiesce,</li>
+<li>no user write to M-mode CSRs,</li>
+<li>no DMA outside its window,</li>
+<li>no context reads another context's queue,</li>
+<li>no token double-consume,</li>
+<li>no output overwrite,</li>
+<li>acyclic admission.</li>
+</ul>
+<p>Formal properties must be bounded or proven with a documented bound. A bounded
+proof is not a full proof.</p>
+<h3 id="46-equivalence-and-trace-comparison">4.6 Equivalence and trace comparison</h3>
+<ul>
+<li>RTL versus gate-level simulation for the same test set.</li>
+<li>RTL versus ISS for the same program.</li>
+<li>Model versus RTL for the same descriptor or graph.</li>
+<li>A mismatch is a failure, not a tolerance, unless the specification defines a
+  numerical tolerance.</li>
+</ul>
+<h3 id="47-performance-and-energy-modeling">4.7 Performance and energy modeling</h3>
+<ul>
+<li>Cycle-level model for CPU, NUL-XE, NUL-D, fabric, and memory.</li>
+<li>Memory-traffic model with measured or specified bandwidth.</li>
+<li>Energy model with activity, voltage, frequency, and technology inputs.</li>
+<li>Model inputs and outputs must be archived with the result.</li>
+</ul>
+<h3 id="48-fpga-and-silicon-measurement">4.8 FPGA and silicon measurement</h3>
+<ul>
+<li>FPGA measurements are labeled FPGA-measured.</li>
+<li>Silicon measurements are labeled silicon-measured.</li>
+<li>Both must report board, clock, voltage, temperature, workload, and toolchain.</li>
+<li>A simulation result must not be presented as a measurement.</li>
+</ul>
+<h2 id="5-requirement-identifiers-and-traceability">5. Requirement identifiers and traceability</h2>
+<p>Requirement identifiers use <code>VR-&lt;area&gt;-&lt;number&gt;</code>:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Prefix</th>
+<th>Area</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>VR-R</code></td>
+<td>NUL-R</td>
+</tr>
+<tr>
+<td><code>VR-XE</code></td>
+<td>NUL-XE</td>
+</tr>
+<tr>
+<td><code>VR-D</code></td>
+<td>NUL-D</td>
+</tr>
+<tr>
+<td><code>VR-M</code></td>
+<td>Memory</td>
+</tr>
+<tr>
+<td><code>VR-N</code></td>
+<td>NUL-Fabric</td>
+</tr>
+<tr>
+<td><code>VR-P</code></td>
+<td>Power/EPM</td>
+</tr>
+<tr>
+<td><code>VR-S</code></td>
+<td>Security</td>
+</tr>
+<tr>
+<td><code>VR-SYS</code></td>
+<td>NXD-1 system</td>
+</tr>
+<tr>
+<td><code>VR-PERF</code></td>
+<td>Performance/energy</td>
+</tr>
+<tr>
+<td><code>VR-LEG</code></td>
+<td>Legacy V0/V1</td>
+</tr>
+</tbody>
+</table></div>
+<p>Every normative requirement in the architecture and specification set must map
+to at least one verification requirement. The traceability matrix is a Phase 2
+deliverable; Phase 1 defines the identifier scheme and the required areas.</p>
+<p>A waiver must record the requirement, reason, risk, owner, expiry, and
+compensating check. A waiver does not change the requirement.</p>
+<h2 id="6-legacy-v0v1-preservation">6. Legacy V0/V1 preservation</h2>
+<p>NUL-X work must not break the frozen baseline.</p>
+<p>Required checks:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Check</th>
+<th>Command</th>
+<th>Pass condition</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>V0 lint</td>
+<td><code>make lint</code></td>
+<td>Clean with <code>-Wall</code></td>
+</tr>
+<tr>
+<td>V0 test</td>
+<td><code>make test</code></td>
+<td>Directed smoke and illegal-opcode tests pass</td>
+</tr>
+<tr>
+<td>V1 lint</td>
+<td><code>make lint-v1</code></td>
+<td>Clean with <code>-Wall</code></td>
+</tr>
+<tr>
+<td>V1 test</td>
+<td><code>make test-v1</code></td>
+<td>Directed V1 and V0-on-V1 tests pass</td>
+</tr>
+<tr>
+<td>V0/V1 compare</td>
+<td><code>make compare</code></td>
+<td>Both images match the ISS and cycle counts are recorded</td>
+</tr>
+<tr>
+<td>QEMU V0</td>
+<td><code>make qemu-test</code></td>
+<td>V0 smoke and illegal-opcode tests pass</td>
+</tr>
+<tr>
+<td>Baseline identity</td>
+<td><code>git describe --tags</code></td>
+<td><code>nul-v1-baseline</code> ancestor of the change</td>
+</tr>
+</tbody>
+</table></div>
+<p>A NUL-X change that alters V0/V1 encodings, test expectations, or cycle counts
+must be rejected or explicitly approved as a baseline revision.</p>
+<h2 id="7-nul-r-verification">7. NUL-R verification</h2>
+<h3 id="71-profile-compliance">7.1 Profile compliance</h3>
+<ul>
+<li>RV64I, M, A, F, D, C, Zicsr, Zifencei, Zicntr, Zihpm.</li>
+<li>M/S/U privilege and the required CSRs.</li>
+<li>Sv39 translation and page permissions.</li>
+<li>PMP with 16 entries and 4 KiB granularity.</li>
+<li>CLINT and PLIC 1.0.0.</li>
+<li>RVWMO 2.0.</li>
+<li>LP64D ABI.</li>
+</ul>
+<h3 id="72-required-tests">7.2 Required tests</h3>
+<ul>
+<li>Ratified RISC-V architectural tests for the configured extensions.</li>
+<li>Directed tests for every required CSR and trap cause.</li>
+<li>PMP allow/deny tests for each entry, lock, and granularity.</li>
+<li>Sv39 page-table walk, superpage, permission, and fault tests.</li>
+<li><code>mret</code>/<code>sret</code> privilege transitions and delegation tests.</li>
+<li>CLINT timer and software interrupt tests.</li>
+<li>PLIC priority, threshold, claim/complete, and re-pend tests.</li>
+<li>LR/SC and AMO tests, including lost-reservation cases.</li>
+<li>RVWMO litmus tests for message passing, load buffering, and store buffering.</li>
+<li><code>fence.i</code> and code-modification tests.</li>
+<li>Boot, S-mode handoff, and SBI timer/console tests.</li>
+<li>Debug authentication, halt/resume, breakpoint, and memory-access tests.</li>
+<li>CVA6 upstream regression for the pinned configuration.</li>
+<li>Negative tests for unsupported CSRs and instructions.</li>
+</ul>
+<h3 id="73-cva6-integration-audit">7.3 CVA6 integration audit</h3>
+<p>Before NUL-R is called compliant, record:</p>
+<ul>
+<li>exact CVA6 release tag and configuration,</li>
+<li>license and distribution obligations,</li>
+<li>debug specification compliance and known gaps,</li>
+<li>PMP entry count and granularity,</li>
+<li>cache geometry and write policy,</li>
+<li>interrupt and trace interfaces,</li>
+<li>area and timing on the target flow.</li>
+</ul>
+<h2 id="8-nul-xe-verification">8. NUL-XE verification</h2>
+<h3 id="81-descriptor-and-register-tests">8.1 Descriptor and register tests</h3>
+<ul>
+<li>Encode/decode every field at minimum, maximum, and reserved values.</li>
+<li>Verify every class and opcode, including unsupported ones.</li>
+<li>Verify every status code and fault-code path.</li>
+<li>Verify register reset values, access permissions, and reserved offsets.</li>
+<li>Verify 64-bit LO/HI write ordering and commit.</li>
+<li>Verify context register writes are rejected while enabled.</li>
+</ul>
+<h3 id="82-queue-tests">8.2 Queue tests</h3>
+<ul>
+<li>Wrap-around at 16, 32, 64, and maximum entries.</li>
+<li>Full, empty, and one-slot-remaining conditions.</li>
+<li>Doorbell idempotence and out-of-range tail rejection.</li>
+<li>Producer/consumer ownership under concurrent access.</li>
+<li>CQ full backpressure and <code>ERROR_STALLED</code> timeout.</li>
+<li>CQ head return and slot reuse.</li>
+<li>Interrupt coalescing, threshold, and W1C behavior.</li>
+<li>Queue memory alignment and window validation.</li>
+</ul>
+<h3 id="83-validation-and-isolation-tests">8.3 Validation and isolation tests</h3>
+<ul>
+<li>Every address window: read, write, execute, privileged, secure.</li>
+<li>Upper-address-bit and base+length overflow.</li>
+<li>Descriptor outside the SQ window.</li>
+<li>Data address overlapping the SQ/CQ ring.</li>
+<li>Engine mask not a subset of the context mask.</li>
+<li>Descriptor privilege above the context privilege.</li>
+<li>Cross-context dependency and duplicate in-flight ID.</li>
+<li>Dependency cycle rejection.</li>
+<li>Non-zero reserved field.</li>
+<li>Context disabled or queue unconfigured.</li>
+</ul>
+<h3 id="84-ordering-cancellation-and-context-switch">8.4 Ordering, cancellation, and context switch</h3>
+<ul>
+<li>Release fence before doorbell; acquire fence after completion.</li>
+<li><code>FENCE_BEFORE</code> and <code>FENCE_AFTER</code> litmus tests.</li>
+<li><code>ORDERED</code> stream order and cross-stream concurrency.</li>
+<li>Cancellation before dispatch, during execution, and after completion.</li>
+<li>Partial-write cancellation with <code>bytes_done</code>.</li>
+<li>Timeout and engine-reset path.</li>
+<li>Preemption only at a safe point and only re-queue if memory is unmodified.</li>
+<li>Context switch with empty, partially drained, and in-flight queues.</li>
+<li>Cancel-and-drain teardown.</li>
+</ul>
+<h3 id="85-formal-and-randomized-checks">8.5 Formal and randomized checks</h3>
+<p>Formal:</p>
+<ul>
+<li>queue ownership, no overwrite, no out-of-window access,</li>
+<li>no completion record written twice,</li>
+<li>no descriptor dispatched before validation,</li>
+<li>no CQ tail advance before the record is visible.</li>
+</ul>
+<p>Randomized:</p>
+<ul>
+<li>descriptor fuzzing against the reference model,</li>
+<li>queue index fuzzing with concurrent producer/consumer,</li>
+<li>fault injection at every validation step.</li>
+</ul>
+<h2 id="9-nul-d-verification">9. NUL-D verification</h2>
+<h3 id="91-graph-admission">9.1 Graph admission</h3>
+<ul>
+<li>Header magic, version, size, flags, and checksum.</li>
+<li>Node/edge/token table bounds and alignment.</li>
+<li>Cycle detection and rejection.</li>
+<li>Graph limits: 96/192/192 for NXD-1; product limits separately.</li>
+<li>Unsupported opcode, engine class, precision, or layout.</li>
+<li>Address range validation and overflow.</li>
+<li>Config block version, range table, and range overlap.</li>
+<li>Duplicate node IDs and edge endpoints.</li>
+</ul>
+<h3 id="92-token-and-scheduling">9.2 Token and scheduling</h3>
+<ul>
+<li>Token produce, consume, poison, cancel, and reuse.</li>
+<li>Fan-out copy semantics and independent consumption.</li>
+<li>Buffer depth and token pool exhaustion.</li>
+<li>Ready-queue priority, graph age, node age, and aging.</li>
+<li>No starvation under sustained load.</li>
+<li>Engine exhaustion and output-space backpressure.</li>
+<li>Memory-range conflict serialization and pre-dispatch check.</li>
+<li>Safe points for cancellation and preemption.</li>
+</ul>
+<h3 id="93-completion-and-faults">9.3 Completion and faults</h3>
+<ul>
+<li>Graph completion record fields and visibility.</li>
+<li>NUL-XE descriptor completion record and graph record consistency.</li>
+<li>Fault propagation, poison tokens, and dependent cancellation.</li>
+<li>Partial completion only when explicitly enabled.</li>
+<li>Cancellation idempotence.</li>
+<li>Resource-exhaustion behavior.</li>
+<li>Error record isolation between contexts.</li>
+</ul>
+<h3 id="94-reference-model-and-formal-checks">9.4 Reference-model and formal checks</h3>
+<ul>
+<li>Randomized graph equivalence against a reference interpreter.</li>
+<li>Formal: no token double-consume, no output overwrite, acyclic admission,
+  bounded resource use.</li>
+<li>Trace comparison for every NXD-1 node type.</li>
+</ul>
+<h2 id="10-memory-subsystem-verification">10. Memory subsystem verification</h2>
+<ul>
+<li>Address decode for every region and boundary.</li>
+<li>Unmapped access returns <code>DECERR</code>.</li>
+<li>PMP and page-permission negative tests.</li>
+<li>Descriptor window, overflow, alignment, and upper-bit tests.</li>
+<li>NUL-R private SRAM is inaccessible to NUL-E0, DMA, and NUL-D.</li>
+<li>NUL-D scratchpad is inaccessible to NUL-R and NUL-E0.</li>
+<li>NUL-E0 code window is excluded from NUL-XE and DMA windows.</li>
+<li>DMA source/destination isolation and cancellation.</li>
+<li>Cacheability and ordering litmus tests.</li>
+<li><code>fence.i</code> and cache-maintenance tests.</li>
+<li>ECC injection, correction, and uncorrectable-error reporting.</li>
+<li>Boot ROM read-only and CRC failure tests.</li>
+<li>Bank-conflict and bandwidth tests at the specified traffic.</li>
+<li>Product coherence and IOMMU tests are Phase 3+ and must not be claimed for
+  NXD-1.</li>
+</ul>
+<h2 id="11-nul-fabric-verification">11. NUL-Fabric verification</h2>
+<ul>
+<li>Valid/ready stability and payload stability.</li>
+<li>Exactly one response per request.</li>
+<li>Same-ID ordering and different-ID concurrency.</li>
+<li>Burst length, 4 KiB boundary, and write-strobe tests.</li>
+<li>Arbitration fairness, QoS, and starvation.</li>
+<li>Response-space reservation and backpressure.</li>
+<li>Credit initialization, return, and underflow prevention (product).</li>
+<li>CDC and RDC checks for every asynchronous crossing.</li>
+<li>Reset with outstanding transactions.</li>
+<li>Decode error, slave error, and error-response exactly-once.</li>
+<li>Security metadata propagation and enforcement.</li>
+<li>Performance-counter accuracy, clear, and overflow.</li>
+<li>Deadlock-freedom proof for the product topology or exhaustive small-system
+  test.</li>
+<li>Randomized traffic against a reference model.</li>
+</ul>
+<h2 id="12-power-and-epm-verification">12. Power and EPM verification</h2>
+<ul>
+<li>Register reset values and access permissions.</li>
+<li>Unsupported-feature write behavior.</li>
+<li>Every mode transition and reject reason.</li>
+<li>Quiesce with outstanding traffic and timeout.</li>
+<li>No clock removal before <code>quiesce_ack</code>.</li>
+<li>No power removal before isolation and quiesce.</li>
+<li>Clock-gate glitch and enable/disable tests.</li>
+<li>Reset-while-busy rejection.</li>
+<li>Watchdog expiry, clear, and bite.</li>
+<li>Lock behavior until reset.</li>
+<li>Counter clear and overflow.</li>
+<li>DVFS sequencing: voltage before frequency up, frequency before voltage down.</li>
+<li>Thermal threshold monotonicity, trip priority, and hysteresis.</li>
+<li>Retention save/restore (product).</li>
+<li>Formal: no mode change that violates a safety interlock.</li>
+</ul>
+<h2 id="13-security-verification">13. Security verification</h2>
+<ul>
+<li>U-to-S and S-to-M privilege escalation attempts.</li>
+<li>PMP and page-table negative tests.</li>
+<li>NUL-XE window and permission negative tests.</li>
+<li>DMA out-of-window and cross-context tests.</li>
+<li>Debug locked/unlocked access tests.</li>
+<li>Debug cannot program NUL-XE global control or bypass context isolation.</li>
+<li>Fault record isolation and no cross-context data leak.</li>
+<li>Boot image corruption and CRC failure.</li>
+<li>Production signature, anti-rollback, and recovery tests (Phase 3+).</li>
+<li>IOMMU fault, invalidation, and page-table tests (product).</li>
+<li>Formal: no user write to M-mode CSRs, no DMA outside its window, no context
+  reads another context's queue.</li>
+<li>Threat-model review and penetration test before a production claim.</li>
+<li>Side-channel plan: cache, branch, power, and shared-buffer channels. NXD-1
+  does not claim side-channel resistance.</li>
+</ul>
+<h2 id="14-nxd-1-system-verification">14. NXD-1 system verification</h2>
+<h3 id="141-boot-and-platform">14.1 Boot and platform</h3>
+<ul>
+<li>Power-on reset and reset values.</li>
+<li>Boot ROM execution and CRC check.</li>
+<li>PMP, CLINT, PLIC, UART, EPM, and NUL-XE initialization.</li>
+<li>Payload copy to NUL-R private SRAM and S-mode handoff.</li>
+<li>NUL-E0 release, boot address, PMP, and window lock.</li>
+<li>UART console output.</li>
+<li>Timer tick and software interrupt.</li>
+</ul>
+<h3 id="142-functional-demo">14.2 Functional demo</h3>
+<ul>
+<li>NUL-R submits an NMT COPY and observes completion.</li>
+<li>NUL-R submits an NDP LAUNCH and NUL-D executes a directed graph.</li>
+<li>DMA moves data between shared SRAM and NUL-D scratchpad.</li>
+<li>NUL-E0 executes a worker kernel and signals completion.</li>
+<li>Interrupt-driven completion and error handling.</li>
+<li>Context 0 firmware use and context 1 user use.</li>
+<li>Context switch and teardown.</li>
+</ul>
+<h3 id="143-fault-and-stress">14.3 Fault and stress</h3>
+<ul>
+<li>Invalid descriptor for every status code.</li>
+<li>Queue full and CQ stall.</li>
+<li>DMA window violation and cancellation.</li>
+<li>NUL-D node fault and graph cancellation.</li>
+<li>Fabric decode error and slave error.</li>
+<li>Watchdog reset.</li>
+<li>Clock-gating entry and exit under load.</li>
+<li>Randomized descriptor and graph stress.</li>
+<li>Long-running soak test with periodic interrupts.</li>
+</ul>
+<h3 id="144-fpga">14.4 FPGA</h3>
+<ul>
+<li>Synthesize and program the FPGA.</li>
+<li>Run the same directed and randomized tests.</li>
+<li>Record throughput, board power, clock, and temperature.</li>
+<li>Label results FPGA-measured, not silicon-measured.</li>
+</ul>
+<h2 id="15-performance-and-energy-validation">15. Performance and energy validation</h2>
+<h3 id="151-benchmark-categories">15.1 Benchmark categories</h3>
+<ul>
+<li>scalar control and OS boot,</li>
+<li>integer and floating-point CPU workloads,</li>
+<li>memory-bound streaming,</li>
+<li>vector/matrix workloads (when engines exist),</li>
+<li>dataflow-friendly graph workloads,</li>
+<li>mixed CPU + accelerator workloads,</li>
+<li>idle and wake latency,</li>
+<li>thermal sustained load.</li>
+</ul>
+<h3 id="152-baseline">15.2 Baseline</h3>
+<p>Every comparison must define:</p>
+<ul>
+<li>baseline implementation and version,</li>
+<li>compiler and optimization level,</li>
+<li>input data and tolerances,</li>
+<li>memory size and bandwidth,</li>
+<li>clock, voltage, and process,</li>
+<li>measurement boundary and warm-up,</li>
+<li>repetition count and statistical method.</li>
+</ul>
+<h3 id="153-metrics">15.3 Metrics</h3>
+<ul>
+<li>execution time,</li>
+<li>energy per operation and per task,</li>
+<li>average and peak power,</li>
+<li>idle power,</li>
+<li>sustained throughput,</li>
+<li>memory traffic,</li>
+<li>engine utilization,</li>
+<li>temperature and thermal stability,</li>
+<li>transition latency,</li>
+<li>area.</li>
+</ul>
+<h3 id="154-model-input-contract">15.4 Model input contract</h3>
+<p>Phase 2 models must declare:</p>
+<ul>
+<li>CPU pipeline width, depth, and cache geometry,</li>
+<li>NUL-D PE count, buffer size, and token capacity,</li>
+<li>NUL-XE queue depth, descriptor fetch cost, and validation latency,</li>
+<li>fabric topology, width, latency, and arbitration,</li>
+<li>memory latency, bandwidth, and banking,</li>
+<li>clock frequency and voltage,</li>
+<li>technology and SRAM macro energy per access,</li>
+<li>activity factors and idle power,</li>
+<li>workload traces and input sizes.</li>
+</ul>
+<p>A model result without these inputs is not reproducible and cannot support a
+claim.</p>
+<h3 id="155-reporting">15.5 Reporting</h3>
+<p>A result table must state:</p>
+<ul>
+<li>evidence label,</li>
+<li>platform and configuration,</li>
+<li>workload and input size,</li>
+<li>clock, voltage, and temperature,</li>
+<li>toolchain and version,</li>
+<li>measurement boundary,</li>
+<li>raw and derived values,</li>
+<li>limitations and known errors.</li>
+</ul>
+<h2 id="16-regression-and-ci">16. Regression and CI</h2>
+<p>Required regression tiers:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Tier</th>
+<th>Trigger</th>
+<th>Scope</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Smoke</td>
+<td>Every change</td>
+<td>Lint, V0/V1 tests, NUL-XE unit smoke</td>
+</tr>
+<tr>
+<td>Block</td>
+<td>Every merge</td>
+<td>Block unit and assertions</td>
+</tr>
+<tr>
+<td>Subsystem</td>
+<td>Nightly</td>
+<td>NUL-R + XE + D + memory + fabric</td>
+</tr>
+<tr>
+<td>SoC</td>
+<td>Weekly</td>
+<td>NXD-1 boot and demo</td>
+</tr>
+<tr>
+<td>Randomized</td>
+<td>Nightly</td>
+<td>Seeds and reference-model comparison</td>
+</tr>
+<tr>
+<td>Formal</td>
+<td>Every merge for critical blocks</td>
+<td>Queue, window, quiesce, privilege</td>
+</tr>
+<tr>
+<td>Synthesis</td>
+<td>Weekly</td>
+<td>Area and timing trend</td>
+</tr>
+</tbody>
+</table></div>
+<p>CI must archive:</p>
+<ul>
+<li>logs,</li>
+<li>failing seed and waveform,</li>
+<li>coverage report,</li>
+<li>test list and result,</li>
+<li>tool versions,</li>
+<li>commit hash.</li>
+</ul>
+<p>A regression is not green if a test is skipped without a waiver.</p>
+<h2 id="17-coverage-and-signoff">17. Coverage and signoff</h2>
+<h3 id="171-coverage-types">17.1 Coverage types</h3>
+<ul>
+<li>Functional coverage: descriptor classes, status codes, queue states, graph
+  topologies, power modes, interrupt combinations.</li>
+<li>Code coverage: line, branch, toggle, and FSM state.</li>
+<li>Assertion coverage: every assertion fired at least once in a passing run.</li>
+<li>Cross coverage: context x class, QoS x traffic, power mode x wake source.</li>
+<li>Formal coverage: proven properties and unreachable states.</li>
+</ul>
+<h3 id="172-signoff-checklist">17.2 Signoff checklist</h3>
+<ul>
+<li>All required tests pass.</li>
+<li>No open severity-1 or severity-2 bug.</li>
+<li>Coverage targets met or waived.</li>
+<li>Formal properties pass at the documented bound.</li>
+<li>Lint and CDC/RDC clean.</li>
+<li>Synthesis timing and area reported.</li>
+<li>Gate-level simulation passes.</li>
+<li>Security review complete.</li>
+<li>Evidence labels and limitations documented.</li>
+</ul>
+<h2 id="18-deliverables-and-gates">18. Deliverables and gates</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Phase</th>
+<th>Verification deliverable</th>
+<th>Gate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2</td>
+<td>Functional model, reference models, trace comparison</td>
+<td>Model matches directed semantics</td>
+</tr>
+<tr>
+<td>3</td>
+<td>NUL-R and NUL-XE unit/block tests</td>
+<td>Lint, unit, formal pass</td>
+</tr>
+<tr>
+<td>4</td>
+<td>NUL-D and engine tests</td>
+<td>Graph equivalence and fault tests pass</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Memory, fabric, EPM, security tests</td>
+<td>Subsystem and SoC tests pass</td>
+</tr>
+<tr>
+<td>6</td>
+<td>FPGA regression and measurement</td>
+<td>Workloads run, measurements recorded</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Synthesis, gate-level, post-layout</td>
+<td>Timing, DRC/LVS, gate-level pass</td>
+</tr>
+<tr>
+<td>8-9</td>
+<td>Silicon validation</td>
+<td>Measured results meet requirements</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="19-open-issues">19. Open issues</h2>
+<ul>
+<li>The exact RISC-V architectural test suite and version are not selected.</li>
+<li>The reference model for NUL-XE and NUL-D is not implemented.</li>
+<li>Formal tooling is not installed or selected.</li>
+<li>Coverage targets are not quantified.</li>
+<li>The benchmark suite and baseline workloads are not selected.</li>
+<li>The FPGA board and lab equipment are not selected.</li>
+<li>CVA6 debug compliance and license obligations remain open.</li>
+<li>NXD-1 area feasibility remains unknown.</li>
+<li>No NUL-X verification has been performed; this document is a plan, not a
+  result.</li>
+</ul></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

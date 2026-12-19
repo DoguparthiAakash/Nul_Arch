@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>References, trademarks and comparison policy: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../index.html">Overview</a><a href="../architecture.html">Architecture</a><a href="../isa.html">ISA</a><a href="../resilience.html">Resilience</a><a href="../silicon.html">Silicon</a><a href="../verification.html">Verification</a><a href="../roadmap.html">Roadmap</a><a href="../docs/index.html" aria-current=page>Docs</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../docs/index.html">All documents</a></p><h1 id="references-trademarks-and-comparison-policy">References, trademarks and comparison policy</h1>
+<p>NUL / NUL-X is an independent, clean-sheet design. It is not affiliated with,
+endorsed by, or derived from any other company's CPU, SoC or accelerator.</p>
+<h2 id="rules-for-this-repository">Rules for this repository</h2>
+<ol>
+<li><strong>No comparative performance, price or efficiency claims against named
+   products</strong> (for example "N times faster than <vendor chip>"). Nothing here is
+   measured silicon, and unmeasured numbers must not be set against another
+   company's measured ones. See DR-22 and the evidence labels in <code>docs/UPDATES.md</code>.</li>
+<li><strong>No copied implementation.</strong> Designs come from public textbooks, papers and
+   open standards (RISC-V, TAGE and similar published techniques). We do not
+   use proprietary documents, leaked material, or reverse-engineered
+   microarchitecture of commercial parts.</li>
+<li><strong>Third-party names</strong> (companies, products, tools) appear only where needed,
+   for example a tool in <code>full_cpu_design_tools_list.md</code> or a licence notice, and
+   are the property of their owners. Product names are never used as names for
+   NUL blocks.</li>
+<li><strong>Open standards are fine to cite</strong>, such as RISC-V, and open PDKs and tools
+   (SKY130, OpenLane, Yosys) under their own licences.</li>
+</ol>
+<h2 id="what-was-changed-on-2026-12-17">What was changed on 2026-12-17</h2>
+<ul>
+<li>Removed "vs Apple / NVIDIA / AMD" comparison sections, ratios ("8x", "30x
+  cheaper") and benchmark-score claims from <code>Nul_Cpu/</code> docs, simulator output
+  and dashboards. The numbers they relied on were simulator targets.</li>
+<li>Renamed <code>docs/APPLE_CLASS_SCOPING.md</code> to <code>COMMERCIAL_SOC_SCOPING.md</code> and
+  replaced "Apple-class" with "commercial-class" across the docs.</li>
+<li>Removed vendor names from RTL comments that implied matching a vendor's
+  design (for example "Matches ... class predictors").</li>
+<li>The ARM/x86 columns in <code>Nul_Cpu/PROJECT_OVERVIEW.md</code> became generic ISA
+  categories.</li>
+<li>The dashboard label "GLACIER M1" was renamed to "GLACIER XT" because "M1" is
+  another company's product name.</li>
+<li>The <code>baselines/</code> archive was not edited; it is a historical copy.</li>
+</ul>
+<h2 id="not-legal-advice">Not legal advice</h2>
+<p>This is a good-faith cleanup, not a legal review. Before any public launch,
+product name, or fabrication, have a lawyer check names, licences (including
+vendored third-party code under <code>Nul_Cpu/rtl/physical_design/</code>) and claims.</p></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

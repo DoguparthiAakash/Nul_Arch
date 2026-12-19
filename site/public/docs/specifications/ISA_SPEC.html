@@ -1,0 +1,206 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NUL-X ISA specification: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../../index.html">Overview</a><a href="../../architecture.html">Architecture</a><a href="../../isa.html">ISA</a><a href="../../resilience.html">Resilience</a><a href="../../silicon.html">Silicon</a><a href="../../verification.html">Verification</a><a href="../../roadmap.html">Roadmap</a><a href="../../docs/index.html" aria-current=page>Docs</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../../docs/index.html">All documents</a></p><h1 id="nul-x-isa-specification">NUL-X ISA specification</h1>
+<p>Revision 1.0, 2026-12-02.</p>
+<p>This is the normative index for NUL-X instruction-set and command-interface
+compliance. It does not reproduce the ratified RISC-V specifications. Those
+specifications are incorporated by reference.</p>
+<h2 id="1-layers">1. Layers</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>Name</th>
+<th>Nature</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>NUL-R</td>
+<td>Ratified RISC-V RV64 user and privileged architecture</td>
+</tr>
+<tr>
+<td>2</td>
+<td>NUL-XE</td>
+<td>Memory-mapped descriptor and queue interface</td>
+</tr>
+<tr>
+<td>3</td>
+<td>NUL-D</td>
+<td>Graph and token execution model</td>
+</tr>
+</tbody>
+</table></div>
+<p>Only Layer 1 is an instruction set. Layer 2 is a command ABI. Layer 3 is an
+execution model. The three layers have separate version numbers.</p>
+<h2 id="2-nul-r-profile">2. NUL-R profile</h2>
+<p><strong>Profile:</strong> <code>NUL-R64GC-1.0</code></p>
+<p>Required:</p>
+<ul>
+<li>RV64I 2.1,</li>
+<li>M 2.0,</li>
+<li>A 2.1,</li>
+<li>F 2.2,</li>
+<li>D 2.2,</li>
+<li>C 2.0,</li>
+<li>Zicsr 2.0,</li>
+<li>Zifencei 2.0,</li>
+<li>Zicntr 2.0,</li>
+<li>Zihpm 2.0,</li>
+<li>Machine and Supervisor privileged architecture 1.13,</li>
+<li>Sv39,</li>
+<li>PMP, 16 entries, 4 KiB granularity,</li>
+<li>RVWMO 2.0,</li>
+<li>CLINT and PLIC 1.0.0,</li>
+<li>RISC-V Debug 1.0 (implementation compliance to be audited),</li>
+<li>LP64D ABI.</li>
+</ul>
+<p>Optional, not in v1.0:</p>
+<ul>
+<li>Zicbom, Zicboz,</li>
+<li>Sstc,</li>
+<li>AIA,</li>
+<li>Sv48, Sv57,</li>
+<li>H,</li>
+<li>V,</li>
+<li>B,</li>
+<li>Ztso.</li>
+</ul>
+<p>The normative reference is the RISC-V ISA Manual, version 20260120, and the
+Privileged Architecture 1.13. A copy of the exact ratified documents used for a
+release must be recorded in the release manifest.</p>
+<h2 id="3-nul-xe-abi">3. NUL-XE ABI</h2>
+<p><strong>ABI:</strong> <code>NUL-XE-1.0</code></p>
+<ul>
+<li>128-byte descriptor, 128-byte aligned, little-endian.</li>
+<li>32-byte completion record, 32-byte aligned.</li>
+<li>SQ/CQ rings with 32-bit free-running indices.</li>
+<li>Doorbell and completion registers are memory-mapped.</li>
+<li>Version major 1, minor 0.</li>
+<li>No instruction encoding in v1.0.</li>
+</ul>
+<p>The normative definition is
+<a href="../../docs/specifications/NUL_XE_SPEC.html"><code>NUL_XE_SPEC.md</code></a>.</p>
+<h2 id="4-custom-instruction-policy">4. Custom instruction policy</h2>
+<p>NUL-XE v1.0 has no custom CPU instruction. A future revision may add custom
+instructions in the RISC-V custom opcode space. Any custom instruction must:</p>
+<ul>
+<li>be optional for correctness,</li>
+<li>have a memory-mapped fallback,</li>
+<li>be discoverable through a capability register or device-tree property,</li>
+<li>not overlap a standard encoding,</li>
+<li>be specified with exact encoding, exceptions, and ordering,</li>
+<li>be verified against the fallback,</li>
+<li>be disabled by default in a profile that does not include it.</li>
+</ul>
+<p>No custom instruction encoding is reserved or finalized in Phase 1.</p>
+<h2 id="5-csr-and-abi-rules">5. CSR and ABI rules</h2>
+<ul>
+<li>Standard CSRs keep their ratified numbers and behaviour.</li>
+<li>NUL-specific platform information uses standard discovery mechanisms where
+  possible: <code>mvendorid</code>, <code>marchid</code>, <code>mimpid</code>, <code>mconfigptr</code>, device tree.</li>
+<li>NUL-specific CSRs, if added, use the ratified custom CSR space and a
+  documented allocation.</li>
+<li>The LP64D ABI is the only required NUL-R ABI.</li>
+<li>NUL-XE arguments are passed in memory, not in custom registers.</li>
+<li>The SBI is the standard RISC-V SBI with optional NUL extensions.</li>
+</ul>
+<h2 id="6-versioning">6. Versioning</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Version</th>
+<th>Compatibility rule</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NUL-R profile</td>
+<td>1.0</td>
+<td>New extensions require a new profile revision</td>
+</tr>
+<tr>
+<td>NUL-XE ABI</td>
+<td>1.0</td>
+<td>Major mismatch rejected; minor backward compatible</td>
+</tr>
+<tr>
+<td>NUL-D graph format</td>
+<td>0.1</td>
+<td>Simulator format; not yet a stable compiler ABI</td>
+</tr>
+<tr>
+<td>NUL-Fabric</td>
+<td>1.0</td>
+<td>Field widths and handshake are normative</td>
+</tr>
+<tr>
+<td>NUL-EPM register ABI</td>
+<td>1.0</td>
+<td>Modes and transitions are normative</td>
+</tr>
+</tbody>
+</table></div>
+<p>A version is not a claim of implementation. The status of each layer is tracked
+in <a href="../../docs/STATUS.html"><code>STATUS.md</code></a>.</p>
+<h2 id="7-compliance">7. Compliance</h2>
+<h3 id="71-nul-r">7.1 NUL-R</h3>
+<p>An implementation may call itself NUL-R64GC-1.0 compliant only if it:</p>
+<ul>
+<li>passes the ratified RISC-V architectural tests for the required extensions,</li>
+<li>implements the required privilege modes and CSRs,</li>
+<li>implements Sv39 and PMP as specified,</li>
+<li>passes the NUL trap, interrupt, atomics, and memory-ordering tests,</li>
+<li>documents any optional extension and any known deviation,</li>
+<li>passes the NUL boot and S-mode handoff tests.</li>
+</ul>
+<p>CVA6 is an implementation vehicle, not automatically compliant. Its
+configuration and test results must be recorded.</p>
+<h3 id="72-nul-xe">7.2 NUL-XE</h3>
+<p>An implementation may call itself NUL-XE-1.0 compliant only if it:</p>
+<ul>
+<li>implements the descriptor layout and queue ABI,</li>
+<li>validates every descriptor field,</li>
+<li>implements the required status codes,</li>
+<li>passes the queue, error, isolation, and ordering tests,</li>
+<li>reports unsupported classes/opcodes as <code>NOT_SUPPORTED</code>,</li>
+<li>documents its implemented subset.</li>
+</ul>
+<p>NXD-1 is a subset implementation, not full NUL-XE-1.0 compliance.</p>
+<h3 id="73-nul-d">7.3 NUL-D</h3>
+<p>NUL-D v0.1 compliance requires:</p>
+<ul>
+<li>DAG admission and cycle rejection,</li>
+<li>token lifecycle correctness,</li>
+<li>guarded firing,</li>
+<li>memory-range conflict handling,</li>
+<li>completion and error records,</li>
+<li>cancellation at safe points,</li>
+<li>randomized graph equivalence with the reference model.</li>
+</ul>
+<h2 id="8-out-of-scope">8. Out of scope</h2>
+<ul>
+<li>Final NUL-XE instruction encodings.</li>
+<li>A NUL-specific scalar ISA.</li>
+<li>A binary application ABI for NUL-D.</li>
+<li>A compiler IR.</li>
+<li>A virtual ISA for vector/matrix engines.</li>
+<li>A hypervisor or secure partition ABI.</li>
+<li>A production security profile.</li>
+</ul>
+<h2 id="9-open-issues">9. Open issues</h2>
+<ul>
+<li>The NUL-R profile may need <code>Zicbom</code>/<code>Zicboz</code> for product cache maintenance.</li>
+<li>The exact CVA6 debug compliance is unverified.</li>
+<li>The custom CSR allocation, if any, is not defined.</li>
+<li>NUL-D graph format versioning is provisional.</li>
+<li>The NUL-XE capability discovery mechanism is not final.</li>
+</ul></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

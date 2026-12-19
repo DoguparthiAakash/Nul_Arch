@@ -1,0 +1,1025 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Phase 2a specification revision proposal: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../../index.html">Overview</a><a href="../../architecture.html">Architecture</a><a href="../../isa.html">ISA</a><a href="../../resilience.html">Resilience</a><a href="../../silicon.html">Silicon</a><a href="../../verification.html">Verification</a><a href="../../roadmap.html">Roadmap</a><a href="../../docs/index.html" aria-current=page>Docs</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../../docs/index.html">All documents</a></p><h1 id="phase-2a-specification-revision-proposal">Phase 2a specification revision proposal</h1>
+<p><strong>Evidence label: Modeled (Phase 2a, pre-approval, DR-23).</strong></p>
+<p>Status: <strong>proposal only. Not approved. No Phase 1 document was edited.</strong></p>
+<p>This document proposes exact replacement text for every High and Medium finding
+in <a href="https://github.com/DoguparthiAakash/Nul_Arch/blob/main/models/SPEC_FINDINGS.md"><code>models/SPEC_FINDINGS.md</code></a>. It is review input
+for the specification owners. It is not a decision record and does not change
+the executable models. The model-impact column is a forecast of the work that
+would follow owner approval.</p>
+<p>The four Low findings (SF-7, SF-8, SF-9, SF-17) are listed in the appendix but
+are not proposed for this revision because they are naming or editorial issues.</p>
+<h2 id="disposition-summary">Disposition summary</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Finding</th>
+<th>Severity</th>
+<th>Proposal</th>
+<th>Model change if adopted</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SF-1</td>
+<td>High</td>
+<td>Add completion status <code>BAD_CONFIG = 15</code>; keep 13 reserved</td>
+<td>Needs change</td>
+</tr>
+<tr>
+<td>SF-2</td>
+<td>High</td>
+<td>One reserved-field rule: reject non-zero with <code>BAD_VERSION</code></td>
+<td>None (model already matches)</td>
+</tr>
+<tr>
+<td>SF-3</td>
+<td>Medium</td>
+<td>Clarify malformed versus unimplemented class/opcode</td>
+<td>None</td>
+</tr>
+<tr>
+<td>SF-4</td>
+<td>Medium</td>
+<td><code>completion_slot</code> must be zero; non-zero <code>BAD_LENGTH</code></td>
+<td>None</td>
+</tr>
+<tr>
+<td>SF-5</td>
+<td>Medium</td>
+<td>Define “unused field” as opcode-specific data fields</td>
+<td>None</td>
+</tr>
+<tr>
+<td>SF-6</td>
+<td>Medium</td>
+<td>Define window privileged/secure predicates</td>
+<td>Needs change</td>
+</tr>
+<tr>
+<td>SF-10</td>
+<td>Medium</td>
+<td>Define <code>NSY BARRIER</code> release and ordering rules</td>
+<td>Tests only</td>
+</tr>
+<tr>
+<td>SF-11</td>
+<td>High</td>
+<td>Use the 32-bit reserved word for <code>fault_code</code>; define layout</td>
+<td>Needs change</td>
+</tr>
+<tr>
+<td>SF-12</td>
+<td>High</td>
+<td>Define graph completion status as the shared completion enum</td>
+<td>Needs small change</td>
+</tr>
+<tr>
+<td>SF-13</td>
+<td>High</td>
+<td>Add int32 precision code and share the enum</td>
+<td>Needs change</td>
+</tr>
+<tr>
+<td>SF-14</td>
+<td>Medium</td>
+<td>Define the output buffer as the per-edge token slots</td>
+<td>None</td>
+</tr>
+<tr>
+<td>SF-15</td>
+<td>Medium</td>
+<td>Remove the undefined “unknown range marked exclusive” exception</td>
+<td>None</td>
+</tr>
+<tr>
+<td>SF-16</td>
+<td>Medium</td>
+<td>Rewrite the engine-mask sentence around descriptor/context masks</td>
+<td>None</td>
+</tr>
+<tr>
+<td>SF-18</td>
+<td>High</td>
+<td>Make <code>NXD1_SPEC.md</code> §8 the authoritative NXD-1 subset</td>
+<td>None (model already matches)</td>
+</tr>
+<tr>
+<td>SF-19</td>
+<td>Medium</td>
+<td>Reject dependency IDs not already accepted or in the same batch</td>
+<td>None</td>
+</tr>
+</tbody>
+</table></div>
+<p>“None” means the current model already implements the proposed rule. It does
+not mean the finding is closed; closure requires the owner’s specification
+change.</p>
+<hr />
+<h2 id="sf-1-high-add-bad_config-as-a-completion-status">SF-1 (High): add <code>BAD_CONFIG</code> as a completion status</h2>
+<p><strong>File and section:</strong> <code>docs/specifications/NUL_XE_SPEC.md</code> §4.3 and §6.1.</p>
+<p><strong>Quoted current text:</strong></p>
+<blockquote>
+<p><code>NO_COMPLETION</code> is not allowed for errors; an error always produces a fault
+record. <code>NO_COMPLETION</code> and <code>COMPLETION_IRQ</code> must not be set together; a
+descriptor with both is rejected with <code>BAD_CONFIG</code>.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th style="text-align: right;">Code</th>
+<th>Name</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">0</td>
+<td><code>OK</code></td>
+<td>Completed successfully</td>
+</tr>
+<tr>
+<td style="text-align: right;">1</td>
+<td><code>BAD_VERSION</code></td>
+<td>Unsupported major or minor version</td>
+</tr>
+<tr>
+<td style="text-align: right;">2</td>
+<td><code>BAD_CLASS</code></td>
+<td>Unknown class</td>
+</tr>
+<tr>
+<td style="text-align: right;">3</td>
+<td><code>BAD_OPCODE</code></td>
+<td>Unknown opcode for the class</td>
+</tr>
+<tr>
+<td style="text-align: right;">4</td>
+<td><code>BAD_LENGTH</code></td>
+<td>Descriptor length or dimensions invalid</td>
+</tr>
+<tr>
+<td style="text-align: right;">5</td>
+<td><code>BAD_ADDRESS</code></td>
+<td>Address outside the context window or misaligned</td>
+</tr>
+<tr>
+<td style="text-align: right;">6</td>
+<td><code>BAD_PERMISSION</code></td>
+<td>Permission, privilege, or engine mask violation</td>
+</tr>
+<tr>
+<td style="text-align: right;">7</td>
+<td><code>BAD_DEPENDENCY</code></td>
+<td>Missing, cyclic, or cross-context dependency</td>
+</tr>
+<tr>
+<td style="text-align: right;">8</td>
+<td><code>NO_RESOURCE</code></td>
+<td>No engine, buffer, or internal work-queue capacity; SQ/CQ full is reported in <code>ERROR_STATUS</code>, not here</td>
+</tr>
+<tr>
+<td style="text-align: right;">9</td>
+<td><code>TIMEOUT</code></td>
+<td>Deadline or watchdog expired</td>
+</tr>
+<tr>
+<td style="text-align: right;">10</td>
+<td><code>CANCELED</code></td>
+<td>Canceled by software or context teardown</td>
+</tr>
+<tr>
+<td style="text-align: right;">11</td>
+<td><code>FAULT</code></td>
+<td>Engine fault; <code>fault_code</code> carries detail</td>
+</tr>
+<tr>
+<td style="text-align: right;">12</td>
+<td><code>NOT_SUPPORTED</code></td>
+<td>Class, opcode, or precision not implemented</td>
+</tr>
+<tr>
+<td style="text-align: right;">13</td>
+<td>reserved</td>
+<td>Former <code>QUEUE_FULL</code>; never appears in a completion record</td>
+</tr>
+<tr>
+<td style="text-align: right;">14</td>
+<td><code>INTERNAL</code></td>
+<td>Internal consistency error</td>
+</tr>
+</tbody>
+</table></div>
+</blockquote>
+<p><strong>Proposed text (replacement for the §6.1 table):</strong></p>
+<blockquote>
+<div class="tw"><table>
+<thead>
+<tr>
+<th style="text-align: right;">Code</th>
+<th>Name</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">0</td>
+<td><code>OK</code></td>
+<td>Completed successfully</td>
+</tr>
+<tr>
+<td style="text-align: right;">1</td>
+<td><code>BAD_VERSION</code></td>
+<td>Unsupported major or minor version</td>
+</tr>
+<tr>
+<td style="text-align: right;">2</td>
+<td><code>BAD_CLASS</code></td>
+<td>Unknown class</td>
+</tr>
+<tr>
+<td style="text-align: right;">3</td>
+<td><code>BAD_OPCODE</code></td>
+<td>Unknown opcode for the class</td>
+</tr>
+<tr>
+<td style="text-align: right;">4</td>
+<td><code>BAD_LENGTH</code></td>
+<td>Descriptor length or dimensions invalid</td>
+</tr>
+<tr>
+<td style="text-align: right;">5</td>
+<td><code>BAD_ADDRESS</code></td>
+<td>Address outside the context window or misaligned</td>
+</tr>
+<tr>
+<td style="text-align: right;">6</td>
+<td><code>BAD_PERMISSION</code></td>
+<td>Permission, privilege, or engine mask violation</td>
+</tr>
+<tr>
+<td style="text-align: right;">7</td>
+<td><code>BAD_DEPENDENCY</code></td>
+<td>Missing, cyclic, or cross-context dependency</td>
+</tr>
+<tr>
+<td style="text-align: right;">8</td>
+<td><code>NO_RESOURCE</code></td>
+<td>No engine, buffer, or internal work-queue capacity; SQ/CQ full is reported in <code>ERROR_STATUS</code>, not here</td>
+</tr>
+<tr>
+<td style="text-align: right;">9</td>
+<td><code>TIMEOUT</code></td>
+<td>Deadline or watchdog expired</td>
+</tr>
+<tr>
+<td style="text-align: right;">10</td>
+<td><code>CANCELED</code></td>
+<td>Canceled by software or context teardown</td>
+</tr>
+<tr>
+<td style="text-align: right;">11</td>
+<td><code>FAULT</code></td>
+<td>Engine fault; <code>fault_code</code> carries detail</td>
+</tr>
+<tr>
+<td style="text-align: right;">12</td>
+<td><code>NOT_SUPPORTED</code></td>
+<td>Class, opcode, or precision not implemented</td>
+</tr>
+<tr>
+<td style="text-align: right;">13</td>
+<td>reserved</td>
+<td>Former <code>QUEUE_FULL</code>; never appears in a completion record</td>
+</tr>
+<tr>
+<td style="text-align: right;">14</td>
+<td><code>INTERNAL</code></td>
+<td>Internal consistency error</td>
+</tr>
+<tr>
+<td style="text-align: right;">15</td>
+<td><code>BAD_CONFIG</code></td>
+<td>Descriptor configuration conflict or invalid configuration; also sets <code>ERROR_STATUS.BAD_CONFIG</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Codes 0-15 are defined. Code 13 remains reserved and must never appear in a
+completion record. <code>BAD_CONFIG</code> is a descriptor completion status; the same
+condition is also reported by <code>ERROR_STATUS.BAD_CONFIG</code> bit 0.</p>
+</blockquote>
+<p><strong>Proposed text (addition after the §4.3 paragraph):</strong></p>
+<blockquote>
+<p>A descriptor rejected with <code>BAD_CONFIG</code> is not dispatched. The command
+processor writes a completion record with status <code>BAD_CONFIG</code> and sets the
+context <code>ERROR_STATUS.BAD_CONFIG</code> bit.</p>
+</blockquote>
+<p><strong>Why this design:</strong> <code>BAD_CONFIG</code> is already named as the required rejection for
+the flag conflict, and <code>ERROR_STATUS</code> already has a bit for it. Using completion
+code 15 preserves every existing status value, keeps code 13 reserved as the
+current document promises, and avoids redefining code 14 (<code>INTERNAL</code>). It gives
+software one observable completion status instead of the model’s current
+<code>BAD_LENGTH</code> choice.</p>
+<p><strong>Model/test change if adopted:</strong> <code>models/common/nulcommon.py</code> adds
+<code>BAD_CONFIG = 15</code> and the status name. <code>NulXe._validate_descriptor</code> returns
+<code>BAD_CONFIG</code> for <code>NO_COMPLETION|COMPLETION_IRQ</code> and <code>_status_error_bit</code> maps it
+to <code>ERR_BAD_CONFIG</code>. Update <code>test_no_completion_with_completion_irq_rejected</code>,
+<code>KNOWN_STATUSES</code>, and the completion round-trip/status tables.</p>
+<hr />
+<h2 id="sf-2-high-one-reserved-field-rule">SF-2 (High): one reserved-field rule</h2>
+<p><strong>File and section:</strong> <code>docs/specifications/NUL_XE_SPEC.md</code> §4.1, §10, and §12
+step 10.</p>
+<p><strong>Quoted current text:</strong></p>
+<blockquote>
+<ul>
+<li>Reserved fields: write zero; readers ignore unless specified.</li>
+</ul>
+<p>A future extension must use a new class or opcode, not a reinterpretation of
+an existing field.
+- Reserved bits must be zero; a non-zero reserved field returns
+  <code>BAD_VERSION</code> in v1.0.</p>
+<ol>
+<li>reserved bits.</li>
+</ol>
+</blockquote>
+<p><strong>Proposed text (replacement for the §4.1 bullet):</strong></p>
+<blockquote>
+<ul>
+<li>Reserved fields and reserved flag bits: software writes zero. In v1.0, a
+  non-zero reserved field or reserved flag bit is rejected with
+  <code>BAD_VERSION</code>. This applies to descriptor bytes <code>0x66</code>-<code>0x67</code> and <code>0x7F</code> and
+  to flag bits 8-15. The descriptor is not dispatched. Reserved fields are not
+  ignored in v1.0.</li>
+</ul>
+</blockquote>
+<p><strong>Proposed text (replacement for §12 step 10):</strong></p>
+<blockquote>
+<ol>
+<li>reserved bits and reserved fields; a non-zero value returns
+    <code>BAD_VERSION</code>.</li>
+</ol>
+</blockquote>
+<p><strong>Proposed text (addition after §10’s reserved-fields bullet):</strong></p>
+<blockquote>
+<p>The reserved-field rule is the same in §4.1, §10, and §12. Non-reserved enum
+fields whose values are outside the defined range are format errors and return
+<code>BAD_LENGTH</code>, not <code>BAD_VERSION</code>.</p>
+</blockquote>
+<p><strong>Why this design:</strong> the current §4.1 ignore rule and §10 reject rule cannot both
+be implemented. Rejecting is the conservative, fail-closed choice and is already
+the Stage 6 model behavior. The added sentence prevents the opposite mistake:
+treating an out-of-range non-reserved enum as a reserved field.</p>
+<p><strong>Model/test change if adopted:</strong> none in behavior;
+<code>test_reserved_flag_bits_rejected</code>,
+<code>test_reserved_descriptor_byte_66_rejected</code>, and
+<code>test_reserved_descriptor_byte_7f_rejected</code> already expect <code>BAD_VERSION</code>.</p>
+<hr />
+<h2 id="sf-3-medium-distinguish-malformed-from-unimplemented-opcodes">SF-3 (Medium): distinguish malformed from unimplemented opcodes</h2>
+<p><strong>File and section:</strong> <code>docs/specifications/NUL_XE_SPEC.md</code> §4.4 and §10.</p>
+<p><strong>Quoted current text:</strong></p>
+<blockquote>
+<p>Opcodes not listed return <code>BAD_OPCODE</code>. Opcodes listed but not implemented by
+the target return <code>NOT_SUPPORTED</code>.</p>
+<ul>
+<li>Unknown classes/opcodes return <code>NOT_SUPPORTED</code>.</li>
+</ul>
+</blockquote>
+<p><strong>Proposed text (replacement for the §10 bullet):</strong></p>
+<blockquote>
+<ul>
+<li>A class or opcode that is not listed in §4.4 is malformed and returns
+  <code>BAD_CLASS</code> or <code>BAD_OPCODE</code>. A listed class or opcode that is valid but not
+  implemented by the target returns <code>NOT_SUPPORTED</code>.</li>
+</ul>
+</blockquote>
+<p><strong>Why this design:</strong> §4.4 already defines the precise split. Replacing the
+ambiguous word “unknown” in §10 makes the two sections agree without changing
+the model’s classification of valid but unimplemented operations.</p>
+<p><strong>Model/test change if adopted:</strong> none. <code>test_unknown_class_rejected</code>,
+<code>test_unknown_opcode_rejected</code>, and
+<code>test_unsupported_opcodes_return_not_supported</code> already cover the split.</p>
+<hr />
+<h2 id="sf-4-medium-make-non-zero-completion_slot-a-defined-error">SF-4 (Medium): make non-zero <code>completion_slot</code> a defined error</h2>
+<p><strong>File and section:</strong> <code>docs/specifications/NUL_XE_SPEC.md</code> §4.2, §12 step 9,
+and §14.</p>
+<p><strong>Quoted current text:</strong></p>
+<blockquote>
+<p>| <code>0x1E</code> | 16 | <code>completion_slot</code> | Ignored in v1.0; write zero |</p>
+<ol>
+<li>
+<p>queue slot; <code>completion_slot</code> must be zero in v1.0,</p>
+</li>
+<li>
+<p><code>completion_slot</code> is ignored in v1.0 and may be removed in a later revision.</p>
+</li>
+</ol>
+</blockquote>
+<p><strong>Proposed text (replacement for the field-layout row):</strong></p>
+<blockquote>
+<p>| <code>0x1E</code> | 16 | <code>completion_slot</code> | Reserved in v1.0; must be zero. Non-zero returns <code>BAD_LENGTH</code> |</p>
+</blockquote>
+<p><strong>Proposed text (replacement for §12 step 9):</strong></p>
+<blockquote>
+<ol>
+<li>queue slot; <code>completion_slot</code> must be zero in v1.0. A non-zero value
+   returns <code>BAD_LENGTH</code>.</li>
+</ol>
+</blockquote>
+<p><strong>Proposed text (replacement for the §14 bullet):</strong></p>
+<blockquote>
+<ul>
+<li><code>completion_slot</code> is reserved in v1.0 and may be removed in a later
+  revision; it is not an alternate completion-queue index.</li>
+</ul>
+</blockquote>
+<p><strong>Why this design:</strong> “ignored” and “must be zero” are different validation
+contracts. The model already rejects non-zero with <code>BAD_LENGTH</code>, which is
+fail-closed and consistent with a malformed reserved field. Making §4.2 and §12
+say that removes the conflict. Raising a later revision can still remove the
+field.</p>
+<p><strong>Model/test change if adopted:</strong> none.
+<code>test_completion_slot_must_be_zero</code> already expects <code>BAD_LENGTH</code>.</p>
+<hr />
+<h2 id="sf-5-medium-define-the-scope-of-field-not-listed">SF-5 (Medium): define the scope of “field not listed”</h2>
+<p><strong>File and section:</strong> <code>docs/specifications/NUL_XE_SPEC.md</code> §4.8.</p>
+<p><strong>Quoted current text:</strong></p>
+<blockquote>
+<p>The following field usage is normative for v1.0. A field not listed for an
+opcode must be zero unless this specification says otherwise. All addresses
+are validated against the context windows before dispatch.</p>
+</blockquote>
+<p><strong>Proposed text (replacement for that paragraph):</strong></p>
+<blockquote>
+<p>The following field usage is normative for v1.0. For this rule, “a field not
+listed” means only the opcode-specific data fields in the table below:
+addresses, dimensions, strides, <code>elem_type</code>, <code>precision</code>, <code>layout</code>, <code>rank</code>,
+<code>reduction</code>, and <code>activation</code>. The common fields (<code>version_major</code>,
+<code>version_minor</code>, <code>class</code>, <code>opcode</code>, <code>flags</code>, <code>descriptor_len</code>,
+<code>descriptor_id</code>, <code>context_id</code>, <code>graph_id</code>, <code>stream_id</code>, <code>priority</code>, <code>qos</code>,
+<code>sequence</code>, <code>completion_slot</code>, <code>dep_list_addr</code>, <code>dep_count</code>, <code>engine_mask</code>,
+<code>fence_flags</code>, <code>security_domain</code>, <code>energy_budget_uJ</code>, <code>deadline_ms</code>,
+<code>power_hint</code>, <code>dvfs_class</code>, and <code>privilege</code>) are governed by their own rules
+and are not required to be zero merely because the opcode does not use them.
+All addresses are validated against the context windows before dispatch.</p>
+</blockquote>
+<p><strong>Why this design:</strong> a literal reading of the current sentence would require
+<code>descriptor_id</code>, <code>sequence</code>, <code>flags</code>, and other common fields to be zero, which
+contradicts every valid descriptor. Defining “unused” as the opcode-specific
+data fields preserves the zeroing rule without breaking common fields.</p>
+<p><strong>Model/test change if adopted:</strong> none.
+<code>_check_unused_fields</code> already applies the rule to addresses, dimensions,
+strides, and the listed scalar data fields.</p>
+<hr />
+<h2 id="sf-6-medium-define-window-privileged-and-secure-predicates">SF-6 (Medium): define window privileged and secure predicates</h2>
+<p><strong>File and section:</strong> <code>docs/specifications/NUL_XE_SPEC.md</code> §7.1 and §12 step 6.</p>
+<p><strong>Quoted current text:</strong></p>
+<blockquote>
+<ul>
+<li>
+<p>permissions: read (bit 0), write (bit 1), execute (bit 2), privileged
+  (bit 3), secure (bit 4),</p>
+</li>
+<li>
+<p>permissions, privilege, and security domain; descriptor privilege must not
+   exceed the context privilege, and the security domain must match,</p>
+</li>
+</ul>
+</blockquote>
+<p><strong>Proposed text (addition after the §7.1 bullet list):</strong></p>
+<blockquote>
+<p>Window permission bits 3 and 4 are additional constraints on a window:</p>
+<ul>
+<li>Bit 3 (<code>privileged</code>) requires the descriptor <code>privilege</code> field to be 1, 2,
+  or 3 and the context <code>PRIVILEGE</code> to be greater than or equal to the
+  descriptor privilege. A descriptor with privilege 0 (U) cannot use a
+  privileged window.</li>
+<li>Bit 4 (<code>secure</code>) requires the descriptor <code>FLAG_SECURE</code> bit and a secure
+  context. For v1.0, a secure context is one with <code>PRIVILEGE = 3</code> or a
+  non-zero <code>SEC_DOMAIN</code>; context 0 is firmware and is secure.</li>
+<li>A window that sets both bits requires both predicates.</li>
+<li>The read, write, and execute bits must still match the access. Failure of
+  any window predicate returns <code>BAD_PERMISSION</code>.</li>
+</ul>
+<p>The predicate is evaluated for the window that contains the whole access
+range. A range that spans windows is rejected even if each part would be
+allowed by a different window.</p>
+</blockquote>
+<p><strong>Why this design:</strong> the bits are currently named but not evaluated, so a
+conforming implementation has two incompatible choices. The proposal makes them
+additional constraints rather than independent permission bits, because the
+descriptor/context privilege and security checks already exist in §12. It also
+defines the secure-context marker that the current document leaves implicit.</p>
+<p><strong>Model/test change if adopted:</strong> <code>models/common/nulcommon.py</code> needs a
+window-predicate helper; <code>Context.check_range</code>, <code>NulXe._contains</code>, and
+<code>NulXe._permits</code> need to pass privilege/secure context into it. New tests:
+<code>test_window_privileged_bit_rejects_u_descriptor</code>,
+<code>test_window_privileged_bit_requires_context_privilege</code>,
+<code>test_window_secure_bit_requires_secure_descriptor</code>, and
+<code>test_window_secure_bit_requires_secure_context</code>.</p>
+<hr />
+<h2 id="sf-10-medium-define-nsy-barrier-release-semantics">SF-10 (Medium): define <code>NSY BARRIER</code> release semantics</h2>
+<p><strong>File and section:</strong> <code>docs/specifications/NUL_XE_SPEC.md</code> §4.8 and §8.3.</p>
+<p><strong>Quoted current text:</strong></p>
+<blockquote>
+<p>| NSY BARRIER | <code>dim0</code> = barrier ID; <code>dim1</code> = participant count |</p>
+</blockquote>
+<p><strong>Correction note:</strong> the finding summary says the model completes the barrier
+immediately. That summary sentence is inaccurate:
+<code>NulXe._barrier_arrive</code> already queues arrivals and releases all waiters when
+<code>dim1</code> is reached. The normative defect is the missing release, timeout, and
+memory-ordering text.</p>
+<p><strong>Proposed text (addition after the §4.8 class table):</strong></p>
+<blockquote>
+<p><code>NSY BARRIER</code> uses <code>dim0</code> as a per-context barrier identifier and <code>dim1</code> as
+the participant count. The first arrival creates the barrier. Each subsequent
+descriptor with the same barrier ID and count joins it and remains pending.
+When the number of pending arrivals reaches <code>dim1</code>, all participants complete
+with <code>OK</code> and the barrier is removed. A descriptor that arrives with the same
+barrier ID but a different <code>dim1</code> completes with <code>BAD_DEPENDENCY</code> and does not
+join the barrier. A barrier that never reaches its count remains pending until
+the context timeout or cancellation; timeout produces <code>TIMEOUT</code> for the
+waiting descriptors. <code>NSY BARRIER</code> itself provides no memory ordering beyond
+completion observation; software must use <code>NSY FENCE</code> for memory ordering.</p>
+</blockquote>
+<p><strong>Why this design:</strong> the release is deterministic and does not require a new
+field, matches the current model’s queue-and-release behavior, and defines the
+two behaviors the current text leaves open: count mismatch and timeout. It also
+prevents software from assuming the barrier is a memory fence.</p>
+<p><strong>Model/test change if adopted:</strong> <code>_barrier_arrive</code> already implements the
+count/release rule. Add a timeout test and a count-mismatch test; existing
+<code>test_nsy_barrier_releases_all_waiters</code> and
+<code>test_run_until_idle_raises_when_barrier_never_releases</code> remain valid.
+The finding summary in <code>models/SPEC_FINDINGS.md</code> should be corrected to say
+“waits for participants; ordering undefined” rather than “completes
+immediately.”</p>
+<hr />
+<h2 id="sf-11-high-put-the-graph-fault-code-in-the-existing-record">SF-11 (High): put the graph fault code in the existing record</h2>
+<p><strong>File and section:</strong> <code>docs/architecture/DATAFLOW_ARCHITECTURE.md</code> §6.1 and
+§6.2.</p>
+<p><strong>Quoted current text:</strong></p>
+<blockquote>
+<p>| <code>0x1C</code> | 32 | reserved |</p>
+<p><code>cycles</code> and <code>energy_uJ</code> are platform counters, not guarantees. A graph
+completes when all sink nodes have completed and all output writes are visible.</p>
+<ol>
+<li>writes a completion record with <code>status=FAULT</code>, <code>error_node</code>, and the fault
+   code.</li>
+</ol>
+</blockquote>
+<p><strong>Proposed text (replacement for the <code>0x1C</code> row):</strong></p>
+<blockquote>
+<p>| <code>0x1C</code> | 16 | <code>fault_code</code> |
+| <code>0x1E</code> | 16 | reserved (must be zero) |</p>
+</blockquote>
+<p><strong>Proposed text (addition after the §6.1 record table):</strong></p>
+<blockquote>
+<p><code>fault_code</code> is zero when the graph completes without a fault. For a fault it
+carries the engine-specific fault code required by §6.2. <code>error_node</code> names
+the node associated with the fault. The 32-byte record size and all preceding
+offsets are unchanged.</p>
+</blockquote>
+<p><strong>Proposed text (replacement for §6.2 item 5):</strong></p>
+<blockquote>
+<ol>
+<li>writes a completion record with <code>status = FAULT</code>, <code>error_node</code>, and
+   <code>fault_code</code>, using the layout in §6.1.</li>
+</ol>
+</blockquote>
+<p><strong>Why this design:</strong> the reserved word is already present, is 32 bits, and is
+not used by current software. Splitting it into a 16-bit fault code and a 16-bit
+reserved field preserves the 32-byte record, keeps future space, and avoids
+increasing the record size or changing any existing field offset. The model’s
+fault-code values are already defined in <code>nuld_model.py</code>.</p>
+<p><strong>Model/test change if adopted:</strong> <code>models/nuld/nuld_model.py</code> adds
+<code>fault_code</code> to <code>GraphCompletion</code>, writes/reads it at <code>0x1C</code>, and
+<code>NulD._finalize</code> passes the recorded fault code. Update
+<code>FormatTests.test_completion_round_trip</code>; add a fault-completion test that
+checks <code>status</code>, <code>error_node</code>, and <code>fault_code</code>. Integration tests that parse
+graph completion records need the new field.</p>
+<hr />
+<h2 id="sf-12-high-define-the-graph-completion-status-enum">SF-12 (High): define the graph completion status enum</h2>
+<p><strong>File and section:</strong> <code>docs/architecture/DATAFLOW_ARCHITECTURE.md</code> §6.1 and
+§6.2; <code>docs/specifications/NUL_XE_SPEC.md</code> §6.1 and §6.2.</p>
+<p><strong>Quoted current text:</strong></p>
+<blockquote>
+<p>| <code>0x04</code> | 16 | <code>status</code> |</p>
+<p>| <code>0x04</code> | 16 | <code>state</code> |</p>
+<p>Graph states: 0 unknown, 1 admitted, 2 running, 3 complete, 4 faulted,
+5 canceled.</p>
+</blockquote>
+<p><strong>Proposed text (addition after the graph completion record table):</strong></p>
+<blockquote>
+<p><code>status</code> uses the completion status enum in <code>NUL_XE_SPEC.md</code> §6.1. A graph
+that completes normally writes <code>OK</code> (0); a graph canceled before completion
+writes <code>CANCELED</code> (10); a graph with a node fault writes <code>FAULT</code> (11). Other
+graph-level configuration or address failures use the corresponding shared
+status value. This completion status is distinct from the <code>NDP QUERY</code>/<code>NGR
+QUERY</code> <code>state</code> enum (0 unknown, 1 admitted, 2 running, 3 complete, 4 faulted,
+5 canceled). <code>state</code> is a snapshot of progress; <code>status</code> is the final result.</p>
+</blockquote>
+<p><strong>Proposed text (addition after §6.2’s fault list):</strong></p>
+<blockquote>
+<p>The graph completion <code>status</code> is the shared completion enum, not the query
+state. NUL-XE and NUL-D must not substitute one enum for the other.</p>
+</blockquote>
+<p><strong>Why this design:</strong> reusing the already-defined completion enum is simpler than
+defining a second 16-bit enum and matches the model’s OK/CANCELED/FAULT values.
+The query state remains a separate 0-5 progress enum because it answers a
+different question and is documented separately in <code>NUL_XE_SPEC.md</code> §6.2.</p>
+<p><strong>Model/test change if adopted:</strong> no functional rewrite is required for the
+three values already used. Add named constants and tests that assert the graph
+status values equal the NUL-XE constants, and that query <code>state</code> remains 0-5.
+Update <code>test_graph_completion_record_visible_before_descriptor_ok</code> and any
+status comparison tables.</p>
+<hr />
+<h2 id="sf-13-high-add-int32-precision-and-share-the-enum">SF-13 (High): add int32 precision and share the enum</h2>
+<p><strong>File and section:</strong> <code>docs/architecture/DATAFLOW_ARCHITECTURE.md</code> §3.2 and
+§3.5; <code>docs/specifications/NUL_XE_SPEC.md</code> §4.5.</p>
+<p><strong>Quoted current text:</strong></p>
+<blockquote>
+<p>| <code>0x0D</code> | 8 | <code>precision</code> |</p>
+<p><code>precision</code>: 0 default, 1 int4, 2 int8, 3 int16, 4 fp16, 5 bf16, 6 fp32,
+7 fp64.</p>
+<p>NXD-1 supports INT8 and INT32 integer operations only; FP16, FP32, and vector
+nodes return <code>NOT_SUPPORTED</code>.</p>
+</blockquote>
+<p><strong>Proposed text (replacement for the §4.5 precision paragraph):</strong></p>
+<blockquote>
+<p><code>precision</code>: 0 default, 1 int4, 2 int8, 3 int16, 4 fp16, 5 bf16, 6 fp32,
+7 fp64, 8 int32.</p>
+</blockquote>
+<p><strong>Proposed text (addition after the NUL-XE precision table):</strong></p>
+<blockquote>
+<p>The DATAFLOW node <code>precision</code> field uses this same table. For NUL-D node
+records, <code>precision = 0</code> resolves from <code>elem_type</code>: <code>u8</code> or <code>s8</code> selects
+int8, and <code>u32</code> or <code>s32</code> selects int32. Any other default combination is
+<code>NOT_SUPPORTED</code>. NXD-1 NUL-D nodes therefore use 2 for INT8 and 8 for INT32.
+The NUL-XE descriptor <code>precision</code> field and the DATAFLOW node <code>precision</code>
+field share the numeric encoding; they do not define independent tables.</p>
+</blockquote>
+<p><strong>Why this design:</strong> adding code 8 preserves codes 0-7 and gives INT32 a single
+numeric value in both documents. Resolving <code>0</code> from <code>elem_type</code> keeps existing
+nodes that rely on a default usable while making the INT8/INT32 choice explicit.
+The model currently uses 6 for INT32, which the NUL-XE table defines as fp32;
+adopting code 8 would remove that collision and let the node record share the
+NUL-XE encoding.</p>
+<p><strong>Model/test change if adopted:</strong> <code>models/nuld/nuld_model.py</code> changes
+<code>PREC_INT32</code> from 6 to 8 and resolves <code>PREC_DEFAULT</code> from <code>elem_type</code>.
+<code>SUPPORTED_PRECISIONS</code>, <code>_validate_node</code>, the arithmetic width/accumulation
+logic, and <code>NulD</code> builder defaults need review. Update every test using
+<code>PREC_INT32</code>; add an explicit test that precision 6 is fp32 and is rejected for
+NXD-1, and that precision 8 is accepted as INT32.</p>
+<hr />
+<h2 id="sf-14-medium-define-output-buffer-capacity">SF-14 (Medium): define output-buffer capacity</h2>
+<p><strong>File and section:</strong> <code>docs/architecture/DATAFLOW_ARCHITECTURE.md</code> §4.1 step 5
+and §6.4.</p>
+<p><strong>Quoted current text:</strong></p>
+<blockquote>
+<ol>
+<li>
+<p>reserves token and output-buffer capacity,</p>
+</li>
+<li>
+<p>Output-buffer exhaustion blocks the producing node.</p>
+</li>
+</ol>
+</blockquote>
+<p><strong>Proposed text (addition after §4.1 step 5):</strong></p>
+<blockquote>
+<p>For v0.1, an output buffer is the set of token slots named by the
+<code>buffer_depth</code> of a node’s outgoing edges. There is no separate output-buffer
+pool. Admission reserves every edge’s <code>buffer_depth</code>; the sum must fit within
+<code>token_count</code>. A producer blocks when all of its outgoing edge slots are full.
+Exhaustion is not an error, does not drop tokens, and is resolved when a
+consumer marks a slot <code>CONSUMED</code>.</p>
+</blockquote>
+<p><strong>Proposed text (replacement for the §6.4 bullet):</strong></p>
+<blockquote>
+<ul>
+<li>Output-buffer exhaustion blocks the producing node until a consumer marks
+  one of its outgoing edge slots <code>CONSUMED</code>; it does not drop tokens.</li>
+</ul>
+</blockquote>
+<p><strong>Why this design:</strong> this is the only output-buffer object already present in
+the graph format. It gives admission a concrete reservation rule, makes the
+blocking condition testable, and avoids inventing a second pool with no size
+field.</p>
+<p><strong>Model/test change if adopted:</strong> none. The model already enforces token-pool
+capacity and per-edge <code>buffer_depth</code>; the separate pool was never modeled
+(<code>GAP-73</code>). Add a test that admission rejects <code>sum(buffer_depth) &gt; token_count</code>
+if one is not already present, and a test that a full edge slot blocks the
+producer.</p>
+<hr />
+<h2 id="sf-15-medium-remove-the-unknown-range-exclusivity-exception">SF-15 (Medium): remove the unknown-range exclusivity exception</h2>
+<p><strong>File and section:</strong> <code>docs/architecture/DATAFLOW_ARCHITECTURE.md</code> §5.1.</p>
+<p><strong>Quoted current text:</strong></p>
+<blockquote>
+<p>A node with no config block has no declared ranges and is treated as
+conflicting with every memory node unless it is a pure compute node with no
+memory operands.</p>
+<ul>
+<li>If a range is unknown, the node is treated as conflicting with all memory
+  nodes unless it is marked exclusive.</li>
+<li>A node may declare an exclusive scratchpad range that no other node can
+  access.</li>
+</ul>
+</blockquote>
+<p><strong>Proposed text (replacement for the second bullet):</strong></p>
+<blockquote>
+<ul>
+<li>If a range is unknown, the node is treated as conflicting with all memory
+  nodes. The “unless it is marked exclusive” exception does not apply to an
+  unknown range: exclusivity is a property of a declared 16-byte range
+  record, and a node with no range record has no range to mark.</li>
+</ul>
+</blockquote>
+<p><strong>Proposed text (addition after the third bullet):</strong></p>
+<blockquote>
+<p>An exclusive range must be declared in a range record with bit 2 set. A node
+cannot make an unknown or implicit range exclusive.</p>
+</blockquote>
+<p><strong>Why this design:</strong> the current exception refers to a bit that cannot exist for
+a node with no range record. Removing it is conservative and preserves the
+deadlock-avoidance claim: unknown ranges serialize. It also leaves the valid
+declared-exclusive feature unchanged.</p>
+<p><strong>Model/test change if adopted:</strong> none. <code>NulD</code> already serializes unknown-range
+memory nodes and rejects overlap with an exclusive range
+(<code>test_declared_range_exclusive_overlap</code>, <code>GAP-25</code>, <code>GAP-31</code>).</p>
+<hr />
+<h2 id="sf-16-medium-correct-the-engine-mask-sentence">SF-16 (Medium): correct the engine-mask sentence</h2>
+<p><strong>File and section:</strong> <code>docs/architecture/DATAFLOW_ARCHITECTURE.md</code> §8.</p>
+<p><strong>Quoted current text:</strong></p>
+<blockquote>
+<ul>
+<li>A node's engine mask is the intersection of the descriptor mask and the
+  context's allowed mask.</li>
+</ul>
+</blockquote>
+<p><strong>Proposed text (replacement bullet):</strong></p>
+<blockquote>
+<ul>
+<li>A descriptor's <code>engine_mask</code> must be a subset of the context's allowed
+  engine mask. A node's <code>engine_class</code> selects one engine class. NUL-D
+  dispatches a node only when that class is available and permitted by the
+  effective descriptor/context mask. A node record has no engine-mask field.</li>
+</ul>
+</blockquote>
+<p><strong>Why this design:</strong> the node record has <code>engine_class</code>, not an engine mask.
+The proposed wording keeps the existing descriptor/context subset rule and
+defines the separate role of <code>engine_class</code>, which the current sentence leaves
+implicit.</p>
+<p><strong>Model/test change if adopted:</strong> none. The model maps <code>engine_class</code> to an
+engine bit and validates the descriptor mask against the context mask
+(<code>GAP-23</code>, <code>GAP-24</code>). Add a test that an unavailable class returns
+<code>NOT_SUPPORTED</code> and a disallowed mask returns <code>BAD_PERMISSION</code> if not already
+covered.</p>
+<hr />
+<h2 id="sf-18-high-make-the-nxd-1-opcode-subset-identical">SF-18 (High): make the NXD-1 opcode subset identical</h2>
+<p><strong>Files and sections:</strong> <code>docs/specifications/NUL_XE_SPEC.md</code> §4.4 and
+<code>docs/architecture/NXD1_SPEC.md</code> §8.</p>
+<p><strong>Quoted current text (NUL-XE §4.4):</strong></p>
+<blockquote>
+<p>Opcodes not listed return <code>BAD_OPCODE</code>. Opcodes listed but not implemented by
+the target return <code>NOT_SUPPORTED</code>. NXD-1 implements NMT, NDP, NSY, NDB, and
+the NPR energy-query subset; NVX and NMX return <code>NOT_SUPPORTED</code>.</p>
+</blockquote>
+<p><strong>Quoted current text (NXD1 §8 table):</strong></p>
+<blockquote>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Class</th>
+<th>Opcodes</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NMT</td>
+<td>COPY, FILL, FENCE</td>
+<td>DMA-backed</td>
+</tr>
+<tr>
+<td>NDP</td>
+<td>LAUNCH, CANCEL, QUERY</td>
+<td>NUL-D graphs</td>
+</tr>
+<tr>
+<td>NSY</td>
+<td>FENCE, BARRIER, EVENT_SIGNAL</td>
+<td>Cross-agent ordering</td>
+</tr>
+<tr>
+<td>NDB</td>
+<td>MARKER, TIMESTAMP</td>
+<td>Trace/counters</td>
+</tr>
+<tr>
+<td>NPR</td>
+<td>QUERY_ENERGY</td>
+<td>Returns counter snapshot</td>
+</tr>
+<tr>
+<td>NGR</td>
+<td>none</td>
+<td>Returns <code>NOT_SUPPORTED</code></td>
+</tr>
+<tr>
+<td>NVX/NMX</td>
+<td>none</td>
+<td>Returns <code>NOT_SUPPORTED</code></td>
+</tr>
+</tbody>
+</table></div>
+</blockquote>
+<p><strong>Proposed text (replacement for the NUL-XE §4.4 paragraph):</strong></p>
+<blockquote>
+<p>Opcodes not listed in the class table return <code>BAD_OPCODE</code>. Opcodes listed but
+not implemented by the target return <code>NOT_SUPPORTED</code>. For NXD-1, the exact
+implemented subset is the table in <code>NXD1_SPEC.md</code> §8: NDP LAUNCH, CANCEL, and
+QUERY; NMT COPY, FILL, and FENCE; NSY FENCE, BARRIER, and EVENT_SIGNAL; NDB
+MARKER and TIMESTAMP; and NPR QUERY_ENERGY. NGR, NVX, NMX, and all other
+listed class opcodes return <code>NOT_SUPPORTED</code> on NXD-1.</p>
+</blockquote>
+<p><strong>Proposed text (addition after the NXD1 §8 table):</strong></p>
+<blockquote>
+<p>This table is the authoritative NXD-1 opcode subset. <code>NUL_XE_SPEC.md</code> §4.4
+defines the full class/opcode space; where the two documents differ for
+NXD-1, this table controls. A listed opcode not in this table is valid but
+not implemented on NXD-1 and returns <code>NOT_SUPPORTED</code>.</p>
+</blockquote>
+<p><strong>Why this design:</strong> the two documents currently conflict, and the model’s
+Stage 3 hybrid matched neither. Making the concrete NXD-1 table authoritative
+keeps the class table useful for the product architecture while giving the
+NXD-1 implementation one unambiguous subset. It also matches the current model
+exactly.</p>
+<p><strong>Model/test change if adopted:</strong> none. <code>NXD1_SUPPORTED</code>,
+<code>test_ndp_signal_not_supported</code>, <code>test_nmt_prefetch_not_supported</code>, and the
+unsupported-opcode tables already match <code>NXD1_SPEC.md</code> §8.</p>
+<hr />
+<h2 id="sf-19-medium-reject-forward-dependency-references">SF-19 (Medium): reject forward dependency references</h2>
+<p><strong>File and section:</strong> <code>docs/specifications/NUL_XE_SPEC.md</code> §4.7 and §12 step 8.</p>
+<p><strong>Quoted current text:</strong></p>
+<blockquote>
+<p>The command processor must detect duplicate in-flight descriptor IDs and
+dependency cycles. A duplicate or cycle returns <code>BAD_DEPENDENCY</code> and no
+dependent descriptor is dispatched.</p>
+<ol>
+<li>dependency existence, context, duplicate ID, and cycle,</li>
+</ol>
+</blockquote>
+<p><strong>Proposed text (addition after the §4.7 cycle paragraph):</strong></p>
+<blockquote>
+<p>A dependency ID must name a descriptor that has already been accepted in the
+same context or a descriptor in the current doorbell batch. A dependency on an
+ID that has not been accepted and is not in the current batch is a forward
+reference and is rejected with <code>BAD_DEPENDENCY</code>. Queued work does not wait for
+a future submission with that ID. Within one batch, the referenced descriptor
+may appear before or after the dependent; cycle detection still applies.</p>
+</blockquote>
+<p><strong>Proposed text (replacement for §12 step 8):</strong></p>
+<blockquote>
+<ol>
+<li>dependency existence (already accepted or in the current batch), context,
+   duplicate ID, and cycle; an unresolved forward reference returns
+   <code>BAD_DEPENDENCY</code>.</li>
+</ol>
+</blockquote>
+<p><strong>Why this design:</strong> the current text says “dependency existence” but never
+defines the time window. Rejecting future IDs is deterministic, avoids unbounded
+pending state, and is what the model does (<code>GAP-76</code>). Allowing the same-batch
+case keeps descriptor arrays usable regardless of array order while cycle
+detection still prevents a forward-reference loop.</p>
+<p><strong>Model/test change if adopted:</strong> none. <code>_process_batch</code> already builds
+<code>batch_ids</code>, accepts same-batch references, and rejects unknown IDs. Add a test
+that an ID in a later submission is rejected and one later in the same batch is
+accepted.</p>
+<hr />
+<h2 id="model-changes-if-adopted">Model changes if adopted</h2>
+<p>This table is the implementation forecast. No change is made in Stage 10.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Finding</th>
+<th>File</th>
+<th>Function or data</th>
+<th>Tests</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SF-1</td>
+<td><code>models/common/nulcommon.py</code>; <code>models/nulxe/nulxe_model.py</code></td>
+<td><code>BAD_CONFIG</code>; <code>_validate_descriptor</code>; <code>_status_error_bit</code>; <code>KNOWN_STATUSES</code></td>
+<td><code>test_no_completion_with_completion_irq_rejected</code>; completion status table tests</td>
+</tr>
+<tr>
+<td>SF-2</td>
+<td>—</td>
+<td>No behavior change</td>
+<td>Existing reserved-field tests</td>
+</tr>
+<tr>
+<td>SF-3</td>
+<td>—</td>
+<td>No behavior change</td>
+<td><code>test_unknown_class_rejected</code>; <code>test_unknown_opcode_rejected</code>; <code>test_unsupported_opcodes_return_not_supported</code></td>
+</tr>
+<tr>
+<td>SF-4</td>
+<td>—</td>
+<td>No behavior change</td>
+<td><code>test_completion_slot_must_be_zero</code></td>
+</tr>
+<tr>
+<td>SF-5</td>
+<td>—</td>
+<td>No behavior change</td>
+<td><code>_check_unused_fields</code> tests</td>
+</tr>
+<tr>
+<td>SF-6</td>
+<td><code>models/common/nulcommon.py</code>; <code>models/nulxe/nulxe_model.py</code></td>
+<td><code>Window</code> predicate; <code>Context.check_range</code>; <code>_contains</code>; <code>_permits</code></td>
+<td>New privileged/secure window tests</td>
+</tr>
+<tr>
+<td>SF-10</td>
+<td><code>models/nulxe/nulxe_model.py</code></td>
+<td><code>_barrier_arrive</code>; <code>_check_timeouts</code></td>
+<td>Existing barrier release test; new timeout/count-mismatch tests</td>
+</tr>
+<tr>
+<td>SF-11</td>
+<td><code>models/nuld/nuld_model.py</code></td>
+<td><code>GraphCompletion</code>; <code>serialize_completion</code>; <code>parse_completion</code>; <code>NulD._finalize</code>; fault list</td>
+<td><code>FormatTests.test_completion_round_trip</code>; new fault-code test</td>
+</tr>
+<tr>
+<td>SF-12</td>
+<td><code>models/common/nulcommon.py</code>; <code>models/nuld/nuld_model.py</code></td>
+<td>Shared status constants; graph completion serializer</td>
+<td>New status/query-enum distinction test</td>
+</tr>
+<tr>
+<td>SF-13</td>
+<td><code>models/nuld/nuld_model.py</code>; <code>models/nulxe/nulxe_model.py</code></td>
+<td><code>PREC_INT32</code>; <code>PREC_DEFAULT</code>; <code>SUPPORTED_PRECISIONS</code>; <code>_validate_node</code>; width/accumulate logic</td>
+<td>All <code>PREC_INT32</code> tests; new precision-6/8 tests</td>
+</tr>
+<tr>
+<td>SF-14</td>
+<td>—</td>
+<td>No behavior change; no separate pool</td>
+<td>Add edge-capacity admission test if missing</td>
+</tr>
+<tr>
+<td>SF-15</td>
+<td>—</td>
+<td>No behavior change</td>
+<td>Existing exclusive/unknown-range tests</td>
+</tr>
+<tr>
+<td>SF-16</td>
+<td>—</td>
+<td>No behavior change</td>
+<td>Add unavailable-class test if missing</td>
+</tr>
+<tr>
+<td>SF-18</td>
+<td>—</td>
+<td>No behavior change</td>
+<td>Existing NXD-1 subset tests</td>
+</tr>
+<tr>
+<td>SF-19</td>
+<td>—</td>
+<td>No behavior change</td>
+<td>Add future-submission and same-batch dependency tests</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="approval-gate">Approval gate</h2>
+<p>Implementation is blocked until the owner writes the exact line</p>
+<pre><code class="language-text">APPROVED: spec revision
+</code></pre>
+<p>in <a href="https://github.com/DoguparthiAakash/Nul_Arch/blob/main/models/PROGRESS.md"><code>models/PROGRESS.md</code></a>. Until then this document is
+review input only and the models remain at their Stage 9 behavior.</p>
+<h2 id="appendix-low-findings-not-proposed-here">Appendix: Low findings not proposed here</h2>
+<p>These remain in <code>models/SPEC_FINDINGS.md</code> and are recommended for a later
+editorial pass:</p>
+<ul>
+<li><strong>SF-7:</strong> use one name (<code>ERROR_STALLED</code> or <code>STATE_STALLED</code>) for the stalled
+  condition and its error bit.</li>
+<li><strong>SF-8:</strong> replace “missing it” in <code>deadline_ms</code> with “missing the deadline”
+  and state whether the deadline is measured from acceptance or dispatch.</li>
+<li><strong>SF-9:</strong> define the <code>fence_flags</code> bit assignments and ordering rules.</li>
+<li><strong>SF-17:</strong> define <code>error_node</code> as an index in <code>[0, node_count)</code> or widen it to
+  32 bits. The current 16-bit field truncates a full 32-bit <code>node_id</code>.</li>
+</ul></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

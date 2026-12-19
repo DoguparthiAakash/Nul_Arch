@@ -1,0 +1,444 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NUL-R control architecture: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../../index.html">Overview</a><a href="../../architecture.html">Architecture</a><a href="../../isa.html">ISA</a><a href="../../resilience.html">Resilience</a><a href="../../silicon.html">Silicon</a><a href="../../verification.html">Verification</a><a href="../../roadmap.html">Roadmap</a><a href="../../docs/index.html" aria-current=page>Docs</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../../docs/index.html">All documents</a></p><h1 id="nul-r-control-architecture">NUL-R control architecture</h1>
+<p>Revision 1.0, 2026-12-02.</p>
+<p>NUL-R is the RISC-V-compatible control and general-purpose execution
+environment of NUL-X. This document selects the profile, privilege model,
+interrupt and debug architecture, memory model, ABI, and implementation
+strategy. It does not describe NUL-E or NUL-P, which are separate CPU classes.</p>
+<h2 id="1-profile-identity">1. Profile identity</h2>
+<p><strong>Profile:</strong> <code>NUL-R64GC-1.0</code></p>
+<p>Normative references:</p>
+<ul>
+<li>RISC-V Unprivileged ISA Manual, version 20260120.</li>
+<li>RISC-V Privileged Architecture, Machine and Supervisor chapters, version
+  1.13.</li>
+<li>RISC-V RVWMO memory consistency model, version 2.0.</li>
+<li>RISC-V Debug Specification, version 1.0.</li>
+<li>RISC-V PLIC Specification, version 1.0.0.</li>
+<li>RISC-V ELF psABI for RV64, LP64D.</li>
+</ul>
+<p>The profile is a fixed contract. A future extension is a new profile revision,
+not an unannounced change to this one.</p>
+<h2 id="2-isa-extensions">2. ISA extensions</h2>
+<h3 id="21-required">2.1 Required</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Extension</th>
+<th>Version</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RV64I</td>
+<td>2.1</td>
+<td>64-bit base integer</td>
+</tr>
+<tr>
+<td>M</td>
+<td>2.0</td>
+<td>Multiply and divide</td>
+</tr>
+<tr>
+<td>A</td>
+<td>2.1</td>
+<td>LR/SC and atomic memory operations</td>
+</tr>
+<tr>
+<td>F</td>
+<td>2.2</td>
+<td>Single-precision floating point</td>
+</tr>
+<tr>
+<td>D</td>
+<td>2.2</td>
+<td>Double-precision floating point</td>
+</tr>
+<tr>
+<td>C</td>
+<td>2.0</td>
+<td>Compressed instructions</td>
+</tr>
+<tr>
+<td>Zicsr</td>
+<td>2.0</td>
+<td>CSR instructions</td>
+</tr>
+<tr>
+<td>Zifencei</td>
+<td>2.0</td>
+<td>Instruction-fetch fence</td>
+</tr>
+<tr>
+<td>Zicntr</td>
+<td>2.0</td>
+<td>Base counters</td>
+</tr>
+<tr>
+<td>Zihpm</td>
+<td>2.0</td>
+<td>Hardware performance counters</td>
+</tr>
+<tr>
+<td>Sv39</td>
+<td>Privileged 1.13</td>
+<td>39-bit virtual addressing</td>
+</tr>
+<tr>
+<td>PMP</td>
+<td>Privileged 1.13</td>
+<td>16 entries, 4 KiB granularity</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>G</code> is used in the profile name as the standard shorthand for
+<code>IMAFD_Zicsr_Zifencei</code>. The profile adds <code>C</code>, <code>Zicntr</code>, and <code>Zihpm</code>.</p>
+<h3 id="22-optional-not-in-v10">2.2 Optional, not in v1.0</h3>
+<ul>
+<li><code>Zicbom</code> and <code>Zicboz</code> cache-block management.</li>
+<li><code>Sstc</code> supervisor timer compare.</li>
+<li>RISC-V AIA (APLIC and IMSIC).</li>
+<li><code>Sv48</code>, <code>Sv57</code>.</li>
+<li>Hypervisor <code>H</code>.</li>
+<li>Vector <code>V</code>.</li>
+<li>Bit-manipulation <code>B</code>.</li>
+<li><code>Ztso</code>.</li>
+</ul>
+<p>An implementation may include an optional extension only if it reports it
+correctly and the platform contract documents it. Software must not assume an
+optional extension is present.</p>
+<h3 id="23-forbidden-changes">2.3 Forbidden changes</h3>
+<p>NUL-R must not alter ratified instruction encodings, CSR numbers, trap
+semantics, or page-table formats. NUL-specific operations belong in NUL-XE or
+in a documented custom extension space; they do not replace standard
+instructions.</p>
+<h2 id="3-privilege-and-translation">3. Privilege and translation</h2>
+<p>NUL-R implements M, S, and U modes.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Mode</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>M</td>
+<td>Boot ROM, firmware, SBI, secure monitor, platform control</td>
+</tr>
+<tr>
+<td>S</td>
+<td>Operating-system kernel</td>
+</tr>
+<tr>
+<td>U</td>
+<td>Applications</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><code>misa</code> reports RV64 with I, M, A, F, D, C set.</li>
+<li><code>mstatus.MPP</code> and <code>sstatus.SPP</code> implement the standard previous-privilege
+  fields.</li>
+<li><code>medeleg</code> and <code>mideleg</code> allow M-mode firmware to delegate selected traps.</li>
+<li>Sv39 is required. <code>satp.MODE</code> supports Bare and Sv39. Sv48 is not in v1.0.</li>
+<li>The product physical address width is 48 bits. NXD-1 uses 32-bit physical
+  addresses and must reject or ignore upper address bits according to the
+  platform contract.</li>
+<li>Instruction and data addresses are checked by PMP when no translation is
+  active, and by page permissions plus PMP after translation.</li>
+<li><code>SUM</code> and <code>MXR</code> behave as defined by the privileged specification.</li>
+<li>Execute-only mappings are not required; <code>R=0, W=0, X=1</code> may be implemented as
+  readable. Software must not depend on execute-only confidentiality.</li>
+</ul>
+<h2 id="4-pmp-and-memory-protection">4. PMP and memory protection</h2>
+<ul>
+<li>16 PMP entries.</li>
+<li>Minimum granularity: 4 KiB.</li>
+<li><code>pmpcfg</code> and <code>pmpaddr</code> follow the standard locked-entry rules.</li>
+<li>M-mode firmware must lock the boot ROM and firmware region before entering
+  S-mode.</li>
+<li>The NUL-XE register block, DMA registers, and EPM registers must be
+  M-mode-only or S-mode-protected by PMP.</li>
+<li>A PMP violation raises an access fault with the faulting address in <code>mtval</code>
+  or <code>stval</code>.</li>
+</ul>
+<p>NXD-1 uses PMP as the only physical-memory isolation mechanism for NUL-R.
+Product NUL-X adds the RISC-V IOMMU for accelerator and DMA traffic.</p>
+<h2 id="5-csrs">5. CSRs</h2>
+<h3 id="51-required-machine-csrs">5.1 Required machine CSRs</h3>
+<p><code>mstatus</code>, <code>misa</code>, <code>medeleg</code>, <code>mideleg</code>, <code>mie</code>, <code>mip</code>, <code>mtvec</code>, <code>mepc</code>,
+<code>mcause</code>, <code>mtval</code>, <code>mscratch</code>, <code>mhartid</code>, <code>mvendorid</code>, <code>marchid</code>, <code>mimpid</code>,
+<code>mconfigptr</code>, <code>mcounteren</code>, <code>menvcfg</code>, <code>mcycle</code>, <code>minstret</code>, <code>mcycleh</code>,
+<code>minstreth</code>, <code>mhpmcounter3-31</code>, <code>mhpmevent3-31</code>, <code>mcountinhibit</code>.</p>
+<p><code>Zihpm</code> requires the counter CSRs to exist, but an implementation may report
+fewer programmable counters; unimplemented counters read as zero and their
+event selectors are read-only zero. The implemented count is recorded in the
+platform capability data. <code>mseccfg</code>/Smepmp is optional and is not in v1.0.</p>
+<h3 id="52-required-supervisor-csrs">5.2 Required supervisor CSRs</h3>
+<p><code>sstatus</code>, <code>sie</code>, <code>sip</code>, <code>stvec</code>, <code>sepc</code>, <code>scause</code>, <code>stval</code>, <code>sscratch</code>,
+<code>satp</code>, <code>scounteren</code>, <code>senvcfg</code>.</p>
+<h3 id="53-floating-point-csrs">5.3 Floating-point CSRs</h3>
+<p><code>fflags</code>, <code>frm</code>, <code>fcsr</code>. The initial floating-point state is Off
+(<code>mstatus.FS=0</code>); firmware enables it before use.</p>
+<h3 id="54-pmp-csrs">5.4 PMP CSRs</h3>
+<p><code>pmpcfg0-3</code>, <code>pmpaddr0-15</code>.</p>
+<h3 id="55-debug-csrs">5.5 Debug CSRs</h3>
+<p><code>dcsr</code>, <code>dpc</code>, <code>dscratch0</code>, <code>dscratch1</code>, and the trigger CSRs required by the
+implemented trigger set.</p>
+<h3 id="56-csr-rules">5.6 CSR rules</h3>
+<ul>
+<li>Unimplemented CSR accesses raise illegal-instruction exceptions.</li>
+<li>Read-only CSRs ignore writes or raise illegal-instruction as specified.</li>
+<li><code>misa</code> is read-only in NUL-R v1.0.</li>
+<li><code>mhartid</code> is 0 for NUL-R and 1 for NUL-E0 in NXD-1.</li>
+<li><code>mvendorid</code>, <code>marchid</code>, and <code>mimpid</code> carry NUL-specific identification. The
+  exact values are assigned before the first RTL release.</li>
+<li><code>mconfigptr</code> points to a device-tree or configuration blob if the platform
+  provides one; otherwise it is zero.</li>
+</ul>
+<h2 id="6-exceptions-and-interrupts">6. Exceptions and interrupts</h2>
+<h3 id="61-exceptions">6.1 Exceptions</h3>
+<p>NUL-R implements the standard exception causes for:</p>
+<ul>
+<li>instruction address misaligned,</li>
+<li>instruction access fault,</li>
+<li>illegal instruction,</li>
+<li>breakpoint,</li>
+<li>load address misaligned,</li>
+<li>load access fault,</li>
+<li>store/AMO address misaligned,</li>
+<li>store/AMO access fault,</li>
+<li>environment call from U/S/M,</li>
+<li>instruction page fault,</li>
+<li>load page fault,</li>
+<li>store/AMO page fault.</li>
+</ul>
+<p><code>mtval</code>/<code>stval</code> carry the faulting address or instruction bits as required by
+the privileged specification. A trap is precise: all instructions before the
+trap have completed, and no instruction after it has modified architectural
+state.</p>
+<h3 id="62-interrupts">6.2 Interrupts</h3>
+<p>NXD-1 interrupt controllers:</p>
+<ul>
+<li>CLINT for machine software (<code>MSIP</code>) and machine timer (<code>MTIP</code>),</li>
+<li>PLIC 1.0.0 for external interrupts,</li>
+<li>32 PLIC sources,</li>
+<li>M-mode and S-mode contexts for NUL-R.</li>
+</ul>
+<p>The PLIC source assignment is platform-defined and recorded in
+<a href="../../docs/specifications/INTERFACE_SPEC.html"><code>INTERFACE_SPEC.md</code></a>. Interrupts are
+level-sensitive. Software must claim and complete a PLIC interrupt; completing
+a still-asserted source re-pends it.</p>
+<p>Delegation of supervisor external, timer, and software interrupts is controlled
+by <code>mideleg</code> and <code>mie</code>. NUL-R firmware may delegate the supervisor timer to
+S-mode using the standard SBI timer interface. <code>Sstc</code> is not required in v1.0.</p>
+<h3 id="63-timers">6.3 Timers</h3>
+<ul>
+<li><code>mtime</code> is a 64-bit CLINT counter.</li>
+<li><code>mtimecmp</code> is a 64-bit compare register per hart.</li>
+<li>The CLINT timer frequency is a platform constant recorded in the device tree
+  or boot information. NXD-1 targets a 1 MHz or divided reference; the exact
+  value is a board constant, not an architectural guarantee.</li>
+<li><code>time</code> and <code>timeh</code> CSRs are not required; software reads the CLINT MMIO
+  counter or uses SBI.</li>
+</ul>
+<h3 id="64-interrupt-priorities">6.4 Interrupt priorities</h3>
+<p>PLIC priorities are 0-7 in NXD-1. Priority 0 means never interrupt. The PLIC
+implements per-context enable bits and a claim/complete handshake. NUL-R
+firmware assigns priorities; the OS may change them only for sources delegated
+to S-mode.</p>
+<h2 id="7-atomics-and-memory-ordering">7. Atomics and memory ordering</h2>
+<ul>
+<li>A 2.1 is required. <code>lr.w</code>, <code>sc.w</code>, <code>lr.d</code>, <code>sc.d</code>, <code>amo*.w</code>, and <code>amo*.d</code>
+  are supported.</li>
+<li>LR/SC reservations are per-hart and may be lost on a context switch, trap, or
+  cache eviction. Software must use the standard retry loop.</li>
+<li>NUL-R follows RVWMO 2.0.</li>
+<li><code>fence</code> orders memory operations as specified. <code>fence.i</code> orders instruction
+  fetch after code modification.</li>
+<li>I/O ordering uses <code>fence</code> plus device-specific completion rules. MMIO
+  accesses are strongly ordered with respect to other MMIO accesses to the same
+  device unless the device says otherwise.</li>
+<li>NUL-XE doorbell writes require a release fence before the write and an
+  acquire fence after observing completion.</li>
+<li>NXD-1 shared SRAM is non-cacheable; this removes CPU-accelerator coherence
+  requirements but does not remove the need for fences and ownership rules.</li>
+</ul>
+<h2 id="8-caches">8. Caches</h2>
+<p>NUL-R has separate L1 instruction and data caches.</p>
+<p>NXD-1 baseline:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>L1 I-cache</td>
+<td>16 KiB</td>
+</tr>
+<tr>
+<td>L1 D-cache</td>
+<td>16 KiB</td>
+</tr>
+<tr>
+<td>Line size</td>
+<td>64 bytes</td>
+</tr>
+<tr>
+<td>Associativity</td>
+<td>Implementation-defined; documented at integration</td>
+</tr>
+<tr>
+<td>Write policy</td>
+<td>Implementation-defined; must be documented</td>
+</tr>
+<tr>
+<td>L2</td>
+<td>None in NXD-1</td>
+</tr>
+<tr>
+<td>Coherence</td>
+<td>None in NXD-1 (single NUL-R core)</td>
+</tr>
+</tbody>
+</table></div>
+<p>The product NUL-E/NUL-P cluster adds private L1, cluster L2, and hardware
+coherence. The coherence protocol is not selected in Phase 1; it is a Phase 2
+decision. NXD-1 avoids the problem by mapping all shared SRAM as non-cacheable.</p>
+<h2 id="9-boot-and-reset">9. Boot and reset</h2>
+<ul>
+<li>Reset vector: <code>0x0000_0000</code>.</li>
+<li>Reset privilege: M-mode.</li>
+<li><code>mstatus.MIE=0</code>, <code>satp.MODE=Bare</code>, PMP disabled except for the boot ROM.</li>
+<li><code>mhartid=0</code>.</li>
+<li>The boot ROM is immutable and mapped read-only/executable.</li>
+<li>M-mode firmware initializes PMP, CLINT, PLIC, UART, EPM, and NUL-XE.</li>
+<li>Firmware may enter S-mode with a standard <code>mret</code> sequence.</li>
+<li>NUL-E0 is released by a platform reset-control register after its boot
+  address and PMP/window configuration are set.</li>
+</ul>
+<p>The boot ROM image format and the firmware handoff are defined in
+<a href="../../docs/architecture/NXD1_SPEC.html"><code>NXD1_SPEC.md</code></a>.</p>
+<h2 id="10-debug-and-trace">10. Debug and trace</h2>
+<ul>
+<li>External debug: RISC-V Debug 1.0, JTAG DTM, one debug module.</li>
+<li>Debug triggers: at least two instruction breakpoints and one load/store
+  trigger for NXD-1; the exact count is reported in <code>tinfo</code>.</li>
+<li>Debug authentication: NXD-1 uses a debug-lock strap sampled at reset. When
+  locked, debug access is denied until a power-on reset with the unlock strap.
+  Product NUL-X uses a challenge-response authenticated debug policy.</li>
+<li>Trace: if the selected NUL-R implementation provides a trace interface,
+  NXD-1 exposes it as an instruction trace port or an on-chip trace buffer with
+  a documented format. Otherwise trace is simulation-only. Trace is not a
+  security boundary and must be disabled in secure contexts.</li>
+<li>Debug memory accesses are subject to PMP and the debug authentication state.</li>
+<li>Debug must not bypass NUL-XE context isolation.</li>
+</ul>
+<p>CVA6's current debug implementation may not fully comply with Debug 1.0. The
+integration must audit and, if necessary, upgrade or document the gap before
+NXD-1 verification claims debug compliance.</p>
+<h2 id="11-abi-and-calling-convention">11. ABI and calling convention</h2>
+<ul>
+<li>LP64D: 64-bit pointers, <code>long</code>, and <code>double</code> in floating-point registers.</li>
+<li>Standard RISC-V ELF psABI register roles and stack alignment (16 bytes).</li>
+<li><code>gp</code> and <code>tp</code> are reserved for the standard ABI; firmware initializes them.</li>
+<li>The stack grows downward.</li>
+<li>Variadic arguments follow the standard RISC-V ABI.</li>
+<li>The platform ABI adds no NUL-specific argument registers. NUL-XE commands are
+  passed through memory descriptors, not custom calling-convention registers.</li>
+<li>The SBI used by the OS is the standard RISC-V SBI for timer, IPI, console,
+  and system reset. NUL-specific SBI extensions are versioned and optional.</li>
+</ul>
+<h2 id="12-implementation-strategy">12. Implementation strategy</h2>
+<p><strong>Decision:</strong> reuse a pinned CVA6 release for NUL-R in NXD-1 and the first FPGA
+prototype. Do not develop a new RV64 application core in Phase 1-3.</p>
+<p>CVA6 is a 6-stage, single-issue, in-order RV64GC core with M/S/U, Sv39, PMP,
+branch prediction, and optional caches. It is capable of booting Linux. It is a
+pragmatic control-core choice: it is not the NUL-X differentiator, and a
+from-scratch application core would consume the program's limited verification
+budget.</p>
+<p>Integration requirements:</p>
+<ul>
+<li>pin a reviewed CVA6 release tag; do not track <code>main</code>,</li>
+<li>use a NUL-owned wrapper for reset, clock, PMP, interrupt, and fabric
+  adaptation,</li>
+<li>configure 16 KiB I/D caches for NXD-1,</li>
+<li>disable optional features that are not in the NUL-R profile,</li>
+<li>audit the debug implementation against Debug 1.0,</li>
+<li>audit the license files and record distribution obligations,</li>
+<li>run the CVA6 regression plus NUL system tests,</li>
+<li>keep the wrapper and configuration in the NUL repository so the build is
+  reproducible.</li>
+</ul>
+<p>Alternatives considered:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Alternative</th>
+<th>Assessment</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CVA6</td>
+<td>Selected: RV64GC, M/S/U, Sv39, SystemVerilog, Linux-capable, active verification</td>
+</tr>
+<tr>
+<td>Rocket Chip</td>
+<td>Viable; Chisel flow and integration cost; retain as fallback</td>
+</tr>
+<tr>
+<td>BOOM</td>
+<td>Too large and too performance-oriented for a management core</td>
+</tr>
+<tr>
+<td>Independent NUL RV64 core</td>
+<td>High schedule and verification risk; not justified for NXD-1</td>
+</tr>
+<tr>
+<td>Commercial core</td>
+<td>Possible product path; blocked by licensing and access</td>
+</tr>
+</tbody>
+</table></div>
+<p>An independent NUL-R core remains a future option only if CVA6 fails a
+documented requirement (area, security, debug, or licensing). That decision
+would require a new record.</p>
+<h2 id="13-verification-requirements">13. Verification requirements</h2>
+<p>NUL-R integration must pass:</p>
+<ul>
+<li>CVA6 upstream regression for the pinned configuration,</li>
+<li>RISC-V architectural tests for RV64GC,</li>
+<li>PMP and Sv39 permission tests,</li>
+<li>trap and interrupt tests, including delegation and nesting,</li>
+<li>CLINT and PLIC tests,</li>
+<li>atomics and RVWMO litmus tests,</li>
+<li>boot and S-mode handoff tests,</li>
+<li>debug authentication and trigger tests,</li>
+<li>NUL-XE doorbell ordering tests,</li>
+<li>randomized instruction tests against a reference model.</li>
+</ul>
+<p>The full verification matrix is in
+<a href="../../docs/specifications/VERIFICATION_REQUIREMENTS.html"><code>VERIFICATION_REQUIREMENTS.md</code></a>.</p>
+<h2 id="14-open-issues">14. Open issues</h2>
+<ul>
+<li>CVA6 debug compliance with RISC-V Debug 1.0 must be audited.</li>
+<li>CVA6 license obligations must be reviewed before distribution.</li>
+<li>The product coherence protocol is not selected.</li>
+<li>The exact CVA6 release tag and configuration are selected at integration.</li>
+<li><code>Zicbom</code>/<code>Zicboz</code> are not in v1.0; product cache maintenance may require a
+  profile revision.</li>
+<li>The 48-bit product physical address width is a target, not a CVA6 guarantee.</li>
+</ul></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>
