@@ -51,3 +51,26 @@ per dollar, plus survival of faults.
 ## Open questions for the owner
 1. Which real manufacturing path do we aim at first (open shuttle on SKY130, GF180 or IHP), since that fixes the actual materials?
 2. Do we want a "materials declaration" step before any tapeout?
+
+## Carbon and silicon combinations (owner idea, 2026-12-19)
+The idea: mix carbon and silicon in different ratios and structures to get different speed, heat tolerance and durability, and so
+replace materials that rely on rare earths. Assessment (not a decision):
+| Material | What it is | Good for | Limit today |
+|---|---|---|---|
+| Silicon carbide (SiC) | Fixed compound of silicon and carbon, several crystal forms | Power devices; high temperature and voltage; ceramic parts that survive harsh chambers | Logic chips in SiC exist only in niche research and are far less dense and fast than silicon CMOS |
+| Silicon-germanium (with a little carbon in some research) | Alloy; ratio tunes strain and bandgap | RF and speed tuning inside normal silicon processes | Germanium is not a rare earth but is itself a supply-limited element; carbon content is small and hard to control |
+| Carbon nanotube transistors | Rolled sheets of carbon used as the channel | Possibly low-power logic. A 16-bit RISC-V processor with more than 14,000 nanotube transistors was demonstrated at MIT in 2019 ([IEEE Spectrum](https://spectrum.ieee.org/modern-microprocessor-built-using-carbon-nanotubes), [Nature paper](https://fisherp.mit.edu/wp-content/uploads/2020/05/s41586-019-1493-8.pdf)) | Not mass-producible: purity of semiconducting tubes, placement and variation between devices |
+| Graphene | Single carbon sheet | Conductors, heat spreading | No bandgap, so it is hard to switch fully off in logic |
+| Diamond | Carbon crystal | Heat spreading; wide-bandgap research | Cost, size and doping |
+Key points:
+1. These change the **transistor and the equipment parts**, not the instruction set. Most rare-earth use is in equipment magnets, chamber
+   coatings, optics, lasers and polishing slurry, where "carbon plus silicon" helps only in some places (for example silicon carbide
+   ceramic parts, or diamond or silica abrasives instead of cerium oxide). Magnets have no carbon-silicon substitute; the route there is
+   different actuators or non-rare-earth magnets. Each substitution needs checking against the process it goes into.
+2. Ratio and structure control (purity, defects, polytype, tube chirality) is the hard part and needs fab-grade equipment and labs.
+3. NUL's job: stay **device-independent** and ready to retarget. A new material needs (a) device models in SPICE, (b) standard-cell
+   characterisation into a timing library, (c) the same synthesis and layout flow. Steps (a) to (c) can be done with open tools
+   and give **Modeled** estimates of speed and power per material. That is the research track we can run now, with public compact
+   models and papers.
+Next: collect public device models (SiC MOSFET, carbon-nanotube FET compact models), characterise a minimal cell set, and compare NUL-mini
+timing and energy per instruction against the SKY130 result. Contributions of papers, data and lab contacts are welcome.
