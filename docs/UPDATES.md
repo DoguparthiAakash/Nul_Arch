@@ -9,6 +9,20 @@ merged or deleted by the owner.
 Evidence labels: Specified, Modeled, Implemented, Verified, Synthesized,
 Fabricated, Measured. Nothing here is Fabricated or Measured.
 
+## 2026-12-19 (NUL-CLUSTER: core-loss survival demo; P1 v3 timing)
+- Added `rtl/nul_cluster.v` + `rtl/tb/tb_nul_cluster.v` (behavioral, simulation only): 4 cores (high, medium, medium, low) under
+  NUL-PHM with a hardware job scheduler. Six jobs (sum 1..n); demand = unfinished jobs; running cores are protected from power-down
+  (new PHM `keep` input). Verified in Icarus: all results correct with no failure; with core 0 killed mid-job, with the leader
+  killed mid-job (new leader elected, job re-run on a survivor, 91 -> 111 cycles), and with 3 of 4 cores killed (1 survivor finishes
+  all jobs). Powered core-cycles 328 vs 364 for always-on in the normal run (small, jobs are short); light load 89 vs 112.
+  Two injected bugs (failed job not returned to pool; running core not protected) are caught.
+- Bugs found by the new test: PHM `present_r` was uninitialized when classes never changed (sim-only race); the PHM leader loop
+  was not synthesizable (non-constant loop bound). Both fixed; NUL-PHM now synthesizes (generic Yosys: 737 cells, 80 flops, N=4).
+- Limits: heartbeat is modeled (clock-enabled and not dead), jobs restart from scratch (no checkpoint), per-core RAM only,
+  no shared-resource redundancy. This shows the mechanism, not hardware durability.
+- NUL-P1 v3 CI (run 50442914612, SKY130, XLEN=32, 10 ns): worst setup slack -1.72 ns at the slow corner (+3.7 ns typical),
+  DRC/LVS 0, antenna 4 nets. This is WORSE than v2 (-0.94 ns): the ID-stage jal and predictor did not help timing there (CPI is better,
+  clock is not). Not published as a GDS release. Several CI jobs failed on GitHub API rate limits or stop-in-flow at tight periods.
 ## 2026-12-19 (architecture goal: demand-driven power, fault tolerance; docs + site)
 - Added `rtl/nul_phm.v` (NUL-PHM): per-core power/clock/isolation sequencing driven by a demand count, heartbeat/fault health
   tracking with sticky failure, leader election (medium > high > low). Testbench `rtl/tb/tb_nul_phm.v`: 8 scenarios pass in Icarus.

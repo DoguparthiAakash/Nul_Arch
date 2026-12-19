@@ -15,4 +15,5 @@ echo "== NUL-P1 pipeline vs reference"; for X in 8 32; do for S in 0 1 2 3 7; do
 echo "== Icarus/Verilator stage"; sh flow/stage1_sim.sh | grep -E "PASS|FAIL|lint"
 echo "== top-level MMIO test"; for X in 8 32; do XLEN=$X python3 prototype/top_check.py | tail -1; done
 echo "== NUL-PHM power/health manager"; iverilog -g2012 -o /tmp/phm.vvp rtl/nul_phm.v rtl/tb/tb_nul_phm.v && vvp /tmp/phm.vvp | tail -2
+echo "== NUL-cluster (core loss, demand-driven power)"; iverilog -g2012 -o /tmp/cl.vvp rtl/nul_phm.v rtl/nulmini.v rtl/nul_cluster.v rtl/tb/tb_nul_cluster.v && vvp /tmp/cl.vvp | grep -E "PASS|FAIL"
 echo "== architecture docs"; python3 tools/gen_arch_docs.py

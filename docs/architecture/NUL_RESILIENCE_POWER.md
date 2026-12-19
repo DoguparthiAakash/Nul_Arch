@@ -58,3 +58,14 @@ survivable-fault count), then published.
 1. Integrate NUL-PHM with a 2-core NUL-P1 cluster in simulation; kill a core mid-program and show the survivor continues.
 2. Specify checkpoint/recovery and shared-resource redundancy; add parity/ECC and a lockstep option.
 3. Synthesize NUL-PHM, estimate area and power; later add a measured regulator model (SPICE).
+
+## Cluster demo (rtl/nul_cluster.v, simulation only)
+Four cores (high, medium, medium, low) + NUL-PHM + a job scheduler. Results in `rtl/tb/tb_nul_cluster.v`:
+| Scenario | Cycles | Correct results | Failed cores |
+|---|---|---|---|
+| normal | 91 | 6 of 6 | 0 |
+| core 0 killed mid-job | 134 | 6 of 6 | 1 |
+| leader (medium) killed mid-job, new leader elected | 111 | 6 of 6 | 1 |
+| 3 of 4 cores killed | 203 | 6 of 6 | 3 |
+Killed cores' jobs go back to the pool and are re-run from scratch on survivors. "Dead" is modeled as a stopped clock and no heartbeat.
+Running cores are protected from power-down (`keep`). Not covered: silent data corruption, checkpointing, shared-resource failure.
