@@ -1,0 +1,77 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How it works: NUL</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="favicon.ico" sizes="any"><link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32"><link rel="icon" href="icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="index.html">Overview</a><a href="how-it-works.html" aria-current=page>How it works</a><a href="architecture.html">Architecture</a><a href="isa.html">ISA</a><a href="resilience.html">Resilience</a><a href="silicon.html">Silicon</a><a href="verification.html">Verification</a><a href="roadmap.html">Roadmap</a><a href="docs/index.html">Docs</a></nav></div></header>
+
+<div class="hero"><div class="wrap"><h1 style="max-width:20ch">How NUL works differently</h1>
+<p class="lede">Mainstream processors are built around one fast core that keeps everything powered and guesses ahead to stay busy. NUL is built around work done per joule, work spread over many cores, and keeping going after damage.</p></div></div>
+
+<section><div class="wrap"><h2>The cluster at a glance</h2>
+<svg class="dg" viewBox="0 0 920 470" role="img" aria-label="Block diagram of a NUL cluster: supply, regulator, power manager, four cores with private memory, hardware work queue and shared memory controller">
+<rect class="bx" x="20" y="14" width="170" height="44"/><text x="34" y="40" class="h">External supply</text><text x="34" y="54" class="s">varies, noisy</text>
+<line class="ln" x1="190" y1="36" x2="238" y2="36"/><rect class="bx" x="238" y="14" width="230" height="44"/><text x="252" y="34" class="h">Voltage regulator per domain</text><text x="252" y="50" class="s">specified, not designed</text>
+<rect class="on" x="520" y="14" width="380" height="96"/><text x="536" y="38" class="h">NUL-PHM: power and health manager</text><text x="536" y="58" class="s">demand count in, power / clock / isolation out</text><text x="536" y="76" class="s">heartbeats in, failed cores out</text><text x="536" y="94" class="s">leader: medium, then high, then low</text>
+<line class="ln" x1="468" y1="36" x2="520" y2="36"/>
+<g><rect class="on" x="20" y="170" width="200" height="104"/><text x="34" y="194" class="h">Core A, high</text><text x="34" y="214" class="s">heavy jobs first</text><text x="34" y="232" class="s">running</text><rect class="bx" x="20" y="286" width="200" height="30"/><text x="34" y="306" class="s">private scratchpad</text></g>
+<g><rect class="on" x="250" y="170" width="200" height="104" style="stroke-width:3.5"/><text x="264" y="194" class="h">Core B, medium</text><rect class="ld" x="264" y="244" width="58" height="20"/><text x="272" y="259" class="ldt" style="font-size:12px">leader</text><text x="264" y="214" class="s">coordinates and schedules</text><text x="264" y="232" class="s">running</text><rect class="bx" x="250" y="286" width="200" height="30"/><text x="264" y="306" class="s">private scratchpad</text></g>
+<g><rect class="sl" x="480" y="170" width="200" height="104"/><text x="494" y="194" class="h">Core C, medium</text><text x="494" y="214" class="s">asleep, no power</text><text x="494" y="232" class="s">wakes on demand</text><rect class="sl" x="480" y="286" width="200" height="30"/><text x="494" y="306" class="s">private scratchpad</text></g>
+<g><rect class="bd" x="710" y="170" width="190" height="104"/><text x="724" y="194" class="h">Core D, low</text><text x="724" y="214" class="s">failed: isolated,</text><text x="724" y="232" class="s">unclocked, unpowered</text><rect class="bd" x="710" y="286" width="190" height="30"/><text x="724" y="306" class="s">private scratchpad</text></g>
+<path class="bl" d="M120 170 V130 H850 V110"/><path class="bl" d="M350 170 V130"/><path class="rd" d="M805 170 V130"/>
+<text x="372" y="123" class="s">heartbeat and fault flags up, power and clock down</text>
+<rect class="bx" x="20" y="360" width="430" height="50"/><text x="34" y="382" class="h">Hardware work queue</text><text x="34" y="400" class="s">any idle core takes the next job; a failed core's job goes back</text>
+<rect class="bx" x="480" y="360" width="420" height="50"/><text x="494" y="382" class="h">Interconnect and memory controller</text><text x="494" y="400" class="s">shared; a single point of failure today</text>
+<line class="ln" x1="120" y1="316" x2="120" y2="360"/><line class="ln" x1="350" y1="316" x2="350" y2="360"/><line class="ln" x1="580" y1="316" x2="580" y2="360"/><line class="ln" x1="450" y1="385" x2="480" y2="385"/>
+<text x="20" y="440" class="s">Solid blue: powered and in use. Dashed grey: asleep. Dashed red: failed. Today this exists as simulation only.</text></svg>
+<p>The power manager and a four-core cluster are simulated in Verilog. The regulator, shared-resource redundancy and the private scratchpads are specified but not built.</p></div></section>
+
+<section><div class="wrap"><h2>Execution: do less work per task</h2>
+<p>Energy is spent fetching, decoding, moving data and guessing. Each NUL choice removes some of that, and each has a price.</p>
+<div class="tw"><table><thead><tr><th>Choice</th><th>What it saves</th><th>What it costs</th><th>Status</th></tr></thead><tbody>
+<tr><td>Fixed 32-bit instructions</td><td>Simple, cheap decode; no length-finding logic</td><td>Somewhat larger programs</td><td><span class="tag m">Specified</span><span class="tag">Implemented</span></td></tr>
+<tr><td>In-order pipeline with a simple predictor</td><td>No energy spent on deep speculation and flushes; no speculation side channels</td><td>Lower peak speed on one thread</td><td><span class="tag v">Verified</span></td></tr>
+<tr><td>Richer single instructions: shifted operands, indexed and post-increment access, conditional select, multiply-add, four-way byte dot product</td><td>Fewer fetches, decodes and register reads per task; <code>sdot4</code> took a dot product to 190 instructions against 735 from a compiler (hand-written, so indicative only)</td><td>More work per instruction in the execute stage</td><td><span class="tag">Implemented</span></td></tr>
+<tr><td>Private scratchpad per core and explicit messages instead of shared coherent caches</td><td>No snooping traffic, which is a large power and wire cost as cores multiply</td><td>Software or the scheduler must place data</td><td><span class="tag m">Specified</span></td></tr>
+<tr><td>Hardware work queue</td><td>Removes the case where one core is overloaded while another waits</td><td>Jobs must be small enough to move</td><td><span class="tag">Implemented</span></td></tr></tbody></table></div></div></section>
+
+<section><div class="wrap"><h2>Power: nothing runs without a reason</h2>
+<svg class="dg" viewBox="0 0 920 150" role="img" aria-label="Core power states: off, wake, on, drain, and a failed branch">
+<rect class="sl" x="20" y="40" width="150" height="60"/><text x="40" y="66" class="h">Off</text><text x="40" y="86" class="s">no power</text>
+<rect class="bx" x="240" y="40" width="170" height="60" style="stroke-dasharray:5 4;stroke:var(--blue)"/><text x="258" y="66" class="h">Wake</text><text x="258" y="86" class="s">powered, clamped, waiting</text>
+<rect class="on" x="480" y="40" width="150" height="60"/><text x="500" y="66" class="h">On</text><text x="500" y="86" class="s">clocked, working</text>
+<rect class="bx" x="700" y="40" width="200" height="60"/><text x="718" y="66" class="h">Drain</text><text x="718" y="86" class="s">stop clock, clamp, cut power</text>
+<line class="bl" x1="170" y1="70" x2="240" y2="70"/><line class="bl" x1="410" y1="70" x2="480" y2="70"/><line class="bl" x1="630" y1="70" x2="700" y2="70"/>
+<text x="176" y="62" class="s">demand</text><text x="418" y="62" class="s">3 cycles</text><text x="636" y="62" class="s">no work</text>
+<path class="ln" d="M800 100 V130 H95 V100"/><text x="300" y="124" class="s">back to off</text>
+<path class="rd" d="M555 40 V16 H95 V40"/><text x="240" y="12" class="s">heartbeat lost or fault flag: failed for good</text></svg>
+<div class="two"><div><h3>Demand sets the number of awake cores</h3><p>The scheduler reports how many jobs are unfinished. The manager keeps that many cores on, the leader always, and any core that is running a job. Heavy jobs go to high cores first.</p></div>
+<div><h3>Wake cost is real</h3><p>Waking a core costs time and energy, so very short bursts can lose to leaving a core on. A hysteresis rule in the demand policy is still to be written.</p></div></div></div></section>
+
+<section><div class="wrap"><h2>Heat: less power, spread out</h2>
+<p>Heat is power turned into warmth, so the first lever is the power above: idle cores draw close to nothing, and there is no deep speculation burning energy on work that is thrown away. The second lever is where the work runs. The plan adds a temperature input to the manager so it can move work away from a hot core to a cooler one and slow a core that keeps running hot, the same path used for fault flags today. This is specified but not built, and no temperature has been measured.</p></div></section>
+
+<section><div class="wrap"><h2>Performance: from many cores and better instructions</h2>
+<div class="callout"><b>An honest limit.</b> Simple in-order cores will not match the single-thread peak of large speculative cores. NUL aims to win on throughput per watt: many small jobs spread over a mix of cores, fewer instructions per task, and no stalls from overloaded cores. We have not yet shown it, and will say so if it does not hold.</div>
+<p>Less core struggling comes from three things: the work queue keeps every awake core busy, private scratchpads stop cores fighting over a shared cache, and the leader is always a core that is not busy with heavy work.</p></div></section>
+
+<section><div class="wrap"><h2>Goals, mechanisms and how we will measure them</h2>
+<div class="tw"><table><thead><tr><th>Goal</th><th>Mechanism</th><th>Measure</th><th>Today</th></tr></thead><tbody>
+<tr><td>Very low power</td><td>Demand-driven power domains; simple decode; no deep speculation</td><td>Energy per instruction and per job, at equal work</td><td>Estimate of about 7 pJ per instruction for the 8-bit chip (modeled, vectorless); cluster used 328 powered core-cycles against 364 always-on in the normal run (10 percent less)</td></tr>
+<tr><td>Very low heat</td><td>Same as above, plus temperature-aware placement</td><td>Peak and average die temperature</td><td>Not measured</td></tr>
+<tr><td>More performance</td><td>Parallel cores, fused instructions, <code>sdot4</code></td><td>Jobs per second per watt on a fixed job set</td><td>Instruction counts only; no speed comparison</td></tr>
+<tr><td>Less core struggling</td><td>Hardware work queue, private scratchpads, leader on a medium core</td><td>Idle time of awake cores; queue wait</td><td>Queue simulated; scratchpads specified</td></tr>
+<tr><td>Survives damage</td><td>Heartbeats, isolation, leader election, job re-run</td><td>Jobs completed after k cores are lost</td><td>3 of 4 cores lost: all jobs completed (simulation)</td></tr>
+<tr><td>Steady under bad power</td><td>On-die regulator and droop detector</td><td>Core voltage across supply range in SPICE</td><td>Specification only</td></tr></tbody></table></div></div></section>
+
+<section><div class="wrap"><h2>How the styles differ</h2>
+<p>A comparison of design styles, not of any product. Real products mix and match these, so treat the middle columns as typical tendencies.</p>
+<div class="tw"><table><thead><tr><th>Question</th><th>Classic complex-instruction style</th><th>Classic load-store style</th><th>NUL</th></tr></thead><tbody>
+<tr><td>Instruction length</td><td>Variable</td><td>Mostly fixed</td><td>Fixed 32 bits</td></tr>
+<tr><td>Where speed comes from</td><td>Deep speculation on large cores</td><td>Wide cores plus efficiency cores</td><td>Many simple cores plus fused instructions</td></tr>
+<tr><td>Idle cores</td><td>Sleep states, controlled by the operating system</td><td>Same, often finer-grained</td><td>Hardware manager decides from a job count</td></tr>
+<tr><td>Core failure</td><td>Usually fatal to the system, except in special high-reliability products</td><td>Same</td><td>Designed to continue; not yet proven</td></tr>
+<tr><td>Shared memory</td><td>Coherent shared caches</td><td>Coherent shared caches</td><td>Private scratchpads and messages (planned)</td></tr></tbody></table></div></div></section>
+
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="verification.html">verification page</a>.</div>
+<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="docs/UPDATES.html">Update log</a></div></div></footer></body></html>
