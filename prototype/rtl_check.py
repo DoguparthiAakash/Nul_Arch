@@ -169,6 +169,32 @@ def directed_branches():
     return prog
 
 
+def directed_predictor():
+    """Seed 7: backward/forward branches taken and not taken, nested loops, backward and forward jal."""
+    A = lambda rd, rs, imm: i_type("addi", rd, rs, imm)
+    prog = [
+        A(1, 0, 3),                       # 0  outer count
+        A(2, 2, 1),                       # 1  loop: x2++
+        A(5, 0, 2),                       # 2  inner count
+        A(4, 4, 3),                       # 3  inner: x4 += 3
+        A(5, 5, -1),                      # 4
+        bcc("bne", 5, 0, -8),             # 5  backward: taken once, then not taken (mispredict)
+        A(1, 1, -1),                      # 6
+        bcc("bne", 1, 0, -24),            # 7  backward: taken twice, then not taken
+        A(3, 0, 1),                       # 8
+        bcc("beq", 3, 0, 8),              # 9  forward not taken
+        A(6, 6, 1),                       # 10
+        bcc("bne", 3, 0, 8),              # 11 forward taken
+        A(6, 6, 16),                      # 12 skipped
+        bcc("bge", 0, 3, -4),             # 13 backward, not taken (0 >= 1 is false)
+        jal(7, 8),                        # 14 forward jal
+        A(6, 6, 32),                      # 15 skipped
+        sw(2, 0, 0), sw(4, 0, 4), sw(6, 0, 8),   # 16-18
+        jal(0, -4 * 5),                   # 19 backward jal to 14 (loops with the forward jal)
+    ]
+    return prog + [jal(0, 0)] * (64 - len(prog))
+
+
 def make_program(rng):
     prog = []
     for r in range(1, 8):          # seed registers (lui+addi gives full-width values at XLEN=32)
@@ -202,7 +228,7 @@ def make_program(rng):
 def main():
     seed = int(sys.argv[1]) if len(sys.argv) > 1 else 1
     cycles = int(sys.argv[2]) if len(sys.argv) > 2 else 300
-    prog = directed_branches() if seed == 0 else make_program(random.Random(seed))
+    prog = directed_branches() if seed == 0 else directed_predictor() if seed == 7 else make_program(random.Random(seed))
     tmp = tempfile.mkdtemp(prefix="nxd0_")
     with open(f"{tmp}/prog.hex", "w") as f:
         f.write("\n".join(f"{w:08x}" for w in prog) + "\n")

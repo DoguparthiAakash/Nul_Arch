@@ -46,7 +46,7 @@ int main(int argc, char** argv) {
 def main():
     seed = int(sys.argv[1]) if len(sys.argv) > 1 else 1
     n = int(sys.argv[2]) if len(sys.argv) > 2 else 500
-    prog = R.directed_branches() if seed == 0 else R.make_program(random.Random(seed))
+    prog = R.directed_branches() if seed == 0 else R.directed_predictor() if seed == 7 else R.make_program(random.Random(seed))
     tmp = tempfile.mkdtemp(prefix="p1_")
     open(f"{tmp}/prog.hex", "w").write("\n".join(f"{w:08x}" for w in prog) + "\n")
     open(f"{tmp}/drv.cc", "w").write(DRV)

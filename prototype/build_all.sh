@@ -11,7 +11,8 @@ for X in 8 32; do
   echo "== XLEN=$X: gate-level sim";     for S in 0 1; do XLEN=$X python3 prototype/rtl_check.py $S 500 gate "$LIB" | tail -1; done
   echo "== XLEN=$X: formal equivalence"; sh prototype/equiv.sh "$LIB" $X | tail -1
 done
-echo "== NUL-P1 pipeline vs reference"; for X in 8 32; do for S in 0 1 2 3; do XLEN=$X python3 prototype/pipe_check.py $S 500 | tail -1; done; done
+echo "== NUL-P1 pipeline vs reference"; for X in 8 32; do for S in 0 1 2 3 7; do XLEN=$X python3 prototype/pipe_check.py $S 500 | tail -1; done; done
 echo "== Icarus/Verilator stage"; sh flow/stage1_sim.sh | grep -E "PASS|FAIL|lint"
 echo "== top-level MMIO test"; for X in 8 32; do XLEN=$X python3 prototype/top_check.py | tail -1; done
+echo "== NUL-PHM power/health manager"; iverilog -g2012 -o /tmp/phm.vvp rtl/nul_phm.v rtl/tb/tb_nul_phm.v && vvp /tmp/phm.vvp | tail -2
 echo "== architecture docs"; python3 tools/gen_arch_docs.py
