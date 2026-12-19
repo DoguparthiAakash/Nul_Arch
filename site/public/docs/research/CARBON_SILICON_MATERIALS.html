@@ -1,0 +1,107 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Carbon and silicon combinations: literature review (v0.1): NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../../favicon.ico" sizes="any"><link rel="icon" href="../../favicon-32.png" type="image/png" sizes="32x32"><link rel="icon" href="../../icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../../index.html">Overview</a><a href="../../how-it-works.html">How it works</a><a href="../../architecture.html">Architecture</a><a href="../../deep-dives.html">Deep dives</a><a href="../../isa.html">ISA</a><a href="../../resilience.html">Resilience</a><a href="../../silicon.html">Silicon</a><a href="../../materials.html">Materials</a><a href="../../research.html">Research</a><a href="../../docs/index.html" aria-current=page>Docs</a><a href="../../contribute.html">Contribute</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../../docs/index.html">All documents</a></p><h1 id="carbon-and-silicon-combinations-literature-review-v01">Carbon and silicon combinations: literature review (v0.1)</h1>
+<p>Owner direction: research combinations of carbon and silicon, at different ratios and structures, as a way to reduce dependence on
+rare-earth materials. This page records what public sources say. We have <strong>not</strong> run any device modeling yet.</p>
+<h2 id="1-frame-the-question-correctly">1. Frame the question correctly</h2>
+<p>Rare earths appear in different places, and each place needs a different substitute:
+| Where | Example uses | Public source |
+|---|---|---|
+| Equipment magnets | Neodymium, praseodymium, dysprosium, terbium, samarium magnets in wafer stages and robots | <a href="https://rareearthexchanges.com/semiconductor-manufacturing-equipment/">Rare Earth Exchanges</a> |
+| Chamber coatings and optics | Yttria coatings, lanthanum optics, doped YAG lasers | same |
+| Polishing | Ceria (cerium oxide) slurry for shallow-trench-isolation oxide | <a href="https://semiconductorx.com/semiconductor-cmp-slurries.html">SemiconductorX</a> |
+| The transistor itself | Mature nodes: mostly silicon, oxide, poly, metals. Advanced nodes: hafnium stacks, some recipes use rare-earth layers | not confirmed for any foundry |
+Carbon-silicon materials are a candidate for the <strong>device</strong> row (new channel materials) and a few <strong>equipment</strong> substitutions. They are not a
+substitute for magnets.</p>
+<h2 id="2-what-the-sources-say">2. What the sources say</h2>
+<p><strong>Silicon carbide (SiC) and other wide-bandgap logic.</strong> A review of materials for high-temperature digital electronics
+(<a href="https://arxiv.org/pdf/2404.03510">arXiv 2404.03510</a>) reports:
+- Silicon has a practical limit near 250 C and an absolute limit near 400 C.
+- SiC JFET logic from NASA Glenn is the most mature: stable near 500 C for thousands of hours, and a year-long 500 C run of an upscaled IC.
+- SiC MOSFET circuits ran over 100 hours at 470 C. Known problems: interface traps and p-type contacts.
+- Circuits demonstrated include gates, flip-flops, ring oscillators and SRAM, not full processors at silicon density.
+- Packaging, solders and polymers often set the real temperature limit. Non-volatile memory is the main gap.
+Reading for NUL: SiC suits <strong>harsh-environment, high-temperature, durable</strong> parts. This fits the "durability over comfort" goal, but
+SiC logic is far less dense and fast than silicon CMOS.</p>
+<p><strong>Carbon nanotube transistors (CNFET).</strong>
+- MIT built a 16-bit RISC-V processor from carbon nanotube transistors in 2019 (<a href="https://spectrum.ieee.org/modern-microprocessor-built-using-carbon-nanotubes">IEEE Spectrum</a>,
+  <a href="https://fisherp.mit.edu/wp-content/uploads/2020/05/s41586-019-1493-8.pdf">Nature paper</a>).
+- MIT later made CNFETs on 200 mm wafers in commercial facilities (Analog Devices and SkyWater), cutting nanotube deposition from 48 hours to
+  150 seconds (<a href="https://hst.mit.edu/news-events/carbon-nanotube-transistors-make-leap-lab-factory-floor">MIT</a>). Alignment of nanotubes at wafer scale is unsolved,
+  and the article gives no yield figure. SkyWater is the foundry behind the SKY130 kit we use, which makes this the most relevant lead.
+- A press report describes a Chinese carbon-nanotube gate-all-around transistor claim (<a href="https://www.tomshardware.com/tech-industry/chinese-scientists-claim-carbon-nanotube-transistor-breakthrough-ai-performance-boosts-from-gate-all-around-design">Tom's Hardware</a>);
+  we have not read the primary paper.</p>
+<p><strong>Graphene and diamond.</strong> Graphene has no bandgap, so it is poor as a logic switch; it is better as a conductor or heat spreader. Diamond JFETs
+reached 450 C with high on/off ratio in the review above; cost and doping remain obstacles. (Sourced from the review; not checked.)</p>
+<p><strong>Substitutes for rare-earth equipment materials (not carbon-silicon).</strong>
+- Magnets: hard ferrite is the most mature non-rare-earth magnet but has roughly a tenth of the strength of NdFeB; iron nitride, MnAlGa and
+  tetrataenite are earlier-stage; magnet-free induction motors are mature but larger (<a href="https://physicsworld.com/a/powering-the-green-economy-the-quest-for-magnets-without-rare-earths/">Physics World</a>).
+- Polishing: colloidal and fumed <strong>silica</strong> already polish many oxide and metal steps. Ceria is the abrasive of choice for shallow-trench
+  isolation because it polishes oxide quickly and stops sharply on silicon nitride; the source names no direct substitute there (<a href="https://semiconductorx.com/semiconductor-cmp-slurries.html">SemiconductorX</a>).
+  Diamond is used to lap SiC wafers.</p>
+<h2 id="3-candidate-combinations-and-what-to-ask-of-each">3. Candidate combinations and what to ask of each</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Candidate</th>
+<th>Role</th>
+<th>Why consider</th>
+<th>Main unknown</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SiC logic cores</td>
+<td>Durable, hot-environment parts</td>
+<td>Proven high-temperature operation</td>
+<td>Density, speed, p-type devices</td>
+</tr>
+<tr>
+<td>CNFET logic</td>
+<td>Low-power logic</td>
+<td>Demonstrated processor; foundry-compatible steps</td>
+<td>Alignment, purity, yield</td>
+</tr>
+<tr>
+<td>Silicon with carbon-containing films (SiC ceramics, coatings, diamond-like carbon)</td>
+<td>Equipment parts and heat spreading</td>
+<td>Reduce yttria or similar use in chambers</td>
+<td>Whether performance matches; we found no source</td>
+</tr>
+<tr>
+<td>Silica slurry in place of ceria</td>
+<td>Polishing</td>
+<td>Silicon-based, already common</td>
+<td>Shallow-trench-isolation selectivity</td>
+</tr>
+<tr>
+<td>Ratio tuning (SiGe with small carbon)</td>
+<td>Strain and bandgap tuning</td>
+<td>Tunable properties</td>
+<td>Controlling carbon content and defects</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="4-plan-what-we-can-do-without-a-fab">4. Plan (what we can do without a fab)</h2>
+<ol>
+<li><strong>Collect public compact models</strong> for SiC MOSFET/JFET and CNFET (for example the Stanford virtual-source CNFET model) and record their licences.</li>
+<li><strong>Characterise a minimal cell set</strong> (inverter, NAND, NOR, flip-flop) in ngspice for each material, across voltage and temperature.</li>
+<li><strong>Turn the results into timing libraries</strong> and push NUL-mini through synthesis and static timing. Output: modeled clock speed and energy per
+   instruction for each material against the SKY130 result. Label: Modeled.</li>
+<li><strong>Durability study</strong>: compare temperature range and what it does to cooling and packaging cost.</li>
+<li><strong>Equipment substitution list</strong>: one page per rare-earth use with the candidate substitute, evidence and who could test it.
+None of this is done yet. Step 1 needs public models; contributions are welcome.</li>
+</ol>
+<h2 id="5-open-questions">5. Open questions</h2>
+<ul>
+<li>Which foundry material declarations are public for mature nodes?</li>
+<li>Is there a public CNFET standard-cell library?</li>
+<li>What is the cheapest route to a physical test: a shuttle run, a university lab, or a modeled result only?</li>
+<li>Which silica or other abrasive recipes have been reported for shallow-trench isolation?</li>
+</ul></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../verification.html">verification page</a>.</div>
+<div><a href="../../verification.html">Verification</a><br><a href="../../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

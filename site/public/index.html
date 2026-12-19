@@ -3,7 +3,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/site.css"></head><body>
-<header class="top"><div class="wrap"><a href="index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="index.html" aria-current=page>Overview</a><a href="how-it-works.html">How it works</a><a href="architecture.html">Architecture</a><a href="isa.html">ISA</a><a href="resilience.html">Resilience</a><a href="silicon.html">Silicon</a><a href="materials.html">Materials</a><a href="verification.html">Verification</a><a href="roadmap.html">Roadmap</a><a href="docs/index.html">Docs</a></nav></div></header>
+<header class="top"><div class="wrap"><a href="index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="index.html" aria-current=page>Overview</a><a href="how-it-works.html">How it works</a><a href="architecture.html">Architecture</a><a href="deep-dives.html">Deep dives</a><a href="isa.html">ISA</a><a href="resilience.html">Resilience</a><a href="silicon.html">Silicon</a><a href="materials.html">Materials</a><a href="research.html">Research</a><a href="docs/index.html">Docs</a><a href="contribute.html">Contribute</a></nav></div></header>
 
 <div class="hero"><div class="wrap">
 <h1 style="max-width:20ch">A processor that keeps working when parts of it do not.</h1>
@@ -37,6 +37,12 @@
 <p>Failed jobs restart from scratch, and shared parts such as the memory controller are still single points of failure. <a href="resilience.html">The limits are listed in full.</a></p></div>
 </div></section>
 
+<section><div class="wrap grid">
+<div class="c5"><h2>Research under way: carbon and silicon</h2></div>
+<div class="c7"><p>We are researching carbon and silicon in different combinations, ratios and structures (silicon carbide, carbon nanotubes, silicon-germanium with carbon, diamond-like films) as a way to reduce dependence on rare-earth materials and to build parts that last in heat. So far this is a literature review with sources. Device modeling is the next step, and every result will be labelled as modeled until a real chip exists.</p>
+<p><a href="research.html">Read the research</a> or <a href="contribute.html">help with it</a>.</p></div>
+</div></section>
+
 <section><div class="wrap">
 <h2>Where the project stands</h2>
 <div class="tw"><table><thead><tr><th>Part</th><th>What exists</th><th>Evidence</th></tr></thead><tbody>
@@ -48,4 +54,4 @@
 <p>No NUL chip has been made. All timing and power figures come from open-source tools with an assumed clock constraint and are not measurements.</p>
 </div></section><script src="assets/demo.js"></script>
 <footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="verification.html">verification page</a>.</div>
-<div><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="docs/UPDATES.html">Update log</a></div></div></footer></body></html>
+<div><a href="verification.html">Verification</a><br><a href="roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="docs/UPDATES.html">Update log</a></div></div></footer></body></html>

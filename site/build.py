@@ -7,7 +7,7 @@ repo = here.parent
 pub = here/"public"
 REPO = "https://github.com/DoguparthiAakash/Nul_Arch"
 MARK = '<svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg>'
-NAV = [("Overview","index"),("How it works","how-it-works"),("Architecture","architecture"),("ISA","isa"),("Resilience","resilience"),("Silicon","silicon"),("Materials","materials"),("Verification","verification"),("Roadmap","roadmap"),("Docs","docs/index")]
+NAV = [("Overview","index"),("How it works","how-it-works"),("Architecture","architecture"),("Deep dives","deep-dives"),("ISA","isa"),("Resilience","resilience"),("Silicon","silicon"),("Materials","materials"),("Research","research"),("Docs","docs/index"),("Contribute","contribute")]
 
 def shell(title, rel, body, desc="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."):
     depth = rel.count("/"); pre = "../"*depth
@@ -20,7 +20,7 @@ def shell(title, rel, body, desc="NUL is an open processor architecture built to
 <header class="top"><div class="wrap"><a href="{pre}index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home">{MARK}<span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main">{nav}</nav></div></header>
 {body}
 <footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="{pre}verification.html">verification page</a>.</div>
-<div><a href="{REPO}">Source repository</a><br><a href="{pre}docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="{pre}docs/UPDATES.html">Update log</a></div></div></footer></body></html>'''
+<div><a href="{pre}verification.html">Verification</a><br><a href="{pre}roadmap.html">Roadmap</a><br><a href="{REPO}">Source repository</a><br><a href="{pre}docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="{pre}docs/UPDATES.html">Update log</a></div></div></footer></body></html>'''
 
 def tag(k):
     return {"V":'<span class="tag v">Verified</span>',"I":'<span class="tag">Implemented</span>',"S":'<span class="tag">Synthesized</span>',
@@ -61,6 +61,12 @@ home = f'''
 <tr><td>Leader cut mid-job</td><td class="num">111</td><td>6 of 6 correct</td></tr>
 <tr><td>Three of four cores cut</td><td class="num">203</td><td>6 of 6 correct</td></tr></tbody></table></div>
 <p>Failed jobs restart from scratch, and shared parts such as the memory controller are still single points of failure. <a href="resilience.html">The limits are listed in full.</a></p></div>
+</div></section>
+
+<section><div class="wrap grid">
+<div class="c5"><h2>Research under way: carbon and silicon</h2></div>
+<div class="c7"><p>We are researching carbon and silicon in different combinations, ratios and structures (silicon carbide, carbon nanotubes, silicon-germanium with carbon, diamond-like films) as a way to reduce dependence on rare-earth materials and to build parts that last in heat. So far this is a literature review with sources. Device modeling is the next step, and every result will be labelled as modeled until a real chip exists.</p>
+<p><a href="research.html">Read the research</a> or <a href="contribute.html">help with it</a>.</p></div>
 </div></section>
 
 <section><div class="wrap">
@@ -160,7 +166,7 @@ res = f'''
 <tr><td>A core that keeps running but computes wrongly</td><td>Parity, ECC, lockstep or signature checks</td></tr>
 <tr><td>Memory controller, interconnect, clock, reset, the manager itself</td><td>Duplication and voting, spare links</td></tr>
 <tr><td>Real power gating</td><td>Power-switch cells, which the open SKY130 library does not have, and a power-intent flow</td></tr>
-<tr><td>Wake-up thrash</td><td>Hysteresis in the demand policy</td></tr></tbody></table></div>
+<tr><td>Wake-up thrash</td><td>Hold time built and simulated; tuning to real workloads still needed</td></tr></tbody></table></div>
 <p>Core disabling, power gating and redundancy exist in other products. NUL's goal is to make them part of the base architecture, and we will compare against our own baselines before anyone else's. <a href="docs/architecture/NUL_RESILIENCE_POWER.html">Full specification</a>.</p></div></section>'''
 write("resilience", shell("Resilience and power: NUL", "resilience", res))
 
@@ -177,6 +183,7 @@ sil = f'''
 <section><div class="wrap"><h2>Latest results</h2>
 <div class="tw"><table><thead><tr><th>Design</th><th>Clock</th><th class="num">Setup slack, slow corner</th><th>Design rules / layout vs schematic</th><th>Notes</th></tr></thead><tbody>
 <tr><td>NXD-0 chip, 8-bit</td><td>10 ns (100 MHz)</td><td class="num">+1.92 ns</td><td>0 / 0</td><td>About 3,300 µm² of cells, 0.69 mW estimated</td></tr>
+<tr><td>NXD-0 chip, 8-bit on GF180MCU (180 nm)</td><td>25 ns (40 MHz)</td><td class="num">+10.7 ns</td><td>0 / 0</td><td>Same RTL on a second open process; about 9,700 µm² of cells; 3.8 mW estimated at 5 V. Closes far faster than 25 ns, with shorter periods queued</td></tr>
 <tr><td>NUL-mini core, 8-bit</td><td>20 ns</td><td class="num">+4.60 ns</td><td>0 / 0</td><td>Published release</td></tr>
 <tr><td>NUL-P1, 32-bit v2</td><td>10 ns</td><td class="num">−0.94 ns</td><td>0 / 0</td><td>Closes at about 11 ns (90 MHz)</td></tr>
 <tr><td>NUL-P1, 32-bit v3</td><td>10 ns</td><td class="num">−1.72 ns</td><td>0 / 0</td><td>Worse than v2; fewer cycles per instruction, slower clock</td></tr></tbody></table></div>
@@ -273,10 +280,10 @@ how = f"""
 <path class="ln" d="M800 100 V130 H95 V100"/><text x="300" y="124" class="s">back to off</text>
 <path class="rd" d="M555 40 V16 H95 V40"/><text x="240" y="12" class="s">heartbeat lost or fault flag: failed for good</text></svg>
 <div class="two"><div><h3>Demand sets the number of awake cores</h3><p>The scheduler reports how many jobs are unfinished. The manager keeps that many cores on, the leader always, and any core that is running a job. Heavy jobs go to high cores first.</p></div>
-<div><h3>Wake cost is real</h3><p>Waking a core costs time and energy, so very short bursts can lose to leaving a core on. A hysteresis rule in the demand policy is still to be written.</p></div></div></div></section>
+<div><h3>Wake cost is real</h3><p>Waking a core costs time and energy, so very short bursts can lose to leaving a core on. The manager now has a hold time: a core stays on for a set number of cycles after it stops being wanted. In a simulation where demand dips briefly, the second core powered up 4 times without the hold and once with it, at a cost of a few extra powered cycles.</p></div></div></div></section>
 
 <section><div class="wrap"><h2>Heat: less power, spread out</h2>
-<p>Heat is power turned into warmth, so the first lever is the power above: idle cores draw close to nothing, and there is no deep speculation burning energy on work that is thrown away. The second lever is where the work runs. The plan adds a temperature input to the manager so it can move work away from a hot core to a cooler one and slow a core that keeps running hot, the same path used for fault flags today. This is specified but not built, and no temperature has been measured.</p></div></section>
+<p>Heat is power turned into warmth, so the first lever is the power above: idle cores draw close to nothing, and there is no deep speculation burning energy on work that is thrown away. The second lever is where the work runs. The manager now has a temperature input. A core flagged hot gets no new jobs, any job it is running may finish, and it sleeps when idle. This works in simulation, with a test where a hot core gets no work and every job still completes (114 cycles against 91 with all cores cool). No temperature sensor exists yet, since the open SKY130 library has none, and no temperature has been measured.</p></div></section>
 
 <section><div class="wrap"><h2>Performance: from many cores and better instructions</h2>
 <div class="callout"><b>An honest limit.</b> Simple in-order cores will not match the single-thread peak of large speculative cores. NUL aims to win on throughput per watt: many small jobs spread over a mix of cores, fewer instructions per task, and no stalls from overloaded cores. We have not yet shown it, and will say so if it does not hold.</div>
@@ -318,7 +325,7 @@ mat = f"""
 <section><div class="wrap"><h2>Design rules that follow</h2>
 <div class="tw"><table><thead><tr><th>Rule</th><th>Why it helps</th><th>Status</th></tr></thead><tbody>
 <tr><td>Target mature planar processes first and get performance from the architecture</td><td>Many fabs, low mask cost, plain materials</td><td>{tag("P")} SKY130 in use</td></tr>
-<tr><td>Keep the design free of foundry-specific cells so it moves between processes</td><td>No single supplier</td><td>{tag("S")} SKY130 done; a GF180 run is set up and awaiting results</td></tr>
+<tr><td>Keep the design free of foundry-specific cells so it moves between processes</td><td>No single supplier</td><td>{tag("S")} Same chip RTL hardened on SKY130 and on GF180MCU, design rules and layout checks clean on both</td></tr>
 <tr><td>Use less silicon per job: small cores, fused instructions, no deep speculation</td><td>More chips per wafer, lower cost</td><td>{tag("S")} Area only; NUL-P1 32-bit is 36,693 µm² synthesized</td></tr>
 <tr><td>Spend less power and make less heat</td><td>Cheaper power delivery, cooling and packaging</td><td>{tag("M")}</td></tr>
 <tr><td>Let a die with a dead core still work</td><td>Fewer scrapped chips, lower cost per good chip</td><td>{tag("I")} Simulation; needs a boot-time core-disable path</td></tr>
@@ -328,6 +335,78 @@ mat = f"""
 <p><a href="docs/MATERIALS_AND_AFFORDABILITY.html">Full document, including research directions and open questions</a></p></div></section>
 """
 write("materials", shell("Materials and cost: NUL", "materials", mat))
+
+
+res_pg = f"""
+<div class="hero"><div class="wrap"><h1 style="max-width:20ch">Research</h1>
+<p class="lede">NUL runs a materials track and an architecture track side by side. We are researching carbon and silicon in different combinations, ratios and structures as a route away from rare-earth-dependent materials, using public sources only.</p></div></div>
+<section><div class="wrap"><h2>Carbon and silicon, in different combinations</h2>
+<p>Changing the ratio and structure of carbon and silicon changes how a material conducts, how much heat it tolerates and how long it lasts. We are working through the candidates one at a time, and for each we ask the same three questions: can it make logic, can it be made with ordinary equipment, and what does it replace.</p>
+<div class="tw"><table><thead><tr><th>Candidate</th><th>What public sources say</th><th>Our next step</th></tr></thead><tbody>
+<tr><td>Silicon carbide (silicon and carbon, 1 to 1)</td><td>Logic ran near 500 °C for thousands of hours at NASA Glenn; circuits so far are gates, flip-flops, memory and small ring oscillators, not processors at silicon density. Interface defects and p-type contacts remain hard (<a href="https://arxiv.org/pdf/2404.03510">review</a>)</td><td>Model a minimal cell set and NUL-mini on it</td></tr>
+<tr><td>Carbon nanotube transistors</td><td>A 16-bit RISC-V processor was demonstrated at MIT in 2019, and nanotube transistors were later made on 200 mm wafers at a commercial foundry. Alignment at wafer scale is unsolved (<a href="https://hst.mit.edu/news-events/carbon-nanotube-transistors-make-leap-lab-factory-floor">MIT</a>)</td><td>Find a public compact model and characterize cells</td></tr>
+<tr><td>Silicon-germanium with a little carbon</td><td>Ratios tune strain and bandgap; controlling the carbon content is hard</td><td>Literature search for process data</td></tr>
+<tr><td>Diamond and graphene</td><td>Diamond transistors worked at 450 °C; graphene has no bandgap, so it suits wires and heat spreading better than switches</td><td>Heat-spreading study</td></tr>
+<tr><td>Silicon-based polishing abrasives and ceramic parts</td><td>Silica slurries already polish many steps; ceria is preferred for shallow-trench isolation because it stops sharply on silicon nitride, and no direct substitute was named</td><td>List each rare-earth use with a candidate substitute</td></tr></tbody></table></div>
+<div class="callout">Carbon and silicon materials can help with the transistor and with some equipment parts. They cannot replace magnets, and no device modeling has been done yet. Every row above is a literature finding, not our result.</div>
+<p><a href="docs/research/CARBON_SILICON_MATERIALS.html">Full literature review with sources</a></p></div></section>
+<section><div class="wrap"><h2>How we will test it without a factory</h2>
+<div class="tw"><table><thead><tr><th>Step</th><th>Output</th><th>Status</th></tr></thead><tbody>
+<tr><td>Collect public device models and their licences</td><td>A short list of usable models</td><td>Not started</td></tr>
+<tr><td>Simulate inverter, NAND, NOR and flip-flop for each material</td><td>Delay and energy across voltage and temperature</td><td>Not started</td></tr>
+<tr><td>Build timing libraries and run NUL-mini through synthesis and timing</td><td>Modeled clock speed and energy per instruction against the SKY130 result</td><td>Not started</td></tr>
+<tr><td>Compare operating temperature and its effect on cooling and packaging</td><td>A durability table</td><td>Not started</td></tr>
+<tr><td>One page per rare-earth use with substitute, evidence and who could test it</td><td>Substitution list</td><td>Started in the review</td></tr></tbody></table></div></div></section>
+<section><div class="wrap"><h2>Architecture track</h2>
+<p>Power, heat, fault tolerance and scheduling work is in the <a href="deep-dives.html">deep dives</a>. Latest entries: thermal avoidance and a sleep hold time in the power manager, a GF180 run of the chip, and the pipelined core regression in clock speed.</p>
+<h2 style="margin-top:40px">Help the research</h2>
+<p>Papers, datasets, device models and lab contacts are the most useful thing you can send. <a href="contribute.html">See how to contribute</a>.</p></div></section>"""
+write("research", shell("Research: NUL", "research", res_pg))
+
+dd = f"""
+<div class="hero"><div class="wrap"><h1 style="max-width:20ch">Deep dives</h1><p class="lede">The detailed pages: how each part works, what it costs, how it was tested and what is missing.</p></div></div>
+<section><div class="wrap"><div class="tw"><table><thead><tr><th>Page</th><th>What it covers</th><th>Evidence</th></tr></thead><tbody>
+<tr><td><a href="docs/architecture/deep/PIPELINE_DEEP_DIVE.html">NUL-P1 pipeline</a></td><td>Stages, hazards, forwarding, branch predictor, timing history from −2.87 to −0.94 to −1.72 ns, area split, next step</td><td>{tag("V")}{tag("S")}</td></tr>
+<tr><td><a href="docs/architecture/deep/POWER_MANAGER_DEEP_DIVE.html">Power manager (NUL-PHM)</a></td><td>Ports, per-core state machine, who gets power, sleep hold time, hot cores, mutants caught</td><td>{tag("I")}</td></tr>
+<tr><td><a href="docs/architecture/deep/FAULT_MODEL.html">Fault model</a></td><td>Twelve kinds of fault, how each is detected and handled, and which are not covered</td><td>{tag("I")}{tag("P")}</td></tr>
+<tr><td><a href="docs/architecture/deep/SCHEDULING_AND_CONTENTION.html">Scheduling and contention</a></td><td>Work queue, job re-run, private scratchpads, how to measure core struggling</td><td>{tag("I")}{tag("P")}</td></tr>
+<tr><td><a href="docs/architecture/deep/INSTRUCTION_REFERENCE.html">Instruction reference</a></td><td>Every NUL-ISA v0.1 instruction by group</td><td>{tag("P")}{tag("I")}</td></tr>
+<tr><td><a href="docs/research/CARBON_SILICON_MATERIALS.html">Carbon and silicon materials</a></td><td>Literature review with sources, candidates and a modeling plan</td><td>Sourced</td></tr>
+<tr><td><a href="docs/MATERIALS_AND_AFFORDABILITY.html">Materials and affordability</a></td><td>What decides a chip's materials and the design rules that follow</td><td>{tag("P")}</td></tr></tbody></table></div></div></section>
+<section><div class="wrap"><h2>Numbers from the latest simulations</h2>
+<div class="tw"><table><thead><tr><th>Test</th><th>Result</th></tr></thead><tbody>
+<tr><td>All cores healthy</td><td>6 of 6 jobs correct in 91 cycles</td></tr>
+<tr><td>A hot core is flagged</td><td>It gets no job; 6 of 6 correct in 114 cycles</td></tr>
+<tr><td>Leader flagged hot</td><td>It stays on but gets no job; 6 of 6 correct in 114 cycles</td></tr>
+<tr><td>Brief demand dips, no hold time</td><td>Second core powers up 4 times</td></tr>
+<tr><td>Brief demand dips, 8 cycle hold time</td><td>Second core powers up once</td></tr></tbody></table></div>
+<p style="font-size:15px;color:var(--mut)">Simulation only. The hold time costs a few extra powered cycles (328 to 336 core-cycles in the normal cluster run).</p></div></section>"""
+write("deep-dives", shell("Deep dives: NUL", "deep-dives", dd))
+
+ISS="https://github.com/DoguparthiAakash/Nul_Arch/issues/new?template="
+con = f"""
+<div class="hero"><div class="wrap"><h1 style="max-width:20ch">Contribute</h1><p class="lede">NUL is open and the research needs more people than one. Pick the kind of help you can give.</p></div></div>
+<section><div class="wrap"><h2>Choose how to help</h2>
+<div class="tw"><table><thead><tr><th>You have</th><th>What to do</th></tr></thead><tbody>
+<tr><td>A paper, dataset, device model or lab contact</td><td><a class="btn" href="{ISS}research.yml">Share research</a></td></tr>
+<tr><td>An idea for the architecture or instruction set</td><td><a class="btn" href="{ISS}proposal.yml">Propose a change</a></td></tr>
+<tr><td>A wrong claim, broken test or error on this site</td><td><a class="btn alt" href="{ISS}bug.yml">Report it</a></td></tr>
+<tr><td>Time, skills, equipment or contacts</td><td><a class="btn alt" href="{ISS}help.yml">Offer help</a></td></tr></tbody></table></div>
+<p>These open on GitHub. You need a free GitHub account.</p></div></section>
+<section><div class="wrap"><h2>Where help is needed most</h2>
+<div class="tw"><table><thead><tr><th>Area</th><th>Task</th><th>Skills</th></tr></thead><tbody>
+<tr><td>Materials</td><td>Find public compact models for silicon carbide and carbon nanotube transistors; check their licences</td><td>Literature search, device physics</td></tr>
+<tr><td>Materials</td><td>List each rare-earth use in chip making with a candidate substitute and evidence</td><td>Materials science</td></tr>
+<tr><td>Analog</td><td>Design and simulate the on-die voltage regulator and droop detector</td><td>Analog circuits, SPICE</td></tr>
+<tr><td>Pipeline</td><td>Split the execute stage of NUL-P1 and recover clock speed</td><td>Verilog, timing</td></tr>
+<tr><td>Verification</td><td>Gate-level and formal checks for NUL-P1; hang and corruption tests for the cluster</td><td>Verification</td></tr>
+<tr><td>Fault tolerance</td><td>Parity or ECC for the scratchpad; duplicate power manager</td><td>Digital design</td></tr>
+<tr><td>Tools</td><td>A NUL-ISA assembler binary format and a compiler back end</td><td>Compilers</td></tr>
+<tr><td>Docs and site</td><td>Improve pages, add diagrams, translate</td><td>Writing, design</td></tr></tbody></table></div></div></section>
+<section><div class="wrap"><h2>Ground rules</h2>
+<p>Every claim carries an evidence label. We compare only against our own baselines or open designs anyone can rebuild, not against named products. Add a test that fails when your change is broken. Use public sources and open tools only; do not send confidential or leaked material. If an earlier statement was wrong, fix it and record the correction.</p>
+<p><a href="docs/CONTRIBUTING.html">Full contributing guide</a> and <a href="docs/GETTING_STARTED.html">getting started</a>.</p></div></section>"""
+write("contribute", shell("Contribute: NUL", "contribute", con))
 
 # ---------------------------------------------------------------- docs (rendered markdown)
 srcs = sorted((repo/"docs").rglob("*.md"))
@@ -358,6 +437,8 @@ for s in srcs:
     write("docs/"+rel[:-3], shell(t+": NUL docs", "docs/"+rel[:-3], body)); index_items.append((rel, t))
 SECTIONS = [
  ("Start here", [("GETTING_STARTED.md","Run the checks, write a program, get the layout"),("FAQ.md","Short answers to common questions"),("GLOSSARY.md","Terms used across the documents"),("VERIFICATION.md","What has been checked, with evidence labels")]),
+ ("Deep dives", [("architecture/deep/PIPELINE_DEEP_DIVE.md","Pipeline: stages, hazards, timing"),("architecture/deep/POWER_MANAGER_DEEP_DIVE.md","Power manager ports, states and policy"),("architecture/deep/FAULT_MODEL.md","What can fail and what NUL does"),("architecture/deep/SCHEDULING_AND_CONTENTION.md","Work queue, scratchpads, measurements"),("architecture/deep/INSTRUCTION_REFERENCE.md","Every instruction")]),
+ ("Research", [("research/README.md","Research programme and log"),("research/CARBON_SILICON_MATERIALS.md","Carbon and silicon literature review")]),
  ("Architecture", [("architecture/NUL_HOW_IT_WORKS.md","Power, execution, heat and performance in one place"),("architecture/NUL_RESILIENCE_POWER.md","Power manager, leader election, fault handling, regulator"),("architecture/POWER_ARCHITECTURE.md","Energy architecture (NUL-EPM)"),("architecture/NUL_ISA.md","NUL-ISA v0.1 reference"),("architecture/ABI_AND_MEMORY_MAP.md","Registers, calling convention, memory map"),("architecture/CHIP_MAP.md","How to read the layout"),("architecture/NXD0_PROTOTYPE.md","The NXD-0 prototype chip"),("NUL_X_SPEC.md","NUL-X family specification")]),
  ("Specifications", [("specifications/ISA_SPEC.md","Instruction set"),("specifications/MEMORY_SPEC.md","Memory"),("specifications/POWER_SPEC.md","Power"),("specifications/INTERFACE_SPEC.md","Interfaces"),("specifications/VERIFICATION_REQUIREMENTS.md","Verification requirements"),("specifications/NUL_XE_SPEC.md","NUL-XE class extension")]),
  ("Programming", [("PROGRAMMERS_GUIDE.md","Registers, syntax, running code"),("NUL_ISA_V0.md","Earlier NUL ISA, version 0"),("NUL_ISA_V1.md","Earlier NUL ISA, version 1"),("QEMU_NUL_BRINGUP.md","Plan for a QEMU target")]),

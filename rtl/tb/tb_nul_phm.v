@@ -9,7 +9,7 @@ module tb_nul_phm;
     reg [3:0] demand = 0;
     wire [N-1:0] pwr, iso, cen, healthy, on_mask, failed; wire [3:0] leader; wire lv;
     nul_phm #(.N(N), .HB_TIMEOUT(16), .WAKE_CYCLES(3)) dut (.clk(clk), .rst_n(rst_n), .core_class(classes), .hb(hb), .fault_in(fault_in),
-        .keep({N{1'b0}}), .demand(demand), .pwr_en(pwr), .iso(iso), .clk_en(cen), .healthy(healthy), .on_mask(on_mask), .failed(failed),
+        .hot({N{1'b0}}), .keep({N{1'b0}}), .demand(demand), .pwr_en(pwr), .iso(iso), .clk_en(cen), .healthy(healthy), .on_mask(on_mask), .failed(failed),
         .leader(leader), .leader_valid(lv));
     always #5 clk = ~clk;
     integer cyc = 0, errs = 0, i;

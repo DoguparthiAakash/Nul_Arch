@@ -1,0 +1,182 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NUL-ISA v0.1 instruction reference: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../../../favicon.ico" sizes="any"><link rel="icon" href="../../../favicon-32.png" type="image/png" sizes="32x32"><link rel="icon" href="../../../icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="../../../apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../../../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../../../index.html">Overview</a><a href="../../../how-it-works.html">How it works</a><a href="../../../architecture.html">Architecture</a><a href="../../../deep-dives.html">Deep dives</a><a href="../../../isa.html">ISA</a><a href="../../../resilience.html">Resilience</a><a href="../../../silicon.html">Silicon</a><a href="../../../materials.html">Materials</a><a href="../../../research.html">Research</a><a href="../../../docs/index.html" aria-current=page>Docs</a><a href="../../../contribute.html">Contribute</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../../../docs/index.html">All documents</a></p><h1 id="nul-isa-v01-instruction-reference">NUL-ISA v0.1 instruction reference</h1>
+<p>32-bit fixed-width instructions. 32 registers: r0 reads zero, r30 = lr, r31 = sp. Source of truth: <code>isa/nulisa.py</code> (assembler,
+encoder, simulator). Operand notation: <code>rd</code> destination, <code>rs1</code>, <code>rs2</code> sources, <code>rc</code> condition or accumulator register.</p>
+<h2 id="arithmetic-and-logic-register-form-second-operand-can-be-shifted">Arithmetic and logic (register form, second operand can be shifted)</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Mnemonic</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>add sub and or xor</code></td>
+<td>rd = rs1 op (rs2 shifted by lsl, lsr, asr or ror and an amount)</td>
+</tr>
+<tr>
+<td><code>andn orn</code></td>
+<td>and / or with the second operand inverted</td>
+</tr>
+<tr>
+<td><code>slt sltu</code></td>
+<td>rd = 1 if rs1 &lt; second operand (signed / unsigned), else 0</td>
+</tr>
+<tr>
+<td><code>mul</code></td>
+<td>low 32 bits of the product</td>
+</tr>
+<tr>
+<td><code>lslv lsrv asrv rorv</code></td>
+<td>shift or rotate rs1 by the low 5 bits of rs2</td>
+</tr>
+<tr>
+<td><code>csel rd, a, b, rc</code></td>
+<td>rd = a if rc is not zero, else b</td>
+</tr>
+<tr>
+<td><code>madd rd, a, b, rc</code></td>
+<td>rd = rc + a times b</td>
+</tr>
+<tr>
+<td><code>sdot4 rd, a, b, rc</code></td>
+<td>rd = rc + sum of four signed 8-bit products of the bytes of a and b</td>
+</tr>
+<tr>
+<td><code>clz ctz popcnt</code></td>
+<td>count leading zeros, trailing zeros, ones</td>
+</tr>
+<tr>
+<td><code>bswap sextb sexth</code></td>
+<td>byte swap; sign-extend byte or halfword</td>
+</tr>
+<tr>
+<td><code>ubfx sbfx</code></td>
+<td>extract an unsigned or signed bit field</td>
+</tr>
+<tr>
+<td>## Immediates</td>
+<td></td>
+</tr>
+<tr>
+<td>Mnemonic</td>
+<td>Meaning</td>
+</tr>
+<tr>
+<td>---</td>
+<td>---</td>
+</tr>
+<tr>
+<td><code>addi slti sltiu</code></td>
+<td>add or compare with a signed immediate</td>
+</tr>
+<tr>
+<td><code>andi ori xori</code></td>
+<td>logic with an immediate</td>
+</tr>
+<tr>
+<td><code>movhi rd, imm</code></td>
+<td>rd = imm shifted left 16 (pair with <code>ori</code> to build a 32-bit constant)</td>
+</tr>
+<tr>
+<td><code>li rd, imm32</code></td>
+<td>pseudo-op expanding to <code>movhi</code> and <code>ori</code> as needed</td>
+</tr>
+<tr>
+<td>## Memory</td>
+<td></td>
+</tr>
+<tr>
+<td>Mnemonic</td>
+<td>Meaning</td>
+</tr>
+<tr>
+<td>---</td>
+<td>---</td>
+</tr>
+<tr>
+<td><code>lw lh lhu lb lbu</code></td>
+<td>load word, halfword, byte (signed or unsigned) from rs1 plus offset</td>
+</tr>
+<tr>
+<td><code>sw sh sb</code></td>
+<td>store word, halfword, byte</td>
+</tr>
+<tr>
+<td><code>lwx rd, [rs1, rs2, sh]</code></td>
+<td>load word from rs1 plus (rs2 shifted left by sh): array index in one instruction</td>
+</tr>
+<tr>
+<td><code>swx</code></td>
+<td>store form of <code>lwx</code></td>
+</tr>
+<tr>
+<td><code>lwp rd, [rs1], imm</code></td>
+<td>load word, then rs1 = rs1 + imm</td>
+</tr>
+<tr>
+<td><code>swp</code></td>
+<td>store form of <code>lwp</code></td>
+</tr>
+<tr>
+<td>Misaligned or out-of-range accesses are reserved in v0.1 (the simulator raises an error).</td>
+<td></td>
+</tr>
+<tr>
+<td>## Control flow</td>
+<td></td>
+</tr>
+<tr>
+<td>Mnemonic</td>
+<td>Meaning</td>
+</tr>
+<tr>
+<td>---</td>
+<td>---</td>
+</tr>
+<tr>
+<td><code>beq bne blt bge bltu bgeu rs1, rs2, label</code></td>
+<td>compare and branch</td>
+</tr>
+<tr>
+<td><code>cbz cbnz rs, label</code></td>
+<td>branch if zero or not zero</td>
+</tr>
+<tr>
+<td><code>b label</code> / <code>bl label</code></td>
+<td>jump / jump and set lr</td>
+</tr>
+<tr>
+<td><code>jr rs</code> / <code>blr rs</code></td>
+<td>jump to register / jump to register and set lr</td>
+</tr>
+<tr>
+<td><code>ret</code></td>
+<td>pseudo-op for <code>jr lr</code></td>
+</tr>
+<tr>
+<td><code>hlt</code></td>
+<td>stop the simulator</td>
+</tr>
+<tr>
+<td><code>nop mov</code></td>
+<td>pseudo-ops</td>
+</tr>
+<tr>
+<td>## Not in v0.1</td>
+<td></td>
+</tr>
+<tr>
+<td>Floating point, atomics, interrupts and traps, system registers, privilege levels, vector instructions. See <code>docs/architecture/ABI_AND_MEMORY_MAP.md</code>.</td>
+<td></td>
+</tr>
+</tbody>
+</table></div></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../../verification.html">verification page</a>.</div>
+<div><a href="../../../verification.html">Verification</a><br><a href="../../../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

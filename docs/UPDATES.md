@@ -9,6 +9,18 @@ merged or deleted by the owner.
 Evidence labels: Specified, Modeled, Implemented, Verified, Synthesized,
 Fabricated, Measured. Nothing here is Fabricated or Measured.
 
+## 2026-12-20 (thermal and hysteresis, GF180 result, research and deep-dive docs)
+- NUL-PHM: added `hot` input (no new jobs to a hot core; a running job may finish; a hot leader stays on but gets no job) and `SLEEP_HOLD`
+  hysteresis. Tests: `tb_nul_phm_hyst` (second core power-ups 4 without hold, 1 with an 8 cycle hold), cluster scenarios "core0 hot" and
+  "leader hot" (6 of 6 correct, 114 cycles). Three mutants caught (picking hot cores, no hold, dispatching to a hot core). Cost: powered
+  core-cycles in the normal cluster run rose from 328 to 336 with the hold. No temperature sensor exists; label Implemented (simulation).
+- GF180MCU portability run (CI, same chip RTL, XLEN 8): DRC 0, LVS 0, antenna 0 at 60, 40 and 25 ns; setup slack +10.7 ns at 25 ns in the
+  worst corner; 9,698 µm² of cells (SKY130: about 3,300); power estimate 3.8 mW at 25 ns, 5 V cells (vectorless, not comparable to SKY130 at 1.8 V).
+  Shorter periods (18 ns, 14 ns) queued. Label: Synthesized.
+- Research: `docs/research/` (programme log and carbon-silicon literature review with sources). No device modeling yet.
+- Deep dives: pipeline, power manager, fault model, scheduling and contention, instruction reference.
+- Contributions: issue templates (research, proposal, bug, offer help), contributing guide table, site pages Research, Deep dives, Contribute.
+
 ## 2026-12-19 (materials, affordability, full docs set)
 - Added `docs/MATERIALS_AND_AFFORDABILITY.md`: what an architecture can and cannot decide about rare earths; where they appear in
   public sources (mostly equipment and consumables); design rules (mature nodes first, process-independent RTL, small silicon,

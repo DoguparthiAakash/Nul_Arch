@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        period: [60, 40, 25]
+        period: [60, 25, 18, 14]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

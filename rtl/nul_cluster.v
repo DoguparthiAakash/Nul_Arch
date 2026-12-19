@@ -10,7 +10,7 @@ module nul_icg(input clk, input en, output gclk);
 endmodule
 
 module nul_cluster #(parameter N = 4, XLEN = 32, NJ = 6) (
-    input clk, input rst_n, input [2*N-1:0] classes, input [N-1:0] dead,
+    input clk, input rst_n, input [2*N-1:0] classes, input [N-1:0] dead, input [N-1:0] hot,
     input [NJ*XLEN-1:0] job_n, input start,
     output [NJ*XLEN-1:0] job_res, output [NJ-1:0] job_done, output all_done,
     output [N-1:0] pwr_en, output [N-1:0] on_mask, output [N-1:0] failed, output [3:0] leader, output leader_valid,
@@ -48,8 +48,8 @@ module nul_cluster #(parameter N = 4, XLEN = 32, NJ = 6) (
         demand = start ? (c > N ? N : c) : 0;
     end
     assign hb = cen & ~dead;
-    nul_phm #(.N(N), .HB_TIMEOUT(24), .WAKE_CYCLES(3)) phm (.clk(clk), .rst_n(rst_n), .core_class(classes), .hb(hb),
-        .fault_in({N{1'b0}}), .keep(busy), .demand(demand), .pwr_en(pwr_en), .iso(iso), .clk_en(cen), .healthy(healthy),
+    nul_phm #(.N(N), .HB_TIMEOUT(24), .WAKE_CYCLES(3), .SLEEP_HOLD(4)) phm (.clk(clk), .rst_n(rst_n), .core_class(classes), .hb(hb),
+        .fault_in({N{1'b0}}), .hot(hot), .keep(busy), .demand(demand), .pwr_en(pwr_en), .iso(iso), .clk_en(cen), .healthy(healthy),
         .on_mask(on_mask), .failed(failed), .leader(leader), .leader_valid(leader_valid));
     genvar g;
     generate for (g = 0; g < N; g = g + 1) begin : core
@@ -77,7 +77,7 @@ module nul_cluster #(parameter N = 4, XLEN = 32, NJ = 6) (
                             dn[jid[i]] = 1'b1; rn[jid[i]] = 1'b0; busy[i] <= 1'b0;
                         end
                     end
-                end else if (start && on_mask[i] && !failed[i] && !dead[i]) begin
+                end else if (start && on_mask[i] && !failed[i] && !dead[i] && !hot[i]) begin
                     taken = 0;
                     for (jj = 0; jj < NJ; jj = jj + 1)
                         if (!taken && !dn[jj] && !rn[jj]) begin

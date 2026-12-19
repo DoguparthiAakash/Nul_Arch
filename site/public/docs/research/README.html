@@ -1,0 +1,65 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Research programme: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../../favicon.ico" sizes="any"><link rel="icon" href="../../favicon-32.png" type="image/png" sizes="32x32"><link rel="icon" href="../../icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../../index.html">Overview</a><a href="../../how-it-works.html">How it works</a><a href="../../architecture.html">Architecture</a><a href="../../deep-dives.html">Deep dives</a><a href="../../isa.html">ISA</a><a href="../../resilience.html">Resilience</a><a href="../../silicon.html">Silicon</a><a href="../../materials.html">Materials</a><a href="../../research.html">Research</a><a href="../../docs/index.html" aria-current=page>Docs</a><a href="../../contribute.html">Contribute</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../../docs/index.html">All documents</a></p><h1 id="research-programme">Research programme</h1>
+<p>NUL runs one architecture track and one materials track. Both use public sources only. Every finding below is labelled
+<strong>Sourced</strong> (from a cited public source, not independently checked by us), <strong>Modeled</strong> (we computed it) or <strong>Open</strong> (a question).</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Track</th>
+<th>Question</th>
+<th>Page</th>
+<th>State</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Materials</td>
+<td>Can carbon and silicon combinations replace rare-earth-dependent materials in making and running chips?</td>
+<td><a href="../../docs/research/CARBON_SILICON_MATERIALS.html">Carbon and silicon materials</a></td>
+<td>Literature review done; modeling not started</td>
+</tr>
+<tr>
+<td>Materials</td>
+<td>What does a chip need from a process, and how portable is the design?</td>
+<td><a href="../../docs/MATERIALS_AND_AFFORDABILITY.html">Materials and affordability</a></td>
+<td>GF180 portability run set up</td>
+</tr>
+<tr>
+<td>Architecture</td>
+<td>Power, heat, fault tolerance and contention</td>
+<td><a href="../../docs/architecture/deep/PIPELINE_DEEP_DIVE.html">Deep dives</a></td>
+<td>Ongoing</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="research-log">Research log</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Date</th>
+<th>Entry</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2026-12-19</td>
+<td>Literature review of high-temperature logic (SiC and others), carbon nanotube transistors in a commercial foundry, rare-earth-free magnets and polishing abrasives. See the materials page.</td>
+</tr>
+<tr>
+<td>2026-12-19</td>
+<td>Power manager gained thermal avoidance and sleep hysteresis (RTL, simulation).</td>
+</tr>
+<tr>
+<td>2026-12-18</td>
+<td>Pipelined core NUL-P1 v3: fewer cycles per instruction but a slower clock than v2 in layout; recorded as a regression.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Contribute data, papers, device models or lab contacts: see <a href="../../docs/CONTRIBUTING.html">Contributing</a>.</p></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../verification.html">verification page</a>.</div>
+<div><a href="../../verification.html">Verification</a><br><a href="../../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

@@ -7,13 +7,15 @@
 module nul_phm #(
     parameter N = 4,
     parameter HB_TIMEOUT = 32,     // cycles without a heartbeat before an ON core is declared failed
-    parameter WAKE_CYCLES = 4      // power-up settling time before clock/isolation release
+    parameter WAKE_CYCLES = 4,     // power-up settling time before clock/isolation release
+    parameter SLEEP_HOLD = 0       // cycles a core stays ON after it stops being wanted (hysteresis, avoids wake thrash)
 ) (
     input              clk,
     input              rst_n,
     input  [2*N-1:0]   core_class,   // per core: 2'd1 low, 2'd2 medium, 2'd3 high (fused/config), 2'd0 = absent
     input  [N-1:0]     hb,           // heartbeat pulse from each core (1 cycle) while it is alive
     input  [N-1:0]     fault_in,     // immediate fault from monitors (parity/ECC/thermal/voltage); sticky here
+    input  [N-1:0]     hot,          // over-temperature warning per core: not chosen for new work; a running job may finish
     input  [N-1:0]     keep,         // cores that must stay powered (running a job); never drained while healthy
     input  [3:0]       demand,       // number of cores the workload wants active (0..N); leader always stays on if any healthy
     output reg [N-1:0] pwr_en,       // power switch (header) enable
@@ -60,7 +62,7 @@ module nul_phm #(
             cnt = 0; for (i = 0; i < N; i = i + 1) cnt = cnt + picked[i];
             best = -1; bsc = 0;
             for (i = 0; i < N; i = i + 1) begin
-                sc = !healthy[i] || picked[i] ? 0 : (cls(core_class, i) == 2'd3 ? 3 : cls(core_class, i) == 2'd2 ? 2 : 1);
+                sc = !healthy[i] || picked[i] || hot[i] ? 0 : (cls(core_class, i) == 2'd3 ? 3 : cls(core_class, i) == 2'd2 ? 2 : 1);
                 if (sc > bsc) begin bsc = sc; best = i; end
             end
             if (best >= 0 && cnt < demand) begin target[best] = 1; picked[best] = 1; end
@@ -72,12 +74,12 @@ module nul_phm #(
     reg [1:0] st [0:N-1];
     reg [3:0] wcnt [0:N-1];
     reg [7:0] hcnt [0:N-1];
-    reg [N-1:0] on_q;
+    reg [N-1:0] on_q; reg [7:0] sh [0:N-1];
     assign on_mask = on_q;
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             fail_q <= 0; pwr_en <= 0; iso <= {N{1'b1}}; clk_en <= 0; on_q <= 0;
-            for (i = 0; i < N; i = i + 1) begin st[i] <= OFF; wcnt[i] <= 0; hcnt[i] <= 0; end
+            for (i = 0; i < N; i = i + 1) begin st[i] <= OFF; wcnt[i] <= 0; hcnt[i] <= 0; sh[i] <= 0; end
         end else begin
             for (i = 0; i < N; i = i + 1) begin
                 // health: sticky failure from fault flag or heartbeat timeout while ON
@@ -92,7 +94,9 @@ module nul_phm #(
                                else if (wcnt[i] == WAKE_CYCLES) begin iso[i] <= 0; clk_en[i] <= 1; on_q[i] <= 1; st[i] <= ON; end
                                else wcnt[i] <= wcnt[i] + 1;
                            end
-                    ON:    if (!target[i]) begin clk_en[i] <= 0; on_q[i] <= 0; iso[i] <= 1; st[i] <= DRAIN; end
+                    ON:    if (target[i]) sh[i] <= 0;
+                           else if (sh[i] >= SLEEP_HOLD) begin clk_en[i] <= 0; on_q[i] <= 0; iso[i] <= 1; st[i] <= DRAIN; sh[i] <= 0; end
+                           else sh[i] <= sh[i] + 8'd1;
                     DRAIN: begin pwr_en[i] <= 0; st[i] <= OFF; end
                 endcase
             end

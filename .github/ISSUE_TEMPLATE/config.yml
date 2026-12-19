@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Read the contributing guide first
+    url: https://github.com/DoguparthiAakash/Nul_Arch/blob/main/docs/CONTRIBUTING.md
+    about: Rules for claims, tests and sources

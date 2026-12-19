@@ -1,0 +1,164 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NUL-P1 pipeline deep dive: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../../../favicon.ico" sizes="any"><link rel="icon" href="../../../favicon-32.png" type="image/png" sizes="32x32"><link rel="icon" href="../../../icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="../../../apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../../../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../../../index.html">Overview</a><a href="../../../how-it-works.html">How it works</a><a href="../../../architecture.html">Architecture</a><a href="../../../deep-dives.html">Deep dives</a><a href="../../../isa.html">ISA</a><a href="../../../resilience.html">Resilience</a><a href="../../../silicon.html">Silicon</a><a href="../../../materials.html">Materials</a><a href="../../../research.html">Research</a><a href="../../../docs/index.html" aria-current=page>Docs</a><a href="../../../contribute.html">Contribute</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../../../docs/index.html">All documents</a></p><h1 id="nul-p1-pipeline-deep-dive">NUL-P1 pipeline deep dive</h1>
+<p>Source: <code>rtl/nulp1.v</code>, <code>rtl/nulp1_x8.v</code>, <code>rtl/nulp1_x32.v</code>. Checker: <code>prototype/pipe_check.py</code>. Labels: Verified (against a reference model),
+Synthesized (SKY130 in CI). Not gate-simulated or formally checked yet.</p>
+<h2 id="modules">Modules</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Module</th>
+<th>Contents</th>
+<th>Share of 32-bit area (hierarchical synthesis, 37,358 µm²)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>nulp1_rf</code></td>
+<td>8 registers by XLEN flops, two raw read ports, one debug port</td>
+<td>35 percent</td>
+</tr>
+<tr>
+<td><code>nulp1_exu</code></td>
+<td>decode, ALU, compare, branch and target arithmetic</td>
+<td>20 percent</td>
+</tr>
+<tr>
+<td><code>nulp1</code> (top)</td>
+<td>control, hazards, pipeline registers, forwarding selects</td>
+<td>44 percent</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="stages">Stages</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Work</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Fetch (IF)</td>
+<td>Present the program counter to the ROM. Take the redirect target when a branch or jump resolves</td>
+</tr>
+<tr>
+<td>Decode (ID)</td>
+<td>Decode, read registers, bypass write-back data, resolve <code>jal</code>, apply the static predictor, precompute forwarding selects</td>
+</tr>
+<tr>
+<td>Execute (EX)</td>
+<td>ALU, compare, branch condition, branch and jump-register targets</td>
+</tr>
+<tr>
+<td>Memory (MEM)</td>
+<td>Data load and store</td>
+</tr>
+<tr>
+<td>Write-back (WB)</td>
+<td>Write the register file</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="hazards-and-how-each-is-handled">Hazards and how each is handled</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Hazard</th>
+<th>Mechanism</th>
+<th>Cost</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Result needed by the next instruction</td>
+<td>Forward from MEM or WB to EX; selects are computed in ID so the mux is cheap</td>
+<td>0 cycles</td>
+</tr>
+<tr>
+<td>Load followed by a use</td>
+<td>One-cycle stall (load-use)</td>
+<td>1 cycle</td>
+</tr>
+<tr>
+<td><code>jal</code></td>
+<td>Resolved in ID</td>
+<td>1 bubble</td>
+</tr>
+<tr>
+<td>Conditional branch</td>
+<td>Static predictor: backward taken, forward not taken, decided in ID</td>
+<td>0 if right, 2 if wrong</td>
+</tr>
+<tr>
+<td><code>jalr</code></td>
+<td>Resolved in EX</td>
+<td>2 bubbles</td>
+</tr>
+<tr>
+<td>Wrong-path instructions</td>
+<td>Valid bits cleared; the wide data registers update only on load-use stalls, not on redirects (keeps the slow path short)</td>
+<td></td>
+</tr>
+<tr>
+<td>Cycles per instruction (reference programs): directed branch program 1.96 (was 2.86 before the predictor), directed predictor program 1.42, random programs 1.26 to 1.64.</td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="timing-sky130-tool-reported-with-an-assumed-clock-constraint">Timing (SKY130, tool-reported with an assumed clock constraint)</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Version</th>
+<th>Change</th>
+<th>32-bit, 10 ns, slow-corner setup slack</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>v1</td>
+<td>first pass</td>
+<td>−2.87 ns</td>
+</tr>
+<tr>
+<td>v2</td>
+<td>precomputed forwarding selects, redirect removed from wide data registers</td>
+<td>−0.94 ns</td>
+</tr>
+<tr>
+<td>v3</td>
+<td><code>jal</code> in ID, static predictor</td>
+<td>−1.72 ns</td>
+</tr>
+<tr>
+<td>v3 reduced cycles per instruction but lengthened the clock. The critical path runs from the MEM load register through the forwarding compare to the ALU,</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>the branch comparison, the redirect and the select of the next program counter.</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><strong>Next step:</strong> pre-decode the branch condition in ID and split EX into two stages. Expected result is a shorter clock at the cost of one more cycle on mispredicts. Not done.</td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="verification">Verification</h2>
+<p>Every committed instruction and every store is compared with the Python reference model over random programs (seeds 0 to 5) and two directed programs (branches, predictor),
+at 8 and 32 bits. Eight deliberately broken variants were caught: no memory forwarding, no write-back forwarding, no load-use stall, single-stage flush, no write-back bypass,
+ignored prediction, wrong recovery target, wrong-path word kept. One variant (predict forward instead of backward) correctly still passes because it is only a performance change.</p>
+<h2 id="limits">Limits</h2>
+<p>Eight registers (RISC-V subset), no interrupts, no cache, ROM and RAM are idealised single-cycle memories. Antenna violations (2 to 4 nets) appear at 32 bits and have not been fixed.</p></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../../verification.html">verification page</a>.</div>
+<div><a href="../../../verification.html">Verification</a><br><a href="../../../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

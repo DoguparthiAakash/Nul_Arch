@@ -1,0 +1,94 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scheduling and core contention: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../../../favicon.ico" sizes="any"><link rel="icon" href="../../../favicon-32.png" type="image/png" sizes="32x32"><link rel="icon" href="../../../icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="../../../apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../../../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../../../index.html">Overview</a><a href="../../../how-it-works.html">How it works</a><a href="../../../architecture.html">Architecture</a><a href="../../../deep-dives.html">Deep dives</a><a href="../../../isa.html">ISA</a><a href="../../../resilience.html">Resilience</a><a href="../../../silicon.html">Silicon</a><a href="../../../materials.html">Materials</a><a href="../../../research.html">Research</a><a href="../../../docs/index.html" aria-current=page>Docs</a><a href="../../../contribute.html">Contribute</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../../../docs/index.html">All documents</a></p><h1 id="scheduling-and-core-contention">Scheduling and core contention</h1>
+<p>Goal: no awake core waits while another is overloaded, and no cores fight over shared resources. Source: <code>rtl/nul_cluster.v</code> (behavioral, simulation only).</p>
+<h2 id="job-model-in-the-simulation">Job model in the simulation</h2>
+<p>A job is a small, independent unit: private input word, private result word, done flag. The scheduler holds a job table (pending, running, done) and a per-core record of which job it runs.
+1. <strong>Demand</strong>: unfinished jobs (capped at the core count) go to the power manager.
+2. <strong>Dispatch</strong>: any core that is fully on, healthy, idle and not hot takes the lowest-numbered pending job. The core's private RAM is loaded and the core is reset.
+3. <strong>Completion</strong>: when the done flag reads 1, the result is stored and the job marked done.
+4. <strong>Failure</strong>: if the manager marks a running core failed, its job returns to pending and another core takes it.
+5. <strong>Protection</strong>: a core running a job is kept powered and is never drained.</p>
+<h2 id="what-reduces-struggling">What reduces struggling</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Source of struggling</th>
+<th>NUL measure</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>One core overloaded while others wait</td>
+<td>Shared queue; first idle core takes the next job</td>
+<td>Implemented (simulation)</td>
+</tr>
+<tr>
+<td>Heavy work on a weak core</td>
+<td>Plan: classify jobs and hand heavy ones to high cores first. Today dispatch order is by core index, not class</td>
+<td>Not built</td>
+</tr>
+<tr>
+<td>Coordination work competes with real work</td>
+<td>The leader is a medium core. The scheduler currently gives the leader jobs like any other core; reserving it for coordination is a policy still to decide</td>
+<td>Not built</td>
+</tr>
+<tr>
+<td>Cores fight over a shared cache and memory</td>
+<td>Private scratchpad per core, explicit messages instead of coherent shared caches</td>
+<td>Specified</td>
+</tr>
+<tr>
+<td>Hot core slows down</td>
+<td>Hot cores receive no new jobs</td>
+<td>Implemented (simulation)</td>
+</tr>
+<tr>
+<td>Waking and sleeping too often</td>
+<td><code>SLEEP_HOLD</code> hysteresis</td>
+<td>Implemented (simulation)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="private-scratchpad-and-messages-specified">Private scratchpad and messages (specified)</h2>
+<ul>
+<li>Each core owns a small RAM. Data a job needs is copied in by a DMA-like engine or sent as a message before the job starts; results are copied out when it ends.</li>
+<li>No snooping: no core ever looks into another core's scratchpad, so adding cores does not add coherence traffic.</li>
+<li>Costs: software or the scheduler must place data; copying takes time; large shared data sets need a shared-memory path with its own arbitration. Not designed yet.</li>
+</ul>
+<h2 id="measurements-to-make">Measurements to make</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>How</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Awake-core idle time</td>
+<td>Count cycles where a core is on and has no job while jobs are pending (should be 0)</td>
+</tr>
+<tr>
+<td>Queue wait</td>
+<td>Cycles from job ready to dispatch</td>
+</tr>
+<tr>
+<td>Throughput per watt</td>
+<td>Jobs completed per powered core-cycle</td>
+</tr>
+<tr>
+<td>Loss after k failures</td>
+<td>Extra cycles and jobs completed</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="limits">Limits</h2>
+<p>Jobs are tiny and identical in the simulation. Real workloads have dependencies, shared data and unequal sizes. Dispatch is first-come; priority, job classes and work stealing are not built.</p></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../../verification.html">verification page</a>.</div>
+<div><a href="../../../verification.html">Verification</a><br><a href="../../../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>
