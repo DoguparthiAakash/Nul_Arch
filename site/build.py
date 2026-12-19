@@ -13,7 +13,7 @@ def shell(title, rel, body, desc="NUL is an open processor architecture built to
     depth = rel.count("/"); pre = "../"*depth
     nav = "".join(f'<a href="{pre}{h}.html"{" aria-current=page" if (h==rel or (h=="docs/index" and rel.startswith("docs/"))) else ""}>{n}</a>' for n,h in NAV)
     return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{title}</title><meta name="description" content="{desc}"><link rel="icon" href="{pre}favicon.svg" type="image/svg+xml">
+<title>{title}</title><meta name="description" content="{desc}"><link rel="icon" href="{pre}favicon.ico" sizes="any"><link rel="icon" href="{pre}favicon-32.png" type="image/png" sizes="32x32"><link rel="icon" href="{pre}icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="{pre}apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{pre}assets/site.css"></head><body>
