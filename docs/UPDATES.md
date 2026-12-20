@@ -134,3 +134,9 @@ Fabricated, Measured. Nothing here is Fabricated or Measured.
 ## Earlier
 - Phase 2a models (opencode), NUL-XE class-extension annex, spec-revision
   review, NUL-P / unified SoC specs. See `docs/architecture/` and `docs/reports/`.
+
+## 2026-12-20 (later): NXS-1 system-on-chip plan
+
+- Added `docs/architecture/NUL_SOC.md`: control cluster, performance cluster with vector unit, graphics, tensor tiles, cache, memory, NoC, power domains, security, debug, and a build order. All Specified; nothing new implemented.
+- Added a take/avoid/answer table of public architecture lessons. It is a design list, not a measured comparison against any product.
+- Added three ways to relate NUL to RISC-V. Recommendation: keep translation-only now, move NUL-mini to a RISC-V profile next; the decision stays open.

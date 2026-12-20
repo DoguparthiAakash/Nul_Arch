@@ -1,0 +1,374 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NXS-1: the NUL system-on-chip architecture: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../../favicon.ico" sizes="any"><link rel="icon" href="../../favicon-32.png" type="image/png" sizes="32x32"><link rel="icon" href="../../icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../../index.html">Overview</a><a href="../../how-it-works.html">How it works</a><a href="../../architecture.html">Architecture</a><a href="../../soc.html">SoC</a><a href="../../deep-dives.html">Deep dives</a><a href="../../isa.html">ISA</a><a href="../../assembler.html">Assembler</a><a href="../../resilience.html">Resilience</a><a href="../../silicon.html">Silicon</a><a href="../../materials.html">Materials</a><a href="../../research.html">Research</a><a href="../../docs/index.html" aria-current=page>Docs</a><a href="../../contribute.html">Contribute</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../../docs/index.html">All documents</a></p><h1 id="nxs-1-the-nul-system-on-chip-architecture">NXS-1: the NUL system-on-chip architecture</h1>
+<p>Status: <strong>Specified</strong> (design on paper). Nothing here is implemented, synthesized or fabricated except where a block is linked to existing, labeled work. Later sections say which.</p>
+<p>NXD-0 is the prototype chip: one small core and the power manager. NXS-1 is the first full-system design in the NUL-X family: general cores, vector, graphics, tensor and neural units, caches, memory, security, debug, I/O and power management on one die. It is a plan, and a place to record decisions as each block gets built.</p>
+<h2 id="1-design-goals-in-priority-order">1. Design goals, in priority order</h2>
+<ol>
+<li><strong>Energy per useful operation.</strong> Every block can be powered off, clock-gated and put in a retention state independently.</li>
+<li><strong>Keep working when parts fail.</strong> Any single core, accelerator tile or cache way can be removed without stopping the system (<a href="../../docs/architecture/deep/FAULT_MODEL.html">fault model</a>).</li>
+<li><strong>Predictable timing where it matters.</strong> The control cluster has fixed, bounded latency.</li>
+<li><strong>Performance from specialization, not from width alone.</strong> Work goes to the unit that does it with the fewest joules.</li>
+<li><strong>Cheap, widely available materials and processes.</strong> No block needs a process or material only one supplier offers (<a href="../../docs/MATERIALS_AND_AFFORDABILITY.html">materials</a>).</li>
+<li><strong>Open and checkable.</strong> Each block has a reference model and a test before it is called implemented.</li>
+</ol>
+<p>Related earlier drafts, written before this plan and to be reconciled with it: <a href="../../docs/architecture/SYSTEM_ARCHITECTURE.html">system architecture</a>, <a href="../../docs/architecture/NOC_ARCHITECTURE.html">NoC</a>, <a href="../../docs/architecture/MEMORY_ARCHITECTURE.html">memory</a>, <a href="../../docs/architecture/SECURITY_ARCHITECTURE.html">security</a>.</p>
+<h2 id="2-block-diagram">2. Block diagram</h2>
+<pre><code>                         +----------------------------------------------+
+                         |  Always-on island: NUL-PHM, timers, root of  |
+                         |  trust, wake logic, thermal and fault sensors |
+                         +----------------------+-----------------------+
+                                                | power / clock / reset / fault bus
+   +---------------+   +---------------+   +----+---------+   +----------------+
+   | NUL-mini x2   |   | NUL-P cluster |   | NUL-G        |   | NUL-T          |
+   | control and   |   | 4 cores +     |   | graphics and |   | tensor / NPU   |
+   | real time     |   | NUL-V vector  |   | parallel     |   | tiles          |
+   +-------+-------+   +-------+-------+   +------+-------+   +--------+-------+
+           |                   |                  |                    |
+   +-------+-------------------+------------------+--------------------+-------+
+   |   Network on chip: coherent for cores, non-coherent for accelerators      |
+   +-------+---------------+-----------------+---------------+-----------------+
+           |               |                 |               |
+   +-------+------+  +-----+------+   +------+-----+   +-----+---------------+
+   | Shared cache |  | Memory     |   | DMA        |   | I/O: PCIe-class,    |
+   | (way-gated,  |  | controller |   | engines    |   | USB, Ethernet,      |
+   |  ECC)        |  | (ECC)      |   |            |   | SPI, I2C, UART, GPIO|
+   +--------------+  +------------+   +------------+   +---------------------+
+</code></pre>
+<h2 id="3-blocks">3. Blocks</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Block</th>
+<th>Job</th>
+<th>Starting point in this repository</th>
+<th>Evidence today</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NUL-PHM</td>
+<td>Per-core and per-domain power states, leader election, thermal avoidance, hold time</td>
+<td><code>rtl/nul_phm.v</code></td>
+<td>Verified in simulation, synthesized (generic cells)</td>
+</tr>
+<tr>
+<td>NUL-mini</td>
+<td>Small always-available control and real-time core</td>
+<td><code>rtl/nulmini*.v</code>, GDS in NXD-0</td>
+<td>Verified, synthesized, laid out in the prototype</td>
+</tr>
+<tr>
+<td>NUL-P</td>
+<td>Performance core cluster</td>
+<td>NUL-P1 five-stage core</td>
+<td>Simulated; clock-speed regression open</td>
+</tr>
+<tr>
+<td>NUL-V</td>
+<td>Vector unit with vector-length-agnostic code</td>
+<td>none</td>
+<td>Specified here</td>
+</tr>
+<tr>
+<td>NUL-G</td>
+<td>Graphics and wide parallel work (many threads in lock-step groups)</td>
+<td>none</td>
+<td>Specified here</td>
+</tr>
+<tr>
+<td>NUL-T</td>
+<td>Tensor and neural tiles (int8 and int4 multiply-accumulate arrays)</td>
+<td><code>sdot4</code> instruction</td>
+<td>Specified here</td>
+</tr>
+<tr>
+<td>Cache</td>
+<td>Per-core L1, shared way-gated L2 or last-level cache, ECC</td>
+<td>none</td>
+<td>Specified here</td>
+</tr>
+<tr>
+<td>NoC</td>
+<td>Moves requests between blocks; coherent part for cores only</td>
+<td>none</td>
+<td>Specified here</td>
+</tr>
+<tr>
+<td>Memory controller, DMA, I/O</td>
+<td>External memory and devices</td>
+<td>none (use open IP where licenses allow)</td>
+<td>Specified here</td>
+</tr>
+<tr>
+<td>Security</td>
+<td>Root of trust, memory protection, secure boot</td>
+<td>none</td>
+<td>Specified here</td>
+</tr>
+<tr>
+<td>Debug and trace</td>
+<td>Scan, JTAG-class access, low-overhead trace</td>
+<td>none</td>
+<td>Specified here</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="31-control-cluster-nul-mini-x2-always-available">3.1 Control cluster: NUL-mini x2 (always available)</h3>
+<ul>
+<li>Small in-order cores on a low-power domain, lock-step pair optional for safety work.</li>
+<li>Fixed interrupt latency, a vectored interrupt controller, memory protection regions, tightly coupled memory with ECC.</li>
+<li>Runs the firmware that owns the power manager, boot and fault recovery. Everything else can be off while these run.</li>
+<li>Lesson taken from the small-microcontroller family: small gate count, deterministic timing, simple tooling.</li>
+</ul>
+<h3 id="32-performance-cluster-nul-p-x4-and-nul-v">3.2 Performance cluster: NUL-P x4 and NUL-V</h3>
+<ul>
+<li>NUL-P1 today is a five-stage in-order pipeline. The plan is a staged path, each step added only when measured data supports it:</li>
+<li>fix the clock regression in P1 (split execute, pre-decode the branch condition);</li>
+<li>dual-issue in-order (P2);</li>
+<li>a small out-of-order window only if simulation on real workloads shows in-order stalls dominate, and only with its energy cost measured.</li>
+<li>Fixed-length 32-bit instructions keep decode small. The decode, rename and wakeup logic of very wide out-of-order cores is a major share of their energy, which is why NUL does not start there.</li>
+<li>NUL-V: vector registers with a length chosen by hardware, so one binary runs on narrow and wide units. Idle lanes are gated.</li>
+<li>Cores have private L1 caches and share the cache below. The power manager can park any core and any cache way.</li>
+</ul>
+<h3 id="33-nul-g-graphics-and-parallel-work">3.3 NUL-G: graphics and parallel work</h3>
+<ul>
+<li>Many simple threads executed in groups that share one instruction fetch, which is where a graphics unit saves energy.</li>
+<li>Divergence (threads in a group taking different branches) wastes lanes. NUL-G uses hardware lane compaction and tells the compiler cost up front, rather than hiding it.</li>
+<li>Texture, raster and display blocks are optional tiles so a chip without a display leaves them out entirely.</li>
+</ul>
+<h3 id="34-nul-t-tensor-and-neural-tiles">3.4 NUL-T: tensor and neural tiles</h3>
+<ul>
+<li>Each tile: an int8 multiply-accumulate array with int32 accumulation, int4 and int16 modes, a local scratchpad, and its own DMA.</li>
+<li>Dense matrix work runs best on a fixed array. Irregular and sparse work runs on NUL-V or NUL-P, so NUL-T is never the only path.</li>
+<li>Data stays in the tile scratchpad between layers; moving data costs more energy than the arithmetic, so the design counts bytes moved as a first-class budget.</li>
+<li>Tiles are identical and replaceable. A failed tile is removed from the pool and the job re-runs on another, like a core in the cluster demo.</li>
+<li><code>sdot4</code> in NUL-ISA is the single-core form of the same operation, so the small-model path works before any tile exists.</li>
+</ul>
+<h3 id="35-memory-system">3.5 Memory system</h3>
+<ul>
+<li>L1 per core, instruction and data, with parity or ECC.</li>
+<li>Shared second level, divided into ways that the power manager can switch off one by one when the working set is small. Off ways keep no data; dirty lines are written back before power-down.</li>
+<li>ECC everywhere data persists: caches, tightly coupled memory, external memory. Scrubbing in the background.</li>
+<li>Coherence for cores only. Accelerators use explicit transfers or one-way snooping ports; full coherence for every unit costs energy on every miss.</li>
+<li>Address map: extends <a href="../../docs/architecture/ABI_AND_MEMORY_MAP.html">the NUL-ISA map</a> with regions for accelerator scratchpads, device windows and the always-on island. Details are drafted when the NoC is specified.</li>
+</ul>
+<h3 id="36-power-architecture">3.6 Power architecture</h3>
+<p>Three levels, all driven by the same fault and thermal inputs:</p>
+<ol>
+<li><strong>Chip level:</strong> the always-on island owns wake, sleep and the global budget (watts and degrees).</li>
+<li><strong>Domain level:</strong> each block above is a power domain with off, retention, low and high states. Hold times stop rapid on and off cycling.</li>
+<li><strong>Unit level:</strong> inside a block, clock gating and operand isolation switch off idle units. Cluster-level selection of the cheapest working core is already specified and simulated in NUL-PHM.</li>
+</ol>
+<p>Rules the whole design follows:</p>
+<ul>
+<li>Work is placed by energy cost per task, not by a fixed priority order.</li>
+<li>A hot block gets no new work; running work finishes or migrates.</li>
+<li>Voltage and frequency are set per domain. A droop detector slows or gates a block before it fails (<a href="../../docs/architecture/NUL_RESILIENCE_POWER.html">regulator plan</a>).</li>
+<li>The power manager itself is small, always on, and has no software in its decision path.</li>
+</ul>
+<h3 id="37-security">3.7 Security</h3>
+<ul>
+<li>Hardware root of trust in the always-on island: immutable boot code, key storage, measured boot.</li>
+<li>Memory protection units on every core and an IOMMU for DMA and accelerators.</li>
+<li>Speculation is limited by design: any speculative state is discarded and cache state is not left changed in ways another security domain can read. This is a stated requirement for P2 and later, and a test target, not a finished feature.</li>
+<li>Capability-style pointers (bounds checked in hardware) are a research option for NUL-V and NUL-P, listed in the <a href="../../docs/research/README.html">research plan</a>.</li>
+</ul>
+<h3 id="38-debug-test-and-manufacturing">3.8 Debug, test and manufacturing</h3>
+<ul>
+<li>Scan chains and built-in self-test for logic and memory; results feed the fault bus so a bad unit is mapped out at boot.</li>
+<li>Trace and performance counters in every block, with the same counter interface, so measured energy replaces the assumed weights in the assembler's energy report.</li>
+<li>Fuses or configuration flags let a partly defective die ship as a smaller part. This is the same mechanism as run-time fault removal.</li>
+</ul>
+<h2 id="4-what-to-take-what-to-avoid-how-nul-answers-it">4. What to take, what to avoid, how NUL answers it</h2>
+<p>This table is a design lesson list drawn from public architecture literature and well-known product history. It is not a comparison of speed or efficiency against any named product, and NUL has made no such measurement.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Family or idea</th>
+<th>Good, take it</th>
+<th>Went wrong or costs too much</th>
+<th>NUL's answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Small microcontroller cores</td>
+<td>Tiny, deterministic, easy to certify</td>
+<td>Limited performance</td>
+<td>NUL-mini as the control cluster</td>
+</tr>
+<tr>
+<td>Wide out-of-order cores</td>
+<td>High single-thread speed from instruction-level parallelism</td>
+<td>Front end, rename and scheduling logic burn power; large structures leak when idle</td>
+<td>Start in-order; add width only on measured need; gate big structures</td>
+</tr>
+<tr>
+<td>Variable-length instruction sets</td>
+<td>Compact code</td>
+<td>Decode is hard to make small and fast</td>
+<td>Fixed 32-bit encoding with dense operations</td>
+</tr>
+<tr>
+<td>Big and little core mixes</td>
+<td>Right-size the core to the work</td>
+<td>Software scheduler has to guess</td>
+<td>Hardware power manager picks by class and demand, with fault and heat inputs</td>
+</tr>
+<tr>
+<td>Extension-heavy open ISAs</td>
+<td>Freedom to add what a product needs</td>
+<td>Fragmentation: binaries that run on one part fail on another</td>
+<td>NUL fixes named profiles; a core claims a profile or does not</td>
+</tr>
+<tr>
+<td>Static-scheduling wide machines</td>
+<td>Simple hardware</td>
+<td>Depend on compiler foresight that real programs rarely allow</td>
+<td>Hardware handles dynamic delays; compiler hints only</td>
+</tr>
+<tr>
+<td>Explicit-memory many-core designs</td>
+<td>Efficient data movement</td>
+<td>Hard to program; tooling lagged</td>
+<td>Scratchpads only in accelerators with a compiler-visible model; caches for general code</td>
+</tr>
+<tr>
+<td>Vector extensions with a fixed width</td>
+<td>Easy to build</td>
+<td>Code rewritten per width</td>
+<td>Vector-length-agnostic NUL-V</td>
+</tr>
+<tr>
+<td>Graphics-style parallel units</td>
+<td>Very high throughput per watt on regular work</td>
+<td>Divergence and memory irregularity waste lanes</td>
+<td>Lane compaction, cost shown to the programmer</td>
+</tr>
+<tr>
+<td>Systolic tensor arrays</td>
+<td>Efficient dense matrix work</td>
+<td>Poor on irregular and sparse work</td>
+<td>NUL-T for dense only; NUL-V and NUL-P for the rest</td>
+</tr>
+<tr>
+<td>Shared-module designs (two cores share a front end)</td>
+<td>Saves area</td>
+<td>Shared units become the bottleneck</td>
+<td>Cores are independent; sharing is only at cache and fabric level</td>
+</tr>
+<tr>
+<td>Very deep pipelines for clock speed</td>
+<td>High clock numbers</td>
+<td>Heat, flush cost, poor energy per task</td>
+<td>Moderate depth; clock targets set by energy goals</td>
+</tr>
+<tr>
+<td>Aggressive speculation</td>
+<td>Speed</td>
+<td>Side-channel leaks</td>
+<td>Bounded speculation and a security test target</td>
+</tr>
+<tr>
+<td>Unified memory across all units</td>
+<td>Easy data sharing</td>
+<td>Coherence traffic costs energy everywhere</td>
+<td>Coherent cores, explicit accelerator paths</td>
+</tr>
+<tr>
+<td>Hardware memory safety (capabilities)</td>
+<td>Removes a class of bugs</td>
+<td>Pointer size and ecosystem cost</td>
+<td>Research option, not a promise</td>
+</tr>
+<tr>
+<td>Always-on hardware monitors and ECC</td>
+<td>Catches faults early</td>
+<td>Area cost</td>
+<td>Required; ECC and fault bus are in the base design</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="5-working-with-risc-v">5. Working with RISC-V</h2>
+<p>RISC-V is an open instruction set maintained by a standards body, with many cores, tools and operating systems. It is a good thing to learn from and to remain compatible with.</p>
+<p>Three ways NUL can relate to it, to be decided in the decision log:</p>
+<ol>
+<li><strong>Run RISC-V binaries on NUL cores</strong> by implementing a standard 32-bit profile in the NUL-P and NUL-mini decoders next to NUL-ISA. Benefit: the existing software ecosystem works on day one. Cost: two decoders, and the extra instructions need their own checks.</li>
+<li><strong>Translate in tools only</strong>, as the repository does today: NUL-ISA programs are cross-checked in QEMU after translation to RISC-V (<a href="../../docs/architecture/NUL_ASSEMBLER.html">how</a>). Benefit: no hardware cost. Cost: no RISC-V binaries run on NUL.</li>
+<li><strong>Adopt RISC-V as the base</strong> and put NUL's contributions (power manager, fault handling, hardware loops, tile instructions) in as custom extensions. Benefit: tools and software for free. Cost: NUL-ISA's own encodings are given up and the custom opcode space is limited.</li>
+</ol>
+<p>Current recommendation: keep option 2 for now, move to option 1 for NUL-mini first because it is the smallest core, and revisit option 3 once NUL-ISA has a compiler back end that shows whether its extra instructions pay for themselves. The decision is the project owner's, not made yet.</p>
+<p>Where RISC-V ideas already shape NUL: a small fixed base, optional named extensions, vector-length-agnostic vectors, physical memory protection regions and platform-level interrupt control.</p>
+<h2 id="6-build-order">6. Build order</h2>
+<p>Each step ends with a test and an evidence label before the next starts.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Work</th>
+<th>Output</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>NUL-ISA core RTL with hardware loops, checked against the simulator</td>
+<td>Implemented, Verified</td>
+</tr>
+<tr>
+<td>2</td>
+<td>P1 clock fix, then P2 dual-issue</td>
+<td>Timing report</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Cache and memory-system model with way gating, ECC, in simulation</td>
+<td>Model plus tests</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Cluster with real cores and real heartbeats replacing the behavioral model</td>
+<td>Simulation of core loss with real code</td>
+</tr>
+<tr>
+<td>5</td>
+<td>NUL-T tile: one array, one scratchpad, one DMA, small network end to end</td>
+<td>Simulation against a Python reference</td>
+</tr>
+<tr>
+<td>6</td>
+<td>NoC and DMA</td>
+<td>Simulation</td>
+</tr>
+<tr>
+<td>7</td>
+<td>NUL-V and NUL-G in simulation</td>
+<td>Simulation</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Whole-chip floorplan and power-domain plan</td>
+<td>Layout study (open tools)</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Fabrication path: choose shuttle service, build the smallest useful subset</td>
+<td>Decision plus tape-out plan</td>
+</tr>
+</tbody>
+</table></div>
+<p>The chip that can be built on an open shuttle is far smaller than NXS-1. A realistic first SoC uses steps 1 to 4 plus one tensor tile.</p>
+<h2 id="7-what-is-not-claimed">7. What is not claimed</h2>
+<ul>
+<li>No performance, power or efficiency number for NXS-1 exists. Targets are set per block when its model exists.</li>
+<li>No comparison with any commercial processor has been measured.</li>
+<li>Area, clock and power for GPU-class and tensor blocks are unknown until they are synthesized.</li>
+<li>Process choice is open. Everything here is meant to port between open process kits and to commercial ones.</li>
+</ul></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../verification.html">verification page</a>.</div>
+<div><a href="../../verification.html">Verification</a><br><a href="../../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

@@ -1,0 +1,32 @@
+<div class="hero"><div class="wrap"><h1 style="max-width:22ch">NXS-1: a whole system on one chip</h1>
+<p class="lede">General cores, vector, graphics, tensor and neural units, caches, memory, security and power management, all built around NUL's power and fault design. This page is the plan. None of it is built yet except the power manager and the small cores.</p>
+<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:22px"><a class="btn" href="docs/architecture/NUL_SOC.html">Read the full plan</a><a class="btn alt" href="contribute.html">Help build a block</a></div></div></div>
+
+<section><div class="wrap"><h2>The blocks</h2>
+<div class="tw"><table><thead><tr><th>Block</th><th>What it does</th><th>Where it stands</th></tr></thead><tbody>
+<tr><td>NUL-PHM</td><td>Decides which cores and units are powered, avoids hot and failed ones</td><td>Simulated and synthesized</td></tr>
+<tr><td>NUL-mini</td><td>Small control and real-time core, always available</td><td>In the prototype layout</td></tr>
+<tr><td>NUL-P</td><td>Performance cores, in-order first, wider only if measurements justify it</td><td>P1 simulated; clock fix open</td></tr>
+<tr><td>NUL-V</td><td>Vector unit; one program runs on narrow or wide hardware</td><td>Planned</td></tr>
+<tr><td>NUL-G</td><td>Graphics and wide parallel work</td><td>Planned</td></tr>
+<tr><td>NUL-T</td><td>Tensor and neural tiles for dense int8 and int4 math</td><td>Planned; <code>sdot4</code> is the single-core form</td></tr>
+<tr><td>Caches and memory</td><td>Way-gated shared cache, ECC everywhere, coherence for cores only</td><td>Planned</td></tr>
+<tr><td>Security and debug</td><td>Root of trust, memory protection, self-test that maps out bad units</td><td>Planned</td></tr></tbody></table></div></div></section>
+
+<section><div class="wrap grid">
+<div class="c5"><h2>Learn from good and bad designs</h2><p>The plan lists what past processor families did well, what cost them, and what NUL does about it. Examples: wide out-of-order cores spend much of their energy before the work even starts, so NUL begins in-order. Extension-heavy instruction sets fragment, so NUL fixes named profiles. Graphics-style units waste lanes on divergent code, so NUL-G reports that cost to the programmer.</p>
+<div class="callout">This is a lesson list from public literature. It is not a measured comparison with any product.</div></div>
+<div class="c7"><div class="tw"><table><thead><tr><th>Idea</th><th>NUL's answer</th></tr></thead><tbody>
+<tr><td>Tiny deterministic cores</td><td>Keep: control cluster</td></tr>
+<tr><td>Heat from very deep pipelines</td><td>Avoid: moderate depth, energy-first clocks</td></tr>
+<tr><td>Hand-placed data in many-core designs</td><td>Only inside accelerators, with compiler support</td></tr>
+<tr><td>Speculation side channels</td><td>Bounded speculation as a test requirement</td></tr>
+<tr><td>Coherence everywhere</td><td>Coherent cores, explicit accelerator paths</td></tr>
+<tr><td>Dense-only tensor arrays</td><td>Irregular work stays on vector and cores</td></tr></tbody></table></div></div>
+</div></section>
+
+<section><div class="wrap"><h2>Working with RISC-V</h2>
+<p>RISC-V is an open standard with a large ecosystem, and NUL aims to stay close to it. The plan sets out three options: translate in tools only (what exists now), run a standard RISC-V profile on NUL cores next to NUL-ISA, or adopt RISC-V as the base and add NUL's features as custom extensions. The recommendation is to start with a RISC-V profile on the smallest core. The project owner has not decided yet.</p></div></section>
+
+<section><div class="wrap"><h2>What is not claimed</h2>
+<p>There is no performance, power or efficiency number for NXS-1. Area and clock for graphics and tensor blocks are unknown until they are synthesized. The first chip anyone can fabricate on an open shuttle will be a small part of this plan: real cores, the cluster and one tensor tile.</p></div></section>
