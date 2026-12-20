@@ -456,9 +456,9 @@ secs = ""
 for name, items in SECTIONS:
     rows = ""
     for f, desc in items:
-        if f in d: rows += f'<li><a href="{f[:-3]}.html">{d[f]}</a><br><span style="color:var(--mut);font-size:15px">{desc}</span></li>'; used.add(f)
+        if f in d: rows += f'<li><a href="/docs/{f[:-3]}.html">{d[f]}</a><br><span style="color:var(--mut);font-size:15px">{desc}</span></li>'; used.add(f)
     secs += f'<section><div class="wrap"><h2>{name}</h2><ul class="pagelist">{rows}</ul></div></section>'
-rest = "".join(f'<li><a href="{r[:-3]}.html">{t}</a></li>' for r,t in index_items if r not in used)
+rest = "".join(f'<li><a href="/docs/{r[:-3]}.html">{t}</a></li>' for r,t in index_items if r not in used)
 docs_index = f'<div class="hero"><div class="wrap"><h1>Documentation</h1><p class="lede">The full specification set, written as the project goes. Every page carries evidence labels where a claim is made.</p></div></div>{secs}<section><div class="wrap"><h2>Reports, layer views and other pages</h2><ul class="pagelist">{rest}</ul></div></section>'
 write("docs/index", shell("Documentation: NUL", "docs/index", docs_index))
 print("built", len(index_items), "doc pages + 7 site pages ->", pub)

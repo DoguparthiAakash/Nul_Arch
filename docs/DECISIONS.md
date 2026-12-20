@@ -532,3 +532,7 @@ This is a status record under DR-23, not a new Phase 1 decision.
   final NUL-XE instruction encoding was created.
 - See `models/PHASE2A_REPORT.md`, `models/COVERAGE.md`, `models/PROGRESS.md`,
   and `models/SPEC_GAPS.md`.
+
+## 2026-12-20: NUL stays its own architecture
+
+Decided by the project owner. NUL-ISA remains the instruction set of all NUL cores. ARM, x86, RISC-V and other architectures are studied as references, and their good ideas are re-designed into NUL. No second hardware decoder is planned. Cross-checking against RISC-V in QEMU stays as a verification tool. This replaces the open question about adopting a RISC-V subset as the mainline ISA. See `architecture/NUL_SOC.md`.

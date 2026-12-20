@@ -146,19 +146,18 @@ This table is a design lesson list drawn from public architecture literature and
 | Hardware memory safety (capabilities) | Removes a class of bugs | Pointer size and ecosystem cost | Research option, not a promise |
 | Always-on hardware monitors and ECC | Catches faults early | Area cost | Required; ECC and fault bus are in the base design |
 
-## 5. Working with RISC-V
+## 5. NUL is its own architecture
 
-RISC-V is an open instruction set maintained by a standards body, with many cores, tools and operating systems. It is a good thing to learn from and to remain compatible with.
+Decision (project owner, 2026-12-20): NUL does not adopt another instruction set as its base. ARM, x86, RISC-V and others are **references**: NUL studies what each got right and wrong, then designs its own ISA, microarchitecture and power system. NUL-ISA stays the instruction set of every NUL core.
 
-Three ways NUL can relate to it, to be decided in the decision log:
+What that means in practice:
 
-1. **Run RISC-V binaries on NUL cores** by implementing a standard 32-bit profile in the NUL-P and NUL-mini decoders next to NUL-ISA. Benefit: the existing software ecosystem works on day one. Cost: two decoders, and the extra instructions need their own checks.
-2. **Translate in tools only**, as the repository does today: NUL-ISA programs are cross-checked in QEMU after translation to RISC-V ([how](NUL_ASSEMBLER.md)). Benefit: no hardware cost. Cost: no RISC-V binaries run on NUL.
-3. **Adopt RISC-V as the base** and put NUL's contributions (power manager, fault handling, hardware loops, tile instructions) in as custom extensions. Benefit: tools and software for free. Cost: NUL-ISA's own encodings are given up and the custom opcode space is limited.
+- **Take ideas, not encodings.** RISC-V: a small fixed base with named optional extensions, vector-length-agnostic vectors, protection regions. ARM: heterogeneous cores and fine-grained power states. x86: decades of lessons about compatibility and what happens when decode grows. Each is in the table above, with NUL's own answer.
+- **No second decoder.** Running other instruction sets in hardware costs area and verification for every core. NUL does not plan it.
+- **Software for other targets is a tools problem.** The assembler and cross-check translator already convert NUL-ISA programs to RISC-V for QEMU testing ([how](NUL_ASSEMBLER.md)). A compiler back end for NUL-ISA, and later a translator from other binaries, are tool work and are on the roadmap.
+- **Learn from compatibility failures.** NUL fixes named profiles so a binary either runs on a core or is rejected, and versions the ISA from the start.
+- **Keep checking against others.** Cross-checking against an independent machine (QEMU) stays part of every ISA change, because it catches mistakes the author cannot see.
 
-Current recommendation: keep option 2 for now, move to option 1 for NUL-mini first because it is the smallest core, and revisit option 3 once NUL-ISA has a compiler back end that shows whether its extra instructions pay for themselves. The decision is the project owner's, not made yet.
-
-Where RISC-V ideas already shape NUL: a small fixed base, optional named extensions, vector-length-agnostic vectors, physical memory protection regions and platform-level interrupt control.
 
 ## 6. Build order
 

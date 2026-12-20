@@ -25,8 +25,8 @@
 <tr><td>Dense-only tensor arrays</td><td>Irregular work stays on vector and cores</td></tr></tbody></table></div></div>
 </div></section>
 
-<section><div class="wrap"><h2>Working with RISC-V</h2>
-<p>RISC-V is an open standard with a large ecosystem, and NUL aims to stay close to it. The plan sets out three options: translate in tools only (what exists now), run a standard RISC-V profile on NUL cores next to NUL-ISA, or adopt RISC-V as the base and add NUL's features as custom extensions. The recommendation is to start with a RISC-V profile on the smallest core. The project owner has not decided yet.</p></div></section>
+<section><div class="wrap"><h2>NUL is its own architecture</h2>
+<p>ARM, x86, RISC-V and others are references, not foundations. NUL studies what each did well and badly, then builds its own instruction set, cores and power system. NUL-ISA stays the instruction set of every NUL core. Programs for other targets are handled by tools: the assembler already translates NUL programs to RISC-V so QEMU can check them independently.</p></div></section>
 
 <section><div class="wrap"><h2>What is not claimed</h2>
 <p>There is no performance, power or efficiency number for NXS-1. Area and clock for graphics and tensor blocks are unknown until they are synthesized. The first chip anyone can fabricate on an open shuttle will be a small part of this plan: real cores, the cluster and one tensor tile.</p></div></section>

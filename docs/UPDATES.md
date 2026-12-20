@@ -140,3 +140,8 @@ Fabricated, Measured. Nothing here is Fabricated or Measured.
 - Added `docs/architecture/NUL_SOC.md`: control cluster, performance cluster with vector unit, graphics, tensor tiles, cache, memory, NoC, power domains, security, debug, and a build order. All Specified; nothing new implemented.
 - Added a take/avoid/answer table of public architecture lessons. It is a design list, not a measured comparison against any product.
 - Added three ways to relate NUL to RISC-V. Recommendation: keep translation-only now, move NUL-mini to a RISC-V profile next; the decision stays open.
+
+## 2026-12-20 (later): docs index links, own-architecture decision
+
+- Fixed the Documentation index: its links were relative to the page directory, so on Vercel (clean URLs, page served at `/docs`) every document link resolved to the site root and returned 404. They are now root-based. Re-checked all 2,517 links in all pages with a script that mimics clean-URL resolution: 0 broken.
+- Recorded the decision that NUL stays its own architecture (RISC-V and others as references only). NUL_SOC section 5 rewritten.
