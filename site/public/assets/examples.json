@@ -1,0 +1,79 @@
+[
+ {
+  "id": "sum",
+  "title": "Sum 1 to 10",
+  "level": "Easy",
+  "about": "Adds the numbers 1 to 10 with an ordinary loop. The answer, 55, ends up in r2.",
+  "source": "; sum of 1..10 with an ordinary counting loop\n    li   r1, 10          ; counter\n    li   r2, 0           ; running total\nagain:\n    add  r2, r2, r1\n    dec  r1\n    bnez r1, again\n    hlt\n"
+ },
+ {
+  "id": "sum_hw",
+  "title": "Sum 1 to 10, hardware loop",
+  "level": "Easy",
+  "about": "The same sum, but the loop instruction repeats the body with no counting or branch instructions. Compare the instruction counts.",
+  "source": "; sum of 1..10 using a hardware loop\n    li   r1, 10          ; repeat count\n    li   r3, 1           ; next number to add\n    li   r2, 0           ; running total\n    loop0 r1, done       ; repeat the body below r1 times\n    add  r2, r2, r3\n    inc  r3\ndone:\n    hlt\n"
+ },
+ {
+  "id": "memsum",
+  "title": "Store and load",
+  "level": "Easy",
+  "about": "Writes four words to RAM with post-increment stores, reads them back and adds them. The total, 100, is stored in RAM.",
+  "source": "; write 10, 20, 30, 40 to RAM, then add them up by reading back\n    li   r1, DATA_BASE\n    li   r4, 4\n    li   r3, 10\n    mov  r5, r1\n    loop0 r4, stored\n    swp  r3, [r5], 4\n    addi r3, r3, 10\nstored:\n    li   r6, 0\n    li   r4, 4\n    mov  r5, r1\n    loop0 r4, summed\n    lwp  r7, [r5], 4\n    add  r6, r6, r7\nsummed:\n    sw   r6, [r1, 64]\n    hlt\n"
+ },
+ {
+  "id": "fib",
+  "title": "Fibonacci numbers",
+  "level": "Easy",
+  "about": "First 20 Fibonacci numbers written to RAM with post-increment stores.",
+  "source": "; first 20 Fibonacci numbers using post-increment stores\nli r1, 0x80010000\nli r2, 0\nli r3, 1\nli r4, 20\nloop:\nswp r2, [r1], 4\nadd r5, r2, r3\nmov r2, r3\nmov r3, r5\naddi r4, r4, -1\ncbnz r4, loop\nhlt\n"
+ },
+ {
+  "id": "bits",
+  "title": "Bit tricks",
+  "level": "Medium",
+  "about": "Count leading zeros, trailing zeros, set bits, byte swap and bit-field extraction over 8 constants.",
+  "source": "; bit-manipulation ops over 8 constants: clz ctz popcnt bswap ubfx sbfx sextb sexth\nli r1, 0x80010000\nli r2, 0x0\nclz r3, r2\nsw r3, [r1, 0]\nctz r3, r2\nsw r3, [r1, 4]\npopcnt r3, r2\nsw r3, [r1, 8]\nbswap r3, r2\nsw r3, [r1, 12]\nubfx r3, r2, 4, 8\nsw r3, [r1, 16]\nsbfx r3, r2, 8, 12\nsw r3, [r1, 20]\nsextb r3, r2\nsw r3, [r1, 24]\nsexth r3, r2\nsw r3, [r1, 28]\nli r2, 0x1\nclz r3, r2\nsw r3, [r1, 32]\nctz r3, r2\nsw r3, [r1, 36]\npopcnt r3, r2\nsw r3, [r1, 40]\nbswap r3, r2\nsw r3, [r1, 44]\nubfx r3, r2, 4, 8\nsw r3, [r1, 48]\nsbfx r3, r2, 8, 12\nsw r3, [r1, 52]\nsextb r3, r2\nsw r3, [r1, 56]\nsexth r3, r2\nsw r3, [r1, 60]\nli r2, 0x80000000\nclz r3, r2\nsw r3, [r1, 64]\nctz r3, r2\nsw r3, [r1, 68]\npopcnt r3, r2\nsw r3, [r1, 72]\nbswap r3, r2\nsw r3, [r1, 76]\nubfx r3, r2, 4, 8\nsw r3, [r1, 80]\nsbfx r3, r2, 8, 12\nsw r3, [r1, 84]\nsextb r3, r2\nsw r3, [r1, 88]\nsexth r3, r2\nsw r3, [r1, 92]\nli r2, 0xf0f0f0f0\nclz r3, r2\nsw r3, [r1, 96]\nctz r3, r2\nsw r3, [r1, 100]\npopcnt r3, r2\nsw r3, [r1, 104]\nbswap r3, r2\nsw r3, [r1, 108]\nubfx r3, r2, 4, 8\nsw r3, [r1, 112]\nsbfx r3, r2, 8, 12\nsw r3, [r1, 116]\nsextb r3, r2\nsw r3, [r1, 120]\nsexth r3, r2\nsw r3, [r1, 124]\nli r2, 0xff00ff\nclz r3, r2\nsw r3, [r1, 128]\nctz r3, r2\nsw r3, [r1, 132]\npopcnt r3, r2\nsw r3, [r1, 136]\nbswap r3, r2\nsw r3, [r1, 140]\nubfx r3, r2, 4, 8\nsw r3, [r1, 144]\nsbfx r3, r2, 8, 12\nsw r3, [r1, 148]\nsextb r3, r2\nsw r3, [r1, 152]\nsexth r3, r2\nsw r3, [r1, 156]\nli r2, 0x12345678\nclz r3, r2\nsw r3, [r1, 160]\nctz r3, r2\nsw r3, [r1, 164]\npopcnt r3, r2\nsw r3, [r1, 168]\nbswap r3, r2\nsw r3, [r1, 172]\nubfx r3, r2, 4, 8\nsw r3, [r1, 176]\nsbfx r3, r2, 8, 12\nsw r3, [r1, 180]\nsextb r3, r2\nsw r3, [r1, 184]\nsexth r3, r2\nsw r3, [r1, 188]\nli r2, 0xffffffff\nclz r3, r2\nsw r3, [r1, 192]\nctz r3, r2\nsw r3, [r1, 196]\npopcnt r3, r2\nsw r3, [r1, 200]\nbswap r3, r2\nsw r3, [r1, 204]\nubfx r3, r2, 4, 8\nsw r3, [r1, 208]\nsbfx r3, r2, 8, 12\nsw r3, [r1, 212]\nsextb r3, r2\nsw r3, [r1, 216]\nsexth r3, r2\nsw r3, [r1, 220]\nli r2, 0xa500\nclz r3, r2\nsw r3, [r1, 224]\nctz r3, r2\nsw r3, [r1, 228]\npopcnt r3, r2\nsw r3, [r1, 232]\nbswap r3, r2\nsw r3, [r1, 236]\nubfx r3, r2, 4, 8\nsw r3, [r1, 240]\nsbfx r3, r2, 8, 12\nsw r3, [r1, 244]\nsextb r3, r2\nsw r3, [r1, 248]\nsexth r3, r2\nsw r3, [r1, 252]\nhlt\n"
+ },
+ {
+  "id": "loops_nested",
+  "title": "Nested hardware loops",
+  "level": "Medium",
+  "about": "A zero count skips the body, and two loops end at the same place (3 by 4 iterations).",
+  "source": "; hardware loop corner cases: a zero count skips the body; two loops that end at the same place (3 x 4 iterations)\n    li   r1, DATA_BASE\n    li   r7, 0\n    li   r3, 0\n    loop0 r3, skipped\n    addi r7, r7, 1\nskipped:\n    li   r5, 0\n    li   r6, 0\n    li   r3, 3\n    li   r4, 4\n    loop0 r3, outer_end\n    loop1 r4, inner_end\n    addi r5, r5, 1\n    add  r6, r6, r5\ninner_end:\nouter_end:\n    sw   r5, [r1, 0]\n    sw   r7, [r1, 4]\n    sw   r6, [r1, 8]\n    hlt\n"
+ },
+ {
+  "id": "calls",
+  "title": "Recursive factorial",
+  "level": "Medium",
+  "about": "Function calls with bl and ret, a stack in RAM, and post-index push.",
+  "source": "; recursive factorial using bl / ret, a stack in RAM, and post-index push\nli r1, 0x80010000\nli sp, 0x80010100\nli r2, 10\nbl fact\nsw r3, [r1, 0]\nhlt\nfact:\nli r4, 2\nblt r2, r4, base\nswp lr, [sp], -4\nswp r2, [sp], -4\naddi r2, r2, -1\nbl fact\naddi sp, sp, 4\nlw r2, [sp, 0]\naddi sp, sp, 4\nlw lr, [sp, 0]\nmul r3, r3, r2\nret\nbase:\nli r3, 1\nret\n"
+ },
+ {
+  "id": "dot",
+  "title": "Dot product with sdot4",
+  "level": "Advanced",
+  "about": "int8 dot product of 64 pairs; one instruction does four multiply-adds.",
+  "source": "; int8 dot product of 64 element pairs with sdot4 (4 MACs per instruction)\nli r1, 0x80010000\nli r2, 0x0F1E2D3C\nli r3, 0x80FF7F01\nli r4, 16\nmov r5, r1\naddi r15, r1, 64\nfill:\nswp r3, [r5], 4\nadd r6, r0, r3, ror 8\nswp r6, [r15], 4\nadd r3, r3, r2\naddi r4, r4, -1\ncbnz r4, fill\nli r7, 0\nmov r5, r1\naddi r15, r1, 64\nli r4, 16\ndot:\nlwp r8, [r5], 4\nlwp r9, [r15], 4\nsdot4 r7, r8, r9, r7\naddi r4, r4, -1\ncbnz r4, dot\nsw r7, [r1, 128]\nhlt\n"
+ },
+ {
+  "id": "dot_hw",
+  "title": "Dot product, hardware loops",
+  "level": "Advanced",
+  "about": "The same dot product with loops that remove the counter and branch from every pass.",
+  "source": "; int8 dot product of 64 element pairs with sdot4; hardware loops remove the counter and branch from every iteration\n    li   r1, DATA_BASE\n    li   r2, 0x0F1E2D3C\n    li   r3, 0x80FF7F01\n    li   r4, 16\n    mov  r5, r1\n    addi r15, r1, 64\n    loop0 r4, fill_end\n    swp  r3, [r5], 4\n    add  r6, r0, r3, ror 8\n    swp  r6, [r15], 4\n    add  r3, r3, r2\nfill_end:\n    li   r7, 0\n    mov  r5, r1\n    addi r15, r1, 64\n    li   r4, 16\n    loop0 r4, dot_end\n    lwp  r8, [r5], 4\n    lwp  r9, [r15], 4\n    sdot4 r7, r8, r9, r7\ndot_end:\n    sw   r7, [r1, 128]\n    hlt\n"
+ },
+ {
+  "id": "bsort",
+  "title": "Bubble sort",
+  "level": "Advanced",
+  "about": "Sorts 16 bytes with scaled-index loads and a branchless compare-exchange (csel).",
+  "source": "; bubble sort of 16 bytes using scaled-index loads/stores and branchless compare-exchange (csel)\nli r1, 0x80010000\nli r2, 1\nli r3, 16\nmov r4, r1\ninit:\naddi r2, r2, 37\nxori r2, r2, 0x55\nandi r2, r2, 0xFF\nswp r2, [r4], 4\naddi r3, r3, -1\ncbnz r3, init\nli r6, 15\nouter:\nli r3, 0\ninner:\nlwx r8, [r1, r3, lsl 2]\naddi r9, r3, 1\nlwx r10, [r1, r9, lsl 2]\nslt r11, r10, r8\ncsel r12, r10, r8, r11\ncsel r13, r8, r10, r11\nswx r12, [r1, r3, lsl 2]\nswx r13, [r1, r9, lsl 2]\nmov r3, r9\naddi r14, r3, -15\ncbnz r14, inner\naddi r6, r6, -1\ncbnz r6, outer\nhlt\n"
+ },
+ {
+  "id": "matmul_hw",
+  "title": "4 by 4 matrix multiply",
+  "level": "Advanced",
+  "about": "Inner loop on loop1, middle loop on loop0, outer loop an ordinary branch loop.",
+  "source": "; 4x4 integer matrix multiply: the k loop uses loop1 (inner) and the j loop uses loop0 (outer); i stays an ordinary branch loop\n    li   r1, DATA_BASE\n    li   r2, 0\n    li   r10, 3\n    li   r11, 5\n    li   r3, 16\n    loop0 r3, fill_end\n    mul  r4, r2, r10\n    addi r4, r4, -7\n    swx  r4, [r1, r2, lsl 2]\n    mul  r5, r2, r11\n    xori r5, r5, 9\n    addi r6, r2, 16\n    swx  r5, [r1, r6, lsl 2]\n    addi r2, r2, 1\nfill_end:\n    li   r2, 0\n    li   r12, 4\nloop_i:\n    li   r3, 0\n    li   r13, 4\n    loop0 r13, j_end\n    li   r7, 0\n    li   r4, 0\n    li   r14, 4\n    loop1 r14, k_end\n    add  r5, r4, r2, lsl 2\n    lwx  r8, [r1, r5, lsl 2]\n    add  r6, r3, r4, lsl 2\n    addi r6, r6, 16\n    lwx  r9, [r1, r6, lsl 2]\n    madd r7, r8, r9, r7\n    addi r4, r4, 1\nk_end:\n    add  r5, r3, r2, lsl 2\n    addi r5, r5, 32\n    swx  r7, [r1, r5, lsl 2]\n    addi r3, r3, 1\nj_end:\n    addi r2, r2, 1\n    bne  r2, r12, loop_i\n    hlt\n"
+ }
+]

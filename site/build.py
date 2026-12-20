@@ -9,7 +9,7 @@ REPO = "https://github.com/DoguparthiAakash/Nul_Arch"
 MARK = '<svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg>'
 import pathlib as _pl
 HERE_FRAG = str(_pl.Path(__file__).parent/"frag")+"/"
-NAV = [("Overview","index"),("How it works","how-it-works"),("Architecture","architecture"),("SoC","soc"),("Deep dives","deep-dives"),("ISA","isa"),("Assembler","assembler"),("Resilience","resilience"),("Silicon","silicon"),("Materials","materials"),("Research","research"),("Docs","docs/index"),("Contribute","contribute")]
+NAV = [("Overview","index"),("How it works","how-it-works"),("Architecture","architecture"),("SoC","soc"),("Deep dives","deep-dives"),("ISA","isa"),("Assembler","assembler"),("Simulator","simulator"),("Resilience","resilience"),("Silicon","silicon"),("Materials","materials"),("Research","research"),("Docs","docs/index"),("Contribute","contribute")]
 
 def shell(title, rel, body, desc="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."):
     depth = rel.count("/"); pre = "../"*depth
@@ -140,6 +140,7 @@ isa = f'''
 <div class="callout">Hand-written NUL against compiler output is not a fair comparison, and instruction count is not speed. The only clear win is <code>sdot4</code>. Treat the table as a sanity check.</div>
 <p><a href="docs/architecture/NUL_ISA.html">Read the full ISA reference</a> or the <a href="docs/PROGRAMMERS_GUIDE.html">programmer's guide</a>.</p></div></section>'''
 write("soc", shell("NXS-1 system on chip: NUL", "soc", open(HERE_FRAG+"soc.html").read()))
+write("simulator", shell("Chip simulator: NUL", "simulator", open(HERE_FRAG+"simulator.html").read()))
 write("assembler", shell("The NUL assembler", "assembler", open(HERE_FRAG+"assembler.html").read()))
 write("isa", shell("NUL-ISA: instruction set", "isa", isa))
 

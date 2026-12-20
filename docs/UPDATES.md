@@ -145,3 +145,9 @@ Fabricated, Measured. Nothing here is Fabricated or Measured.
 
 - Fixed the Documentation index: its links were relative to the page directory, so on Vercel (clean URLs, page served at `/docs`) every document link resolved to the site root and returned 404. They are now root-based. Re-checked all 2,517 links in all pages with a script that mimics clean-URL resolution: 0 broken.
 - Recorded the decision that NUL stays its own architecture (RISC-V and others as references only). NUL_SOC section 5 rewritten.
+
+## 2026-12-20 (later): browser chip simulator
+
+- Added `site/public/assets/nulcore.js` (NUL-ISA assembler, disassembler and instruction-accurate simulator in JavaScript), `sim.js` (viewer) and the Simulator page. The viewer shows an illustrative floorplan of a NUL-ISA core in layout-viewer style with blocks, wires and registers lighting up as each instruction runs, plus listing, trace, memory and editor panels, step-back, phase stepping and a relative energy counter. Modeled on the features of the public visual6502 JSSim page (layout view, half-step stepping, trace table, memory highlight), none of its code or data.
+- The floorplan is a drawing of the architecture. It is not the NXD-0 GDS, and no NUL-ISA core exists in RTL. Phases inside an instruction are a teaching animation.
+- `python3 site/test_nulcore.py` runs all 10 repository programs (plain and optimized) and 11 page examples through both simulators and requires identical registers, memory, instruction count, taken branches, loop-backs and energy, and identical machine words from both assemblers where no macros are used. Two deliberate bugs (loop count, clz) were caught.

@@ -18,4 +18,5 @@ echo "== NUL-PHM power/health manager"; iverilog -g2012 -o /tmp/phm.vvp rtl/nul_
 echo "== NUL-PHM hysteresis and thermal"; iverilog -g2012 -o /tmp/ph2.vvp rtl/nul_phm.v rtl/tb/tb_nul_phm_hyst.v && vvp /tmp/ph2.vvp | grep -E "PASS|FAIL"
 echo "== NUL-cluster (core loss, demand-driven power)"; iverilog -g2012 -o /tmp/cl.vvp rtl/nul_phm.v rtl/nulmini.v rtl/nul_cluster.v rtl/tb/tb_nul_cluster.v && vvp /tmp/cl.vvp | grep -E "PASS|FAIL"
 echo "== NUL assembler tests and NUL-ISA cross-check against QEMU"; python3 isa/test_nulasm.py | tail -1; python3 isa/cosim.py | tail -1
+echo "== browser simulator (JS) against the Python simulator"; python3 site/test_nulcore.py | tail -1
 echo "== architecture docs"; python3 tools/gen_arch_docs.py
