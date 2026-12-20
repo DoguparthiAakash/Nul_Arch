@@ -1,0 +1,175 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Platform Specification: NXS-1: NUL reference</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../favicon.ico" sizes="any"><link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32"><link rel="icon" href="../icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../index.html">Overview</a><a href="../how-it-works.html">How it works</a><a href="../architecture.html">Architecture</a><a href="../soc.html">SoC</a><a href="../deep-dives.html">Deep dives</a><a href="../isa.html">ISA</a><a href="../assembler.html">Assembler</a><a href="../simulator.html">Simulator</a><a href="../resilience.html">Resilience</a><a href="../silicon.html">Silicon</a><a href="../materials.html">Materials</a><a href="../research.html">Research</a><a href="../reference.html">Reference</a><a href="../docs/index.html">Docs</a><a href="../contribute.html">Contribute</a></nav></div></header>
+<style>.ref .meta{display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--mut);font-size:14px;margin:6px 0 18px}
+.badge{font-weight:600;font-size:13px;padding:1px 10px;border-radius:12px;border:1px solid}.Ratified{color:#0a6b3a;border-color:#0a6b3a;background:#e4f3e9}.Unratified{color:#8a5a00;border-color:#8a5a00;background:#fdf0d5}.Informative{color:#44506a;border-color:#44506a;background:#eceff4}
+.ref figure{margin:18px 0}.ref figure img{max-width:100%;height:auto;border:1px solid var(--line,#c9d3e6);border-radius:6px;background:#fff}.ref figcaption{font-size:13px;color:var(--mut);margin-top:4px}
+.ref .dl{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 16px}.ref .side{font-size:14px;border-left:3px solid var(--blue,#003AAB);padding-left:14px;margin:0 0 20px}</style>
+<section class="ref"><div class="wrap" style="max-width:900px"><p style="font-size:14px"><a href="../reference.html">Reference manual</a> &rsaquo; Platforms</p>
+<h1 style="font-size:clamp(28px,4vw,40px);max-width:none">Platform Specification: NXS-1</h1>
+<div class="meta"><span><span class="badge Unratified">Unratified</span></span><span>ID NUL-PLAT-NXS1</span><span>Version 0.0.1</span><span>Edition 2026-12-20</span></div>
+<div class="dl"><a class="btn" href="pdf/NUL-Platform-NXS-1.pdf" download>Download PDF</a><a class="btn alt" href="https://github.com/DoguparthiAakash/Nul_Arch/blob/main/docs/reference/platform_nxs1.md">Source on GitHub</a></div>
+<p class="side">The PDF has the same content as this page.</p>
+<details style="margin:0 0 18px"><summary><b>Contents</b></summary><ol><li><a href="#overview">Overview</a></li><li><a href="#required-blocks-and-profiles">Required blocks and profiles</a></li><li><a href="#memory-map-proposed">Memory map (proposed)</a></li><li><a href="#power-domains">Power domains</a></li><li><a href="#build-order">Build order</a></li><li><a href="#not-claimed">Not claimed</a></li><li><a href="#revision-history">Revision history</a></li></ol></details>
+<p><strong>Status:</strong> Unratified draft 0.0.1. A plan, not a design. Nothing here has been built except the power manager and the small cores that already exist.</p>
+<h2 id="overview">Overview</h2>
+<p><figure><img alt="NXS-1 block diagram" src="diagrams/nxs1_soc.svg"><figcaption>NXS-1 block diagram</figcaption></figure></p>
+<p>NXS-1 is the first full-system design in the NUL-X family: control cores, performance cores with vector, graphics, tensor tiles, caches, memory, security, debug and I/O, around the NUL power and fault architecture. The <a href="/docs/architecture/NUL_SOC.html">SoC plan</a> gives the reasoning and the lessons drawn from other architecture families.</p>
+<h2 id="required-blocks-and-profiles">Required blocks and profiles</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Block</th>
+<th>Profile or spec</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NUL-mini x2</td>
+<td>NUL-C1</td>
+<td>Unratified</td>
+</tr>
+<tr>
+<td>NUL-P cluster x4</td>
+<td>NUL-A1</td>
+<td>Unratified</td>
+</tr>
+<tr>
+<td>NUL-V</td>
+<td>Extension NUL-V</td>
+<td>Unratified</td>
+</tr>
+<tr>
+<td>NUL-G</td>
+<td>Not specified yet</td>
+<td>Planned</td>
+</tr>
+<tr>
+<td>NUL-T tiles</td>
+<td>Extension NUL-T</td>
+<td>Unratified</td>
+</tr>
+<tr>
+<td>Shared cache, memory controller, DMA</td>
+<td><a href="NUL-Memory-System-and-Caches.html">Memory System</a></td>
+<td>Unratified</td>
+</tr>
+<tr>
+<td>Network on chip</td>
+<td><a href="NUL-NoC-and-Accelerators.html">NoC and Accelerators</a></td>
+<td>Unratified</td>
+</tr>
+<tr>
+<td>Always-on island, power manager</td>
+<td><a href="NUL-Power-and-Health-Management.html">Power and Health Management</a></td>
+<td>PHM interface Ratified</td>
+</tr>
+<tr>
+<td>Security</td>
+<td><a href="NUL-Security-Architecture.html">Security Architecture</a></td>
+<td>Unratified</td>
+</tr>
+<tr>
+<td>Debug and trace</td>
+<td><a href="NUL-Debug-and-Trace.html">Debug and Trace</a></td>
+<td>Unratified</td>
+</tr>
+<tr>
+<td>RAS</td>
+<td><a href="NUL-RAS.html">RAS</a></td>
+<td>Unratified</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="memory-map-proposed">Memory map (proposed)</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Region</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0x0000_0000</td>
+<td>Boot ROM and always-on retention RAM</td>
+</tr>
+<tr>
+<td>0x1000_0000</td>
+<td>Device registers: power manager, interrupt controller, timers, UART, GPIO</td>
+</tr>
+<tr>
+<td>0x2000_0000</td>
+<td>Accelerator scratchpads and descriptors</td>
+</tr>
+<tr>
+<td>0x8000_0000</td>
+<td>Main memory. Programs load at 0x8000_0000 and data at 0x8001_0000, as in the simulators</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="power-domains">Power domains</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Domain</th>
+<th>States</th>
+<th>Owner</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Always-on island</td>
+<td>Always on</td>
+<td>Chip</td>
+</tr>
+<tr>
+<td>NUL-mini pair</td>
+<td>on, retention, off</td>
+<td>Power manager</td>
+</tr>
+<tr>
+<td>Each NUL-P core</td>
+<td>on, off, failed</td>
+<td>Power manager (per-core state machine, already specified)</td>
+</tr>
+<tr>
+<td>Vector, graphics, each tensor tile</td>
+<td>on, off, failed</td>
+<td>Power manager</td>
+</tr>
+<tr>
+<td>Cache ways</td>
+<td>on, off</td>
+<td>Power manager after write-back</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="build-order">Build order</h2>
+<p>The ordered plan with evidence for each step is in the SoC plan. The smallest useful first chip is real cores, the cluster and one tensor tile.</p>
+<h2 id="not-claimed">Not claimed</h2>
+<p>No performance, power or area number exists for NXS-1.</p>
+<h2 id="revision-history">Revision history</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Version</th>
+<th>Date</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0.0.1</td>
+<td>2026-12-20</td>
+<td>First draft.</td>
+</tr>
+</tbody>
+</table></div>
+<hr><p style="font-size:14px">Other documents in this category: <a href="NUL-Platform-NXD-0.html">Platform Specification: NXD-0</a></p></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../verification.html">verification page</a>.</div>
+<div><a href="../verification.html">Verification</a><br><a href="../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

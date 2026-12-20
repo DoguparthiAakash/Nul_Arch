@@ -1,0 +1,171 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Specification Process and Conventions: NUL reference</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../favicon.ico" sizes="any"><link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32"><link rel="icon" href="../icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../index.html">Overview</a><a href="../how-it-works.html">How it works</a><a href="../architecture.html">Architecture</a><a href="../soc.html">SoC</a><a href="../deep-dives.html">Deep dives</a><a href="../isa.html">ISA</a><a href="../assembler.html">Assembler</a><a href="../simulator.html">Simulator</a><a href="../resilience.html">Resilience</a><a href="../silicon.html">Silicon</a><a href="../materials.html">Materials</a><a href="../research.html">Research</a><a href="../reference.html">Reference</a><a href="../docs/index.html">Docs</a><a href="../contribute.html">Contribute</a></nav></div></header>
+<style>.ref .meta{display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--mut);font-size:14px;margin:6px 0 18px}
+.badge{font-weight:600;font-size:13px;padding:1px 10px;border-radius:12px;border:1px solid}.Ratified{color:#0a6b3a;border-color:#0a6b3a;background:#e4f3e9}.Unratified{color:#8a5a00;border-color:#8a5a00;background:#fdf0d5}.Informative{color:#44506a;border-color:#44506a;background:#eceff4}
+.ref figure{margin:18px 0}.ref figure img{max-width:100%;height:auto;border:1px solid var(--line,#c9d3e6);border-radius:6px;background:#fff}.ref figcaption{font-size:13px;color:var(--mut);margin-top:4px}
+.ref .dl{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 16px}.ref .side{font-size:14px;border-left:3px solid var(--blue,#003AAB);padding-left:14px;margin:0 0 20px}</style>
+<section class="ref"><div class="wrap" style="max-width:900px"><p style="font-size:14px"><a href="../reference.html">Reference manual</a> &rsaquo; Core Architecture</p>
+<h1 style="font-size:clamp(28px,4vw,40px);max-width:none">Specification Process and Conventions</h1>
+<div class="meta"><span><span class="badge Ratified">Ratified</span></span><span>ID NUL-PROC</span><span>Version 0.1</span><span>Edition 2026-12-20</span></div>
+<div class="dl"><a class="btn" href="pdf/NUL-Specification-Process.pdf" download>Download PDF</a><a class="btn alt" href="https://github.com/DoguparthiAakash/Nul_Arch/blob/main/docs/reference/spec_process.md">Source on GitHub</a></div>
+<p class="side">The PDF has the same content as this page.</p>
+<details style="margin:0 0 18px"><summary><b>Contents</b></summary><ol><li><a href="#1-what-each-method-contributes">1. What each method contributes</a></li><li><a href="#2-document-types">2. Document types</a></li><li><a href="#3-normative-language-and-rule-numbers">3. Normative language and rule numbers</a></li><li><a href="#4-lifecycle-and-statuses">4. Lifecycle and statuses</a></li><li><a href="#5-versioning">5. Versioning</a></li><li><a href="#6-instruction-entry-template">6. Instruction entry template</a></li><li><a href="#7-evidence-labels">7. Evidence labels</a></li><li><a href="#8-revision-history">8. Revision history</a></li></ol></details>
+<p>How NUL specifications are written, numbered, versioned and approved. The structure follows methods from the major architectures: the layered volumes and ratification states of the open RISC-V documentation, the instruction-by-instruction reference pages and numbered rules of the ARM architecture reference manuals, and the three-volume split (basic architecture, instruction reference, system programming) of the x86 software developer manuals. NUL takes the method, not the content.</p>
+<p><strong>Status:</strong> Ratified, version 0.1.</p>
+<h2 id="1-what-each-method-contributes">1. What each method contributes</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Good practice NUL keeps</th>
+<th>What NUL does about its weak point</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RISC-V documentation</td>
+<td>Small base plus named extensions; <strong>profiles</strong> that name sets of extensions; <strong>platform</strong> specifications; ratification states; categories: core architecture, profiles, platforms, system architecture, debug trace and RAS, platform software, application enablement</td>
+<td>Extensions can fragment. NUL ties each extension to a profile before ratifying it</td>
+</tr>
+<tr>
+<td>ARM architecture reference manuals</td>
+<td>Numbered rules; pseudocode for every operation; defined behavior for reserved and unpredictable cases; revision letters; strict backward compatibility</td>
+<td>Very large documents. NUL keeps each document short and generated where it can be</td>
+</tr>
+<tr>
+<td>x86 developer manuals</td>
+<td>One instruction per page with opcode, description, operation, flags and exceptions; a separate volume for system programming; long compatibility record</td>
+<td>Decades of accumulated modes. NUL defines no legacy modes and versions the ISA from the start</td>
+</tr>
+<tr>
+<td>NUL</td>
+<td>Evidence labels on every claim; generated reference pages that fail the build if they drift from the code; mutation checks</td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="2-document-types">2. Document types</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Purpose</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Volume</td>
+<td>Defines architecture visible to software</td>
+<td>NUL-ISA Volume 1</td>
+</tr>
+<tr>
+<td>Extension</td>
+<td>An optional feature with its own name and status</td>
+<td>Zlp hardware loops</td>
+</tr>
+<tr>
+<td>Profile</td>
+<td>A named set of required extensions for a class of cores</td>
+<td>NUL-B1</td>
+</tr>
+<tr>
+<td>Platform specification</td>
+<td>What a particular chip provides around the cores</td>
+<td>NXD-0, NXS-1</td>
+</tr>
+<tr>
+<td>System architecture</td>
+<td>Hardware shared by cores: power, memory, security</td>
+<td>Power and Health Management</td>
+</tr>
+<tr>
+<td>Software specification</td>
+<td>Conventions between tools and programs</td>
+<td>ABI, assembler language</td>
+</tr>
+<tr>
+<td>Guide</td>
+<td>Informative, not normative</td>
+<td>Build Your Own Chip</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="3-normative-language-and-rule-numbers">3. Normative language and rule numbers</h2>
+<ul>
+<li><strong>shall / must</strong> means required for conformance. <strong>may</strong> means allowed. <strong>should</strong> means recommended.</li>
+<li>Every normative requirement has an identifier such as <code>R-U-05</code> (volume, then number) so tests, bug reports and revisions can point at it.</li>
+<li>Rules that cover reserved or invalid cases say what the reference model does and what an implementation must do.</li>
+<li>Informative text is marked or sits in rationale sections.</li>
+</ul>
+<h2 id="4-lifecycle-and-statuses">4. Lifecycle and statuses</h2>
+<p><figure><img alt="Specification lifecycle" src="diagrams/spec_lifecycle.svg"><figcaption>Specification lifecycle</figcaption></figure></p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Idea</td>
+<td>Filed as an issue. Not in the manual.</td>
+</tr>
+<tr>
+<td>Unratified</td>
+<td>In the manual as a draft or concept. May change or be withdrawn.</td>
+</tr>
+<tr>
+<td>Candidate</td>
+<td>A reference model and tests exist. Review is open.</td>
+</tr>
+<tr>
+<td>Ratified</td>
+<td>Frozen at a version. Changes need a new version. Conformance tests pass.</td>
+</tr>
+<tr>
+<td>Informative</td>
+<td>Guides and notes; not subject to ratification.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Ratification rules.</strong> A specification is ratified only when all of these hold:</p>
+<ol>
+<li>A reference model exists (the ISA's is <code>isa/nulisa.py</code>).</li>
+<li>A conformance suite exists and the reference model passes it.</li>
+<li>An independent check agrees (for the ISA, QEMU through translation; for hardware blocks, a separate software model).</li>
+<li>At least one deliberate-fault test shows the suite can fail.</li>
+<li>The project owner approves it and records the decision in <code>docs/DECISIONS.md</code>.</li>
+</ol>
+<p><strong>What ratified means here.</strong> Ratified by the NUL project, not by any outside standards body. It is a statement that the project will not change this version silently.</p>
+<h2 id="5-versioning">5. Versioning</h2>
+<p>Versions are <code>major.minor</code> once ratified (0.1 is the first), <code>0.0.n</code> for drafts. A change that could make a correct program wrong is a new major version. A pure addition is a new minor version or a new extension.</p>
+<h2 id="6-instruction-entry-template">6. Instruction entry template</h2>
+<p>Each instruction page has: status, format, opcode, syntax, encoding fields, an example that is assembled by the real assembler, operation in plain pseudocode, notes and reserved cases. The pages are generated by <code>tools/gen_isa_reference.py</code>.</p>
+<h2 id="7-evidence-labels">7. Evidence labels</h2>
+<p>Specified, Modeled, Implemented, Verified, Synthesized, Fabricated, Measured. The definitions are in the <a href="/verification.html">verification page</a>. Nothing is labelled Fabricated or Measured until a chip exists.</p>
+<h2 id="8-revision-history">8. Revision history</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Version</th>
+<th>Date</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0.1</td>
+<td>2026-12-20</td>
+<td>First process document and statuses assigned.</td>
+</tr>
+</tbody>
+</table></div>
+<hr><p style="font-size:14px">Other documents in this category: <a href="NUL-ISA-Unprivileged-Manual.html">NUL-ISA Volume 1: Unprivileged Architecture</a> &middot; <a href="NUL-ISA-Instruction-Reference.html">NUL-ISA Instruction Reference</a> &middot; <a href="NUL-ISA-Privileged-Architecture.html">NUL-ISA Volume 2: Privileged Architecture</a> &middot; <a href="NUL-Extension-Zlp-Hardware-Loops.html">Extension Zlp: Hardware Loops</a> &middot; <a href="NUL-Extension-NUL-V-Vector.html">Extension NUL-V: Vector Operations</a> &middot; <a href="NUL-Extension-NUL-T-Tensor.html">Extension NUL-T: Tensor and Neural Operations</a></p></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../verification.html">verification page</a>.</div>
+<div><a href="../verification.html">Verification</a><br><a href="../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

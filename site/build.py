@@ -9,7 +9,7 @@ REPO = "https://github.com/DoguparthiAakash/Nul_Arch"
 MARK = '<svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg>'
 import pathlib as _pl
 HERE_FRAG = str(_pl.Path(__file__).parent/"frag")+"/"
-NAV = [("Overview","index"),("How it works","how-it-works"),("Architecture","architecture"),("SoC","soc"),("Deep dives","deep-dives"),("ISA","isa"),("Assembler","assembler"),("Simulator","simulator"),("Resilience","resilience"),("Silicon","silicon"),("Materials","materials"),("Research","research"),("Docs","docs/index"),("Contribute","contribute")]
+NAV = [("Overview","index"),("How it works","how-it-works"),("Architecture","architecture"),("SoC","soc"),("Deep dives","deep-dives"),("ISA","isa"),("Assembler","assembler"),("Simulator","simulator"),("Resilience","resilience"),("Silicon","silicon"),("Materials","materials"),("Research","research"),("Reference","reference"),("Docs","docs/index"),("Contribute","contribute")]
 
 def shell(title, rel, body, desc="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."):
     depth = rel.count("/"); pre = "../"*depth
@@ -416,7 +416,7 @@ con = f"""
 write("contribute", shell("Contribute: NUL", "contribute", con))
 
 # ---------------------------------------------------------------- docs (rendered markdown)
-srcs = sorted((repo/"docs").rglob("*.md"))
+srcs = sorted(x for x in (repo/"docs").rglob("*.md") if x.relative_to(repo/"docs").parts[0] != "reference")   # the reference manual is built by refbuild.py
 def title_of(txt, fallback):
     m = re.search(r"^#\s+(.+)$", txt, re.M); return m.group(1).strip() if m else fallback
 def fix_links(html, rel):
@@ -460,6 +460,13 @@ for name, items in SECTIONS:
         if f in d: rows += f'<li><a href="/docs/{f[:-3]}.html">{d[f]}</a><br><span style="color:var(--mut);font-size:15px">{desc}</span></li>'; used.add(f)
     secs += f'<section><div class="wrap"><h2>{name}</h2><ul class="pagelist">{rows}</ul></div></section>'
 rest = "".join(f'<li><a href="/docs/{r[:-3]}.html">{t}</a></li>' for r,t in index_items if r not in used)
-docs_index = f'<div class="hero"><div class="wrap"><h1>Documentation</h1><p class="lede">The full specification set, written as the project goes. Every page carries evidence labels where a claim is made.</p></div></div>{secs}<section><div class="wrap"><h2>Reports, layer views and other pages</h2><ul class="pagelist">{rest}</ul></div></section>'
+docs_index = f'<div class="hero"><div class="wrap"><h1>Documentation</h1><p class="lede">The full specification set, written as the project goes. Every page carries evidence labels where a claim is made.</p><p style="margin-top:16px"><a class="btn" href="/reference.html">Open the reference manual (HTML and PDF)</a></p></div></div>{secs}<section><div class="wrap"><h2>Reports, layer views and other pages</h2><ul class="pagelist">{rest}</ul></div></section>'
 write("docs/index", shell("Documentation: NUL", "docs/index", docs_index))
 print("built", len(index_items), "doc pages + 7 site pages ->", pub)
+
+# ---------------------------------------------------------------- reference manual (web + PDF)
+import sys as _sys
+_sys.path.insert(0, str(here))
+import refbuild
+_n = refbuild.build(shell, write, pub, repo, REPO, make_pdf="--no-pdf" not in _sys.argv)
+print("reference documents:", _n)

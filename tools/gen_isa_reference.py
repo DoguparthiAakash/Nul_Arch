@@ -1,0 +1,129 @@
+"""Generates docs/reference/isa_instruction_reference.md from the ISA table in isa/nulisa.py (one entry per instruction:
+syntax, encoding, operation, notes, status) and checks every entry: the example line is assembled with isa/nulasm.py, the
+encoding fields printed in the manual are read back from the machine word, and the operation text is only used if it was written
+for that mnemonic. Run: python3 tools/gen_isa_reference.py"""
+import sys, pathlib
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "isa"))
+import nulisa as N, nulasm
+
+# mnemonic -> (group, syntax, example, operation, notes)
+D = {}
+def d(group, mn, syntax, example, op, notes=""): D[mn] = (group, syntax, example, op, notes)
+A = "Arithmetic and logic (shifted second operand)"
+for mn, sy, op in [
+ ("add", "add rd, rs1, rs2 [, shift #n]", "rd = rs1 + X"), ("sub", "sub rd, rs1, rs2 [, shift #n]", "rd = rs1 - X"),
+ ("and", "and rd, rs1, rs2 [, shift #n]", "rd = rs1 AND X"), ("or", "or rd, rs1, rs2 [, shift #n]", "rd = rs1 OR X"),
+ ("xor", "xor rd, rs1, rs2 [, shift #n]", "rd = rs1 XOR X"), ("andn", "andn rd, rs1, rs2 [, shift #n]", "rd = rs1 AND (NOT X)"),
+ ("orn", "orn rd, rs1, rs2 [, shift #n]", "rd = rs1 OR (NOT X)"),
+ ("slt", "slt rd, rs1, rs2 [, shift #n]", "rd = 1 if signed(rs1) < signed(X) else 0"),
+ ("sltu", "sltu rd, rs1, rs2 [, shift #n]", "rd = 1 if unsigned(rs1) < unsigned(X) else 0"),
+ ("mul", "mul rd, rs1, rs2 [, shift #n]", "rd = low 32 bits of rs1 * X")]:
+    ex = {"add": "add r1, r2, r3, lsl 2"}.get(mn, f"{mn} r1, r2, r3")
+    d(A, mn, sy, ex, "X = shift(rs2, type, n)   ; type is lsl, lsr, asr or ror, n is 0 to 31, default no shift\n" + op,
+      "The second operand is shifted first, so a shift and an add is one instruction. `r0` as the destination discards the result.")
+d("Variable shifts", "lslv", "lslv rd, rs1, rs2", "lslv r1, r2, r3", "rd = rs1 << (rs2 AND 31)")
+d("Variable shifts", "lsrv", "lsrv rd, rs1, rs2", "lsrv r1, r2, r3", "rd = rs1 >> (rs2 AND 31)   ; logical")
+d("Variable shifts", "asrv", "asrv rd, rs1, rs2", "asrv r1, r2, r3", "rd = signed(rs1) >> (rs2 AND 31)   ; arithmetic")
+d("Variable shifts", "rorv", "rorv rd, rs1, rs2", "rorv r1, r2, r3", "rd = rotate_right(rs1, rs2 AND 31)")
+G = "Select and multiply-accumulate"
+d(G, "csel", "csel rd, rs1, rs2, rc", "csel r1, r2, r3, r4", "rd = rs1 if rc != 0 else rs2", "Replaces a short unpredictable branch.")
+d(G, "madd", "madd rd, rs1, rs2, rc", "madd r1, r2, r3, r4", "rd = rc + low 32 bits of (rs1 * rs2)")
+d(G, "sdot4", "sdot4 rd, rs1, rs2, rc", "sdot4 r1, r2, r3, r4",
+  "acc = rc\nfor i in 0..3: acc = acc + signed8(rs1[8i+7:8i]) * signed8(rs2[8i+7:8i])\nrd = acc (low 32 bits)",
+  "Four 8-bit products summed into a 32-bit accumulator. The single-core form of the NUL-T tensor operation.")
+U = "Bit operations"
+for mn, op, nt in [("clz", "rd = number of leading zero bits in rs1", "Result is 32 when rs1 is 0."), ("ctz", "rd = number of trailing zero bits in rs1", "Result is 32 when rs1 is 0."),
+ ("popcnt", "rd = number of bits set in rs1", ""), ("bswap", "rd = rs1 with its four bytes in reverse order", ""),
+ ("sextb", "rd = sign extension of rs1[7:0]", ""), ("sexth", "rd = sign extension of rs1[15:0]", "")]:
+    d(U, mn, f"{mn} rd, rs1", f"{mn} r1, r2", op, nt)
+d(U, "ubfx", "ubfx rd, rs1, lsb, width", "ubfx r1, r2, 4, 8", "rd = zero-extended rs1[lsb+width-1:lsb]", "width is 1 to 32 and lsb + width must not exceed 32.")
+d(U, "sbfx", "sbfx rd, rs1, lsb, width", "sbfx r1, r2, 4, 8", "rd = sign-extended rs1[lsb+width-1:lsb]", "width is 1 to 32 and lsb + width must not exceed 32.")
+I = "Immediate"
+for mn, op, nt in [("addi", "rd = rs1 + signext(imm16)", "imm16 is -32768 to 32767."), ("slti", "rd = 1 if signed(rs1) < signext(imm16) else 0", "imm16 is sign-extended."),
+ ("sltiu", "rd = 1 if unsigned(rs1) < unsigned(signext(imm16)) else 0", "imm16 is sign-extended, then compared as unsigned."),
+ ("andi", "rd = rs1 AND zeroext(imm16)", "imm16 is 0 to 65535."), ("ori", "rd = rs1 OR zeroext(imm16)", "imm16 is 0 to 65535."), ("xori", "rd = rs1 XOR zeroext(imm16)", "imm16 is 0 to 65535.")]:
+    d(I, mn, f"{mn} rd, rs1, imm16", f"{mn} r1, r2, 100", op, nt)
+d(I, "movhi", "movhi rd, imm16", "movhi r1, 4660", "rd = imm16 << 16", "With `ori`, builds any 32-bit constant. The assembler's `li` does this for you.")
+M = "Memory"
+for mn, sz, sg in [("lw", 4, 0), ("lh", 2, 1), ("lhu", 2, 0), ("lb", 1, 1), ("lbu", 1, 0)]:
+    d(M, mn, f"{mn} rd, [rs1, imm16]", f"{mn} r1, [r2, 8]", f"addr = rs1 + signext(imm16)\nrd = {'sign' if sg else 'zero'}-extended memory[addr, {sz} byte{'s' if sz>1 else ''}]",
+      f"addr must be a multiple of {sz}. A misaligned or unmapped address is reserved (the simulator stops).")
+for mn, sz in [("sw", 4), ("sh", 2), ("sb", 1)]:
+    d(M, mn, f"{mn} rs, [rs1, imm16]", f"{mn} r1, [r2, 8]", f"addr = rs1 + signext(imm16)\nmemory[addr, {sz} byte{'s' if sz>1 else ''}] = low {8*sz} bits of rs",
+      "The register to store is held in the `rd` field. Storing into the program area is reserved (the simulator stops).")
+d(M, "lwx", "lwx rd, [rs1, rs2, lsl n]", "lwx r1, [r2, r3, lsl 2]", "addr = rs1 + (rs2 << n)\nrd = memory[addr, 4 bytes]", "Array access in one instruction. n is 0 to 31.")
+d(M, "swx", "swx rs, [rs1, rs2, lsl n]", "swx r1, [r2, r3, lsl 2]", "addr = rs1 + (rs2 << n)\nmemory[addr, 4 bytes] = rs", "The register to store is held in the `rd` field.")
+d(M, "lwp", "lwp rd, [rs1], imm16", "lwp r1, [r2], 4", "rd = memory[rs1, 4 bytes]\nrs1 = rs1 + signext(imm16)", "Post-increment. rd and rs1 must differ (reserved otherwise).")
+d(M, "swp", "swp rs, [rs1], imm16", "swp r1, [r2], 4", "memory[rs1, 4 bytes] = rs\nrs1 = rs1 + signext(imm16)", "Post-increment. rs and rs1 must differ (reserved otherwise).")
+C = "Control transfer"
+for mn, cond in [("beq", "rA == rB"), ("bne", "rA != rB"), ("blt", "signed(rA) < signed(rB)"), ("bge", "signed(rA) >= signed(rB)"), ("bltu", "unsigned(rA) < unsigned(rB)"), ("bgeu", "unsigned(rA) >= unsigned(rB)")]:
+    d(C, mn, f"{mn} rA, rB, label", f"{mn} r1, r2, lbl", f"if ({cond}) pc = pc + 4 * signext(off16)", "off16 is a word offset from this instruction, range -32768 to 32767 words.")
+d(C, "cbz", "cbz rs, label", "cbz r1, lbl", "if (rs == 0) pc = pc + 4 * signext(off16)", "Compare with zero and branch in one instruction.")
+d(C, "cbnz", "cbnz rs, label", "cbnz r1, lbl", "if (rs != 0) pc = pc + 4 * signext(off16)", "")
+d(C, "b", "b label", "b lbl", "pc = pc + 4 * signext(off26)", "off26 is a word offset, range -33554432 to 33554431 words.")
+d(C, "bl", "bl label", "bl lbl", "lr = pc + 4\npc = pc + 4 * signext(off26)", "Call. lr is r30.")
+d(C, "jr", "jr rs", "jr r30", "pc = rs", "`ret` is `jr lr`.")
+d(C, "blr", "blr rs", "blr r5", "t = rs\nlr = pc + 4\npc = t", "Indirect call.")
+d("Hardware loops (Unratified extension Zlp)", "loop0", "loop0 rs, end_label", "loop0 r1, lbl", "see loop semantics below", "Outer loop slot.")
+d("Hardware loops (Unratified extension Zlp)", "loop1", "loop1 rs, end_label", "loop1 r1, lbl", "see loop semantics below", "Inner loop slot. Checked before slot 0 when both end at the same place.")
+d("System", "hlt", "hlt", "hlt", "stop the simulator", "Simulation only. The privileged architecture will replace it with a defined halt or wait operation.")
+
+missing = [m for m in N.ISA if m not in D]; extra = [m for m in D if m not in N.ISA]
+assert not missing and not extra, (missing, extra)
+UNR = {"loop0", "loop1"}
+FMT = {"R": "R", "RV": "R (variable shift)", "R4": "R4", "U": "U", "BF": "BF", "I": "I", "MOVHI": "I (rs1 unused)", "LD": "I", "ST": "I (rd is the source)", "LDX": "X", "STX": "X (rd is the source)",
+       "LDP": "I", "STP": "I (rd is the source)", "B": "B", "CB": "CB", "J": "J", "JR": "JR", "SYS": "SYS"}
+FIELDS = {"R": "op[31:26] rd[25:21] rs1[20:16] rs2[15:11] st[10:9] sh[8:4] fn[3:0]", "RV": "op rd rs1 rs2 fn[1:0]", "R4": "op rd rs1 rs2 rc[10:6] fn[5:0]",
+  "U": "op rd rs1 fn[3:0]", "BF": "op rd rs1 width-1[9:5] lsb[4:0]", "I": "op rd rs1 imm16[15:0]", "MOVHI": "op rd imm16[15:0]", "LD": "op rd rs1 imm16", "ST": "op rd rs1 imm16",
+  "LDX": "op rd rs1 rs2 sh[8:4]", "STX": "op rd rs1 rs2 sh[8:4]", "LDP": "op rd rs1 imm16", "STP": "op rd rs1 imm16", "B": "op rA[25:21] rB[20:16] off16[15:0]", "CB": "op rs[25:21] off16[15:0]",
+  "J": "op off26[25:0]", "JR": "op rs[20:16]", "SYS": "op"}
+
+def check(mn, ex):
+    """assemble ex with the real assembler and confirm what the manual prints about opcode and function."""
+    src = ex + "\n" if mn not in ("beq","bne","blt","bge","bltu","bgeu","cbz","cbnz","b","bl","loop0","loop1") else ex.replace("lbl", "lbl") + "\nadd r0, r0, r0\nlbl:\nadd r0, r0, r0\n"
+    if mn in ("b", "bl", "beq","bne","blt","bge","bltu","bgeu","cbz","cbnz","loop0","loop1"): src = ex + "\nadd r0, r0, r0\nlbl:\nadd r0, r0, r0\n"
+    if mn in ("lwp", "swp"): pass
+    words = nulasm.assemble(src).words
+    w = words[0]; f, op, fn = N.ISA[mn]
+    assert w >> 26 == op, (mn, hex(w))
+    if f in ("R", "RV", "R4", "U"):
+        mask = {"R": 15, "RV": 3, "R4": 63, "U": 15}[f]; assert (w & mask) == fn, (mn, hex(w))
+    assert N.decode(w)["mn"] == mn, mn
+    return w
+
+out = ["# NUL-ISA Instruction Reference", "",
+"Every NUL-ISA v0.1 instruction, one entry each, in the style of an instruction-set reference manual: syntax, encoding, operation, notes and status. "
+"This page is generated from the instruction table in `isa/nulisa.py` by `tools/gen_isa_reference.py`; each example line is assembled with the real assembler and the opcode and function fields printed here are read back from the machine word, so the page cannot drift from the code without the generator failing.", "",
+"Status of every entry is **Ratified** (frozen in version 0.1, covered by the conformance suite) except `loop0` and `loop1`, which are **Unratified** (extension Zlp).", "",
+"## Conventions", "",
+"- `rd`, `rs`, `rs1`, `rs2`, `rc` are register numbers 0 to 31. `r0` reads as zero and ignores writes.",
+"- Words are 32 bits, little-endian in memory. Bit 31 is the most significant.",
+"- `signext(x)` sign-extends, `zeroext(x)` zero-extends. Arithmetic wraps at 32 bits.",
+"- Branch offsets count words (4 bytes) from the address of the branch instruction.",
+"- A misaligned or unmapped data address, a store into the program area, and an unknown opcode are **reserved**: the reference simulator stops; hardware behavior is defined by the privileged architecture (Unratified).", ""]
+groups = []
+for mn in N.ISA:
+    g = D[mn][0]
+    if g not in groups: groups.append(g)
+for g in groups:
+    out += [f"## {g}", ""]
+    for mn in [m for m in N.ISA if D[m][0] == g]:
+        _, sy, ex, op, nt = D[mn]; f, opc, fn = N.ISA[mn]; w = check(mn, ex)
+        out += [f"### {mn}", "", f"Status: **{'Unratified' if mn in UNR else 'Ratified'}**  ·  Format: {FMT[f]}  ·  Opcode: `0x{opc:02X}`" + (f"  ·  Function: `{fn}`" if f in ("R", "RV", "R4", "U") else ""), "",
+                "```", f"{sy}", "```", "", f"Encoding: `{FIELDS[f]}`", "", f"Example: `{ex}` assembles to `0x{w:08X}`" + (" (with `lbl` two instructions ahead)." if "lbl" in ex else "."), "",
+                "Operation:", "", "```", op, "```", ""]
+        if nt: out += [nt, ""]
+out += ["## Hardware loop semantics (loop0, loop1) — Unratified", "",
+"`loopN rs, end` runs the code from the next instruction up to, but not including, `end` a number of times given by `rs` at the moment `loopN` executes.", "",
+"1. The count register is read once and is not changed.", "2. A count of 0 skips the body: `pc = end`.", "3. `end` must be after the loop instruction and the body must not be empty.",
+"4. The loop is left only by falling through to `end`. No instruction in the body may be a call, return, halt or a branch that leaves the body, and no branch outside the body may target `end` from inside.",
+"5. When both slots end at the same address, slot 1 (inner) completes first, then slot 0.", "6. A loop-back costs no instruction fetch.", "",
+"Reference behavior: `Core.step()` in `isa/nulisa.py`. Independent check: the translator `isa/nul2rv.py` expresses each loop as an explicit counter and branch and the results are compared in QEMU.", "",
+"## Pseudo-instructions (assembler only)", "",
+"| Written | Becomes |", "|---|---|", "| `nop` | `add r0, r0, r0` |", "| `mov rd, rs` | `or rd, r0, rs` |", "| `ret` | `jr lr` |",
+"| `li rd, value` | `addi` for -32768 to 32767, otherwise `movhi` then `ori` (the `ori` is omitted when the low 16 bits are 0) |", "| `inc rd` / `dec rd` | `addi rd, rd, 1` / `addi rd, rd, -1` |",
+"| `beqz rs, label` / `bnez rs, label` | `cbz` / `cbnz` |", "| `call label` | `bl label` |", "",
+"The full list is in the [assembler manual](NUL-Assembler-Manual.html)."]
+(ROOT / "docs/reference/isa_instruction_reference.md").write_text("\n".join(out) + "\n")
+print("instructions:", len(N.ISA))

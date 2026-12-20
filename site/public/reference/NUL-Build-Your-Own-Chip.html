@@ -1,0 +1,229 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Build Your Own Chip with NUL: NUL reference</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../favicon.ico" sizes="any"><link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32"><link rel="icon" href="../icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../index.html">Overview</a><a href="../how-it-works.html">How it works</a><a href="../architecture.html">Architecture</a><a href="../soc.html">SoC</a><a href="../deep-dives.html">Deep dives</a><a href="../isa.html">ISA</a><a href="../assembler.html">Assembler</a><a href="../simulator.html">Simulator</a><a href="../resilience.html">Resilience</a><a href="../silicon.html">Silicon</a><a href="../materials.html">Materials</a><a href="../research.html">Research</a><a href="../reference.html">Reference</a><a href="../docs/index.html">Docs</a><a href="../contribute.html">Contribute</a></nav></div></header>
+<style>.ref .meta{display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--mut);font-size:14px;margin:6px 0 18px}
+.badge{font-weight:600;font-size:13px;padding:1px 10px;border-radius:12px;border:1px solid}.Ratified{color:#0a6b3a;border-color:#0a6b3a;background:#e4f3e9}.Unratified{color:#8a5a00;border-color:#8a5a00;background:#fdf0d5}.Informative{color:#44506a;border-color:#44506a;background:#eceff4}
+.ref figure{margin:18px 0}.ref figure img{max-width:100%;height:auto;border:1px solid var(--line,#c9d3e6);border-radius:6px;background:#fff}.ref figcaption{font-size:13px;color:var(--mut);margin-top:4px}
+.ref .dl{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 16px}.ref .side{font-size:14px;border-left:3px solid var(--blue,#003AAB);padding-left:14px;margin:0 0 20px}</style>
+<section class="ref"><div class="wrap" style="max-width:900px"><p style="font-size:14px"><a href="../reference.html">Reference manual</a> &rsaquo; Application Enablement</p>
+<h1 style="font-size:clamp(28px,4vw,40px);max-width:none">Build Your Own Chip with NUL</h1>
+<div class="meta"><span><span class="badge Informative">Informative</span></span><span>ID NUL-G-CHIP</span><span>Version 1.0</span><span>Edition 2026-12-20</span></div>
+<div class="dl"><a class="btn" href="pdf/NUL-Build-Your-Own-Chip.pdf" download>Download PDF</a><a class="btn alt" href="https://github.com/DoguparthiAakash/Nul_Arch/blob/main/docs/reference/guide_build_your_own_chip.md">Source on GitHub</a></div>
+<p class="side">The PDF has the same content as this page.</p>
+<details style="margin:0 0 18px"><summary><b>Contents</b></summary><ol><li><a href="#the-ladder">The ladder</a></li><li><a href="#1-set-up">1. Set up</a></li><li><a href="#2-decide-what-you-are-building">2. Decide what you are building</a></li><li><a href="#3-write-a-block-worked-example">3. Write a block: worked example</a></li><li><a href="#4-test-it-with-an-independent-check">4. Test it, with an independent check</a></li><li><a href="#5-synthesize">5. Synthesize</a></li><li><a href="#6-prove-the-netlist-matches-the-design">6. Prove the netlist matches the design</a></li><li><a href="#7-lay-it-out-openlane-2">7. Lay it out (OpenLane 2)</a></li><li><a href="#8-record-what-you-found">8. Record what you found</a></li><li><a href="#9-toward-real-silicon">9. Toward real silicon</a></li><li><a href="#10-common-problems">10. Common problems</a></li><li><a href="#11-checklist">11. Checklist</a></li></ol></details>
+<p>A complete guide from an empty folder to a laid-out chip design, using the tools and checks in this repository. It tells you what each step produces, how you know it worked, and what you are allowed to claim at each stage. Every command here exists in the repository; the example block was run through simulation, lint and synthesis before it was written down.</p>
+<p><strong>Status:</strong> Informative. Nothing in this guide has produced silicon yet. The repository's own chip (NXD-0) has been through simulation, synthesis, place and route and design-rule checks in the cloud, but has not been fabricated.</p>
+<h2 id="the-ladder">The ladder</h2>
+<p><figure><img alt="Design flow from RTL to GDSII" src="diagrams/design_flow.svg"><figcaption>Design flow from RTL to GDSII</figcaption></figure></p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Rung</th>
+<th>You get</th>
+<th>Tools</th>
+<th>Cost</th>
+<th>Evidence label you may use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A. Program it</td>
+<td>Programs run on a model of the chip</td>
+<td>Python or a web browser</td>
+<td>Free</td>
+<td>Simulated (instruction level)</td>
+</tr>
+<tr>
+<td>B. Describe hardware</td>
+<td>RTL that passes its own tests</td>
+<td>Icarus Verilog, Verilator</td>
+<td>Free</td>
+<td>Verified (simulation)</td>
+</tr>
+<tr>
+<td>C. Synthesize</td>
+<td>A gate netlist and a cell count</td>
+<td>Yosys</td>
+<td>Free</td>
+<td>Synthesized</td>
+</tr>
+<tr>
+<td>D. Lay it out</td>
+<td>Timing, DRC, LVS and a GDS file</td>
+<td>OpenLane 2 in CI</td>
+<td>Free</td>
+<td>Implemented (layout, tool-reported clean)</td>
+</tr>
+<tr>
+<td>E. Fabricate</td>
+<td>A real chip</td>
+<td>A shuttle service</td>
+<td>Paid, check current prices</td>
+<td>Fabricated, then Measured</td>
+</tr>
+</tbody>
+</table></div>
+<p>Move up one rung only when the one below passes. Never claim a label you have not earned.</p>
+<h2 id="1-set-up">1. Set up</h2>
+<pre><code>sudo apt install iverilog verilator          # simulation and lint
+pip install yowasp-yosys markdown            # synthesis and the site builder
+sudo apt install qemu-system-misc clang lld  # only for the QEMU cross-checks
+git clone https://github.com/DoguparthiAakash/Nul_Arch &amp;&amp; cd Nul_Arch
+</code></pre>
+<p>Check the baseline before changing anything:</p>
+<pre><code>sh flow/stage1_sim.sh                        # chip test in Icarus and Verilator, plus lint
+python3 isa/cosim.py                         # NUL-ISA programs against QEMU
+python3 site/test_nulcore.py                 # browser simulator against Python
+</code></pre>
+<p>Layout runs need no local install: they run on GitHub's machines (rung D).</p>
+<h2 id="2-decide-what-you-are-building">2. Decide what you are building</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Goal</th>
+<th>Start from</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Learn the ISA and write programs</td>
+<td><a href="NUL-Programming-Guide.html">Programming Guide</a> and the <a href="/simulator.html">browser simulator</a></td>
+</tr>
+<tr>
+<td>A small control chip</td>
+<td><code>rtl/nulmini.v</code> (single cycle) with <code>rtl/nxd0_soc.v</code> as the wrapper</td>
+</tr>
+<tr>
+<td>A faster core</td>
+<td><code>rtl/nulp1.v</code> (five-stage pipeline)</td>
+</tr>
+<tr>
+<td>Several cores with power management</td>
+<td><code>rtl/nul_phm.v</code> and <code>rtl/nul_cluster.v</code></td>
+</tr>
+<tr>
+<td>Your own peripheral or accelerator block</td>
+<td>The worked example below</td>
+</tr>
+</tbody>
+</table></div>
+<p>State plainly which instruction set your core runs. Today's RTL cores (NUL-mini, NUL-P1) run a small RISC-style subset; <strong>NUL-ISA has a simulator but no RTL core yet</strong>. Building that core is the next hardware milestone and a good first contribution.</p>
+<h2 id="3-write-a-block-worked-example">3. Write a block: worked example</h2>
+<p>The repository includes <code>examples/my_timer/</code>: a loadable down-counter with a one-cycle done pulse.</p>
+<pre><code class="language-verilog">module my_timer #(parameter W = 8) (
+    input              clk,
+    input              rst,
+    input              load,        // load `value` and start counting
+    input      [W-1:0] value,
+    output reg [W-1:0] count,
+    output reg         done         // high for one cycle when the count reaches 0
+);
+    always @(posedge clk) begin
+        done &lt;= 1'b0;
+        if (rst) begin
+            count &lt;= {W{1'b0}};
+        end else if (load) begin
+            count &lt;= value;
+        end else if (count != {W{1'b0}}) begin
+            count &lt;= count - 1'b1;
+            if (count == {{(W-1){1'b0}}, 1'b1}) done &lt;= 1'b1;
+        end
+    end
+endmodule
+</code></pre>
+<p>House rules used across NUL RTL:</p>
+<ol>
+<li>One clock, synchronous active-high reset, every register reset or loaded before use. (A past bug: a register never assigned at reset stayed unknown in simulation.)</li>
+<li>No latches. Every branch of a combinational block assigns every output.</li>
+<li>Loop bounds in synthesizable code must be constants. (A past bug: a loop bounded by a variable would not synthesize.)</li>
+<li>Parameters for widths; test two widths.</li>
+<li>Memories small enough to be flip-flops, or marked clearly as simulation only.</li>
+</ol>
+<h2 id="4-test-it-with-an-independent-check">4. Test it, with an independent check</h2>
+<p>The testbench <code>tb_my_timer.v</code> computes the expected answer separately from the design, compares every cycle for every start value, and prints <code>PASS</code> or <code>FAIL</code>:</p>
+<pre><code>iverilog -g2012 -o /tmp/mt.vvp examples/my_timer/my_timer.v examples/my_timer/tb_my_timer.v &amp;&amp; vvp /tmp/mt.vvp
+verilator --lint-only -Wall --top-module my_timer examples/my_timer/my_timer.v
+</code></pre>
+<p>A test that cannot fail proves nothing. <strong>Break your design on purpose</strong> and confirm the test notices. In the example, changing the "reached one" comparison makes the testbench report 39 errors. Keep a list of the mistakes (mutants) your tests catch; the NUL tests catch, for example, a power manager that ignores the hot flag.</p>
+<p>For a core, test against a reference model in software over random programs, the way <code>prototype/rtl_check.py</code> does for NUL-mini and <code>prototype/pipe_check.py</code> for NUL-P1.</p>
+<h2 id="5-synthesize">5. Synthesize</h2>
+<p>Generic synthesis with Yosys gives gate counts:</p>
+<pre><code>yowasp-yosys -p &quot;read_verilog examples/my_timer/my_timer.v; synth -top my_timer -flatten; stat&quot;
+</code></pre>
+<p>For a target process, map to its cell library (the liberty file that ships with the PDK, for example SKY130's <code>sky130_fd_sc_hd__tt_025C_1v80.lib</code>):</p>
+<pre><code>prototype/synth_sky130.sh &lt;top module&gt; &lt;XLEN&gt; &lt;liberty file&gt;
+</code></pre>
+<p>The result is a netlist and an area figure. It is <strong>Synthesized</strong>, not placed: wiring adds area and delay.</p>
+<h2 id="6-prove-the-netlist-matches-the-design">6. Prove the netlist matches the design</h2>
+<pre><code>sh prototype/equiv.sh &lt;liberty file&gt; &lt;XLEN&gt;      # formal equivalence, RTL against netlist
+python3 prototype/rtl_check.py 0 500 gate &lt;liberty file&gt;   # gate-level simulation
+</code></pre>
+<h2 id="7-lay-it-out-openlane-2">7. Lay it out (OpenLane 2)</h2>
+<ol>
+<li>Copy <code>prototype/openlane/chip_config.json</code> and change <code>DESIGN_NAME</code> and <code>VERILOG_FILES</code>.</li>
+<li>Copy <code>chip.sdc</code>. Its constraint values are <strong>assumptions</strong> (clock uncertainty, input and output delays, load); replace them with values from your board or pad ring before trusting timing.</li>
+<li>Add a line for your design to the matrix in <code>.github/workflows/openlane.yml</code>: a tag, your config file, and one or more clock periods in nanoseconds. Several periods show where timing breaks.</li>
+<li>Push to <code>main</code>. The workflow runs OpenLane 2, prints the headline metrics in the job log and attaches the results.</li>
+<li>Read the log: worst setup slack must be zero or positive at the slow corner you care about; design-rule, layout-versus-schematic and antenna checks must report zero errors.</li>
+<li>A GDS file is produced by each run. A run that meets timing can publish a release named <code>gds-&lt;design&gt;-&lt;period&gt;ns-&lt;commit&gt;</code>. Open the GDS in KLayout (<code>klayout file.gds</code>).</li>
+</ol>
+<p>The same RTL can be tried on a second process kit: <code>.github/workflows/openlane_gf180.yml</code> runs the NUL chip on GF180MCU with the same source. This shows portability and how area and speed change.</p>
+<h2 id="8-record-what-you-found">8. Record what you found</h2>
+<p>Add a dated entry to <code>docs/UPDATES.md</code> with the numbers and the evidence label. If a result gets worse (the NUL-P1 version 3 clock regression is recorded this way), record that too.</p>
+<h2 id="9-toward-real-silicon">9. Toward real silicon</h2>
+<ol>
+<li>Choose a path: an open shuttle on SKY130, GF180MCU or IHP SG13G2 are the manufacturable open options today. Availability, price and deadlines change; check the provider.</li>
+<li>Add what the shuttle requires: pad ring, seal ring, density fill and the provider's pre-check.</li>
+<li>Define the test plan: what you will measure, on which board, with what program.</li>
+<li>Only after a chip exists and is measured may you use the labels Fabricated and Measured.</li>
+</ol>
+<h2 id="10-common-problems">10. Common problems</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Likely cause</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Signal shows <code>x</code> in simulation</td>
+<td>A register never reset or assigned; a generate or constant condition missing</td>
+</tr>
+<tr>
+<td>Synthesis fails on a loop</td>
+<td>The loop bound is not a constant</td>
+</tr>
+<tr>
+<td>Latch warnings</td>
+<td>A combinational branch leaves an output unassigned</td>
+</tr>
+<tr>
+<td>Simulation passes, gate-level fails</td>
+<td>Reliance on initial values or on unspecified behavior</td>
+</tr>
+<tr>
+<td>Timing fails at the shorter clock</td>
+<td>Long path; split a stage or simplify the logic, and record the result</td>
+</tr>
+<tr>
+<td>A test never fails</td>
+<td>The test shares code or assumptions with the design; write the reference separately</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="11-checklist">11. Checklist</h2>
+<ul>
+<li>[ ] Tests pass and at least two deliberate bugs are caught.</li>
+<li>[ ] Lint is clean.</li>
+<li>[ ] Synthesis completes; area recorded.</li>
+<li>[ ] Equivalence holds.</li>
+<li>[ ] Layout run: timing, design-rule, layout-versus-schematic and antenna results recorded with the constraint assumptions.</li>
+<li>[ ] Update log entry written with honest labels.</li>
+</ul>
+<hr><p style="font-size:14px">Other documents in this category: <a href="NUL-Getting-Started.html">Guide: Getting Started</a> &middot; <a href="NUL-Programming-Guide.html">Programming Guide: Writing Fast, Low-Energy NUL Programs</a> &middot; <a href="NUL-Simulator-and-Tools-Guide.html">Guide: The Browser Simulator and Command-Line Tools</a></p></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../verification.html">verification page</a>.</div>
+<div><a href="../verification.html">Verification</a><br><a href="../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

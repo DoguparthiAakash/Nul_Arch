@@ -1,0 +1,231 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NULASM Assembler Manual: NUL reference</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../favicon.ico" sizes="any"><link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32"><link rel="icon" href="../icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../index.html">Overview</a><a href="../how-it-works.html">How it works</a><a href="../architecture.html">Architecture</a><a href="../soc.html">SoC</a><a href="../deep-dives.html">Deep dives</a><a href="../isa.html">ISA</a><a href="../assembler.html">Assembler</a><a href="../simulator.html">Simulator</a><a href="../resilience.html">Resilience</a><a href="../silicon.html">Silicon</a><a href="../materials.html">Materials</a><a href="../research.html">Research</a><a href="../reference.html">Reference</a><a href="../docs/index.html">Docs</a><a href="../contribute.html">Contribute</a></nav></div></header>
+<style>.ref .meta{display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--mut);font-size:14px;margin:6px 0 18px}
+.badge{font-weight:600;font-size:13px;padding:1px 10px;border-radius:12px;border:1px solid}.Ratified{color:#0a6b3a;border-color:#0a6b3a;background:#e4f3e9}.Unratified{color:#8a5a00;border-color:#8a5a00;background:#fdf0d5}.Informative{color:#44506a;border-color:#44506a;background:#eceff4}
+.ref figure{margin:18px 0}.ref figure img{max-width:100%;height:auto;border:1px solid var(--line,#c9d3e6);border-radius:6px;background:#fff}.ref figcaption{font-size:13px;color:var(--mut);margin-top:4px}
+.ref .dl{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 16px}.ref .side{font-size:14px;border-left:3px solid var(--blue,#003AAB);padding-left:14px;margin:0 0 20px}</style>
+<section class="ref"><div class="wrap" style="max-width:900px"><p style="font-size:14px"><a href="../reference.html">Reference manual</a> &rsaquo; Platform Software</p>
+<h1 style="font-size:clamp(28px,4vw,40px);max-width:none">NULASM Assembler Manual</h1>
+<div class="meta"><span><span class="badge Ratified">Ratified</span></span><span>ID NUL-ASM</span><span>Version 0.1</span><span>Edition 2026-12-20</span></div>
+<div class="dl"><a class="btn" href="pdf/NUL-Assembler-Manual.pdf" download>Download PDF</a><a class="btn alt" href="https://github.com/DoguparthiAakash/Nul_Arch/blob/main/docs/architecture/NUL_ASSEMBLER.md">Source on GitHub</a></div>
+<p class="side">The PDF has the same content as this page.</p>
+<details style="margin:0 0 18px"><summary><b>Contents</b></summary><ol><li><a href="#why-a-new-front-end">Why a new front end</a></li><li><a href="#using-it">Using it</a></li><li><a href="#language">Language</a></li><li><a href="#shortcuts-each-expands-to-real-instructions">Shortcuts (each expands to real instructions)</a></li><li><a href="#hardware-loops-new-in-nul-isa-v01">Hardware loops (new in NUL-ISA v0.1)</a></li><li><a href="#optimizer-o">Optimizer (<code>-O</code>)</a></li><li><a href="#energy-report-assumed-weights">Energy report (assumed weights)</a></li><li><a href="#measured-by-the-tools-simulator-so-exact-for-instruction-counts-energy-uses-the-assumed-weights">Measured by the tools (simulator, so exact for instruction counts; energy uses the assumed weights)</a></li><li><a href="#verification">Verification</a></li><li><a href="#limits">Limits</a></li></ol></details>
+<p>Source: <code>isa/nulasm.py</code>. Tests: <code>isa/test_nulasm.py</code>, <code>isa/cosim.py</code>. Labels: Implemented (assembler and simulator), Verified against QEMU (translated).
+There is no RTL for NUL-ISA yet, so hardware loops exist in the simulator and the assembler only.</p>
+<h2 id="why-a-new-front-end">Why a new front end</h2>
+<p>The first NUL-ISA tools accepted only plain instructions. NULASM adds what a programmer needs to write real programs quickly and
+with few instructions, because every instruction fetched costs energy: constants, macros, data, readable shortcuts, an optimizer that
+reports what it did, a disassembler, and a relative-energy report.</p>
+<h2 id="using-it">Using it</h2>
+<pre><code>python3 isa/nulasm.py prog.nul --list --run          assemble, show listing, run on the simulator
+python3 isa/nulasm.py prog.nul -O --energy           optimize (with a report), run, print relative energy
+python3 isa/nulasm.py prog.nul --map --hex out.hex   symbol map, write a hex image (one 32-bit word per line)
+python3 isa/nulasm.py --disasm out.bin               disassemble a binary
+</code></pre>
+<p>Errors name the file, line and source text, and suggest a fix where possible, for example <code>unknown instruction 'addd' (did you mean 'add'?)</code>.</p>
+<h2 id="language">Language</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>Syntax</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Comments</td>
+<td><code>; text</code> or <code>// text</code></td>
+</tr>
+<tr>
+<td>Constants</td>
+<td><code>.equ NAME, expression</code> (expressions: <code>+ - * / &lt;&lt; &gt;&gt; &amp; \| ^ ~</code>, brackets, <code>hi(x)</code>, <code>lo(x)</code>). Predefined: <code>DATA_BASE</code>, <code>STACK_TOP</code></td>
+</tr>
+<tr>
+<td>Sections</td>
+<td><code>.text</code>, <code>.data</code> (data starts at 0x80010000)</td>
+</tr>
+<tr>
+<td>Data</td>
+<td><code>.word</code>, <code>.half</code>, <code>.byte</code> lists, <code>.space n</code>, <code>.align n</code> (power of two), <code>.ascii "s"</code>, <code>.asciz "s"</code></td>
+</tr>
+<tr>
+<td>Macros</td>
+<td><code>.macro name a, b</code> ... <code>.endm</code>; use <code>\a</code> for an argument and <code>\@</code> for a number unique to each use</td>
+</tr>
+<tr>
+<td>Register names</td>
+<td><code>r0</code> to <code>r31</code>, <code>zero</code>, <code>lr</code>, <code>sp</code>, <code>a0</code>-<code>a3</code> (r1-r4), <code>t0</code>-<code>t10</code> (r5-r15), <code>s0</code>-<code>s7</code> (r16-r23), <code>s8</code> (r29)</td>
+</tr>
+<tr>
+<td>Immediates</td>
+<td><code>#5</code> or just <code>5</code>; expressions allowed</td>
+</tr>
+<tr>
+<td>Registers r24 to r28 are used as scratch and loop counters by the QEMU cross-check translator; keep them free in programs that are cross-checked.</td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="shortcuts-each-expands-to-real-instructions">Shortcuts (each expands to real instructions)</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Write</th>
+<th>Becomes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>li rd, value</code> / <code>la rd, symbol</code></td>
+<td>one <code>addi</code> if it fits in 16 bits, else <code>movhi</code> and <code>ori</code></td>
+</tr>
+<tr>
+<td><code>mov rd, rs</code>, <code>clr rd</code>, <code>neg rd, rs</code>, <code>not rd, rs</code></td>
+<td><code>or</code>, <code>add</code>, <code>sub</code>, <code>orn</code> with r0</td>
+</tr>
+<tr>
+<td><code>inc rd [, n]</code>, <code>dec rd [, n]</code></td>
+<td><code>addi</code></td>
+</tr>
+<tr>
+<td><code>push a, b</code>, <code>pop a, b</code></td>
+<td>one stack adjust plus the stores or loads</td>
+</tr>
+<tr>
+<td><code>call label</code>, <code>ret</code></td>
+<td><code>bl</code>, <code>jr lr</code></td>
+</tr>
+<tr>
+<td><code>beqz</code>, <code>bnez</code></td>
+<td><code>cbz</code>, <code>cbnz</code></td>
+</tr>
+<tr>
+<td><code>bgt</code>, <code>ble</code>, <code>bgtu</code>, <code>bleu</code></td>
+<td>the opposite compare with operands swapped</td>
+</tr>
+<tr>
+<td><code>lsl/lsr/asr/ror rd, rs, #n</code></td>
+<td><code>add rd, r0, rs, lsl n</code> (the shifted operand does it in one instruction); a register amount uses <code>lslv</code> and the like</td>
+</tr>
+<tr>
+<td><code>add/sub/and/or/xor/slt/sltu rd, rs, #imm</code></td>
+<td>the immediate form (<code>sub</code> becomes <code>addi</code> with a negative value)</td>
+</tr>
+<tr>
+<td><code>mul rd, rs, #2^k</code></td>
+<td>a shift</td>
+</tr>
+<tr>
+<td><code>min rd, a, b</code>, <code>max rd, a, b</code></td>
+<td><code>slt</code> then <code>csel</code>, no branch; <code>rd</code> must differ from <code>a</code> and <code>b</code></td>
+</tr>
+<tr>
+<td><code>ld</code>, <code>st</code></td>
+<td><code>lw</code>, <code>sw</code></td>
+</tr>
+<tr>
+<td>Too-large immediates are an error with a hint; the assembler never silently uses a scratch register.</td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="hardware-loops-new-in-nul-isa-v01">Hardware loops (new in NUL-ISA v0.1)</h2>
+<p><code>loop0 rs, end</code> and <code>loop1 rs, end</code> run the instructions between the loop instruction and the label <code>end</code> exactly <code>rs</code> times, with no
+counter update and no branch instruction in the body. <code>loop1</code> is the inner loop. The count register is not changed.
+- Count 0 skips the body.
+- Two loops may share one end label (the inner one finishes first).
+- Rules the assembler checks: the end label is after the loop instruction with a non-empty body; nothing else branches to the end label;
+  the body has no call, return, halt or branch that leaves it. A branch inside the body to another place inside it is allowed.
+- Energy effect: a normal counting loop spends two instructions per pass (a counter update and a branch). A hardware loop spends none after
+  the first setup. Fetches and register reads go down; the loop-back is a small compare in the fetch stage.
+- Not done yet: RTL for the loop registers, interaction with interrupts (none exist yet), loops deeper than two levels.</p>
+<h2 id="optimizer-o">Optimizer (<code>-O</code>)</h2>
+<p>Each change is printed as <code>opt: line N: ...</code>.
+| Rule | Example |
+|---|---|
+| Shift and add into one shifted-operand add | <code>lsl t, x, 2</code> then <code>add t, a, t</code> becomes <code>add t, a, x, lsl 2</code> |
+| Remove no-ops | <code>addi r, r, 0</code>, <code>mov r, r</code>, <code>nop</code> |
+| Load or store followed by pointer add becomes post-increment | <code>lw rd, [rb, 0]</code> then <code>addi rb, rb, 4</code> becomes <code>lwp rd, [rb], 4</code> |
+| Counting loop becomes a hardware loop | <code>L: body; addi rc, rc, -1; cbnz rc, L</code> |
+The loop rule applies only when the body has no control flow other than inner hardware loops, nothing else branches to the loop start, and the
+counter register is overwritten (or the program halts) before it is read again. Otherwise it prints why it kept the loop. The counter keeps
+its starting value after a hardware loop instead of ending at zero, so converted loops leave a different (dead) value in that register.
+All programs give the same memory and live registers with and without <code>-O</code>, checked by <code>isa/test_nulasm.py</code>.</p>
+<h2 id="energy-report-assumed-weights">Energy report (assumed weights)</h2>
+<p><code>--energy</code> runs the program on the simulator and adds up a <strong>relative</strong> energy. Per instruction: 1.0 for fetch and decode, plus a class cost
+(simple ALU 0.6, shifted ALU 0.8, multiply 2.0, four-way dot product 3.0, load or store 2.0, indexed 2.2, post-increment 2.4, branch 0.5, taken
+branch another 0.5, jump 0.8, hardware loop setup 0.6) and 0.05 for each hardware loop-back. <strong>These weights are assumptions, not measurements.</strong>
+They are only meant for comparing two versions of the same program. They will be replaced with switching-activity numbers from gate-level
+simulation of a NUL-ISA core once one exists.</p>
+<h2 id="measured-by-the-tools-simulator-so-exact-for-instruction-counts-energy-uses-the-assumed-weights">Measured by the tools (simulator, so exact for instruction counts; energy uses the assumed weights)</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Program</th>
+<th>Instructions</th>
+<th>Relative energy</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>dot product, plain loops</td>
+<td>190</td>
+<td>470</td>
+<td></td>
+</tr>
+<tr>
+<td>dot product, hardware loops (<code>-O</code> produces the same)</td>
+<td>128</td>
+<td>361</td>
+<td>33 percent fewer instructions, 23 percent less energy</td>
+</tr>
+<tr>
+<td>matrix multiply 4x4, plain loops</td>
+<td>788</td>
+<td>1705</td>
+<td></td>
+</tr>
+<tr>
+<td>matrix multiply 4x4, hardware loops for j and k</td>
+<td>733</td>
+<td>1593</td>
+<td>7 percent fewer, 7 percent less</td>
+</tr>
+<tr>
+<td>Fibonacci, plain, then with <code>-O</code></td>
+<td>125 then 86</td>
+<td>243 then 174</td>
+<td>31 percent fewer, 28 percent less</td>
+</tr>
+<tr>
+<td>call-heavy program, plain, then with <code>-O</code></td>
+<td>119 then 110</td>
+<td>265 then 254</td>
+<td>8 percent fewer, 4 percent less</td>
+</tr>
+<tr>
+<td>Every program above runs identically in the simulator, a Python model and QEMU (see <code>isa/cosim.py</code>).</td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="verification">Verification</h2>
+<ul>
+<li><code>isa/test_nulasm.py</code>: optimizer keeps results on every program; macros, data, shortcuts; error messages; loop rules; disassemble then reassemble every
+  program; loop corner cases (zero count, shared end).</li>
+<li><code>isa/cosim.py</code>: ten programs, including hardware loops and a data section, against QEMU and an independent model. A loop count off by one and a
+  wrong order of the loop-back code were both caught (the second shows as a QEMU hang, which now fails within 30 seconds).</li>
+</ul>
+<h2 id="limits">Limits</h2>
+<p>No object file format or linker (single flat image); no <code>.include</code>; expressions cannot use code labels (use <code>call</code> and branches); macros are text substitution;
+the energy weights are assumed; the optimizer is peephole only (no instruction scheduling, no register allocation, no compiler).</p>
+<hr><p style="font-size:14px">Other documents in this category: <a href="NUL-ABI-and-Memory-Map.html">ABI and Memory Map</a> &middot; <a href="NUL-Boot-and-Firmware-Interface.html">Boot and Firmware Interface</a> &middot; <a href="NUL-Conformance-and-Test-Suite.html">Conformance and Test Suite</a></p></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../verification.html">verification page</a>.</div>
+<div><a href="../verification.html">Verification</a><br><a href="../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

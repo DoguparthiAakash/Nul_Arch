@@ -1,0 +1,56 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Debug and Trace: NUL reference</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../favicon.ico" sizes="any"><link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32"><link rel="icon" href="../icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../index.html">Overview</a><a href="../how-it-works.html">How it works</a><a href="../architecture.html">Architecture</a><a href="../soc.html">SoC</a><a href="../deep-dives.html">Deep dives</a><a href="../isa.html">ISA</a><a href="../assembler.html">Assembler</a><a href="../simulator.html">Simulator</a><a href="../resilience.html">Resilience</a><a href="../silicon.html">Silicon</a><a href="../materials.html">Materials</a><a href="../research.html">Research</a><a href="../reference.html">Reference</a><a href="../docs/index.html">Docs</a><a href="../contribute.html">Contribute</a></nav></div></header>
+<style>.ref .meta{display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--mut);font-size:14px;margin:6px 0 18px}
+.badge{font-weight:600;font-size:13px;padding:1px 10px;border-radius:12px;border:1px solid}.Ratified{color:#0a6b3a;border-color:#0a6b3a;background:#e4f3e9}.Unratified{color:#8a5a00;border-color:#8a5a00;background:#fdf0d5}.Informative{color:#44506a;border-color:#44506a;background:#eceff4}
+.ref figure{margin:18px 0}.ref figure img{max-width:100%;height:auto;border:1px solid var(--line,#c9d3e6);border-radius:6px;background:#fff}.ref figcaption{font-size:13px;color:var(--mut);margin-top:4px}
+.ref .dl{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 16px}.ref .side{font-size:14px;border-left:3px solid var(--blue,#003AAB);padding-left:14px;margin:0 0 20px}</style>
+<section class="ref"><div class="wrap" style="max-width:900px"><p style="font-size:14px"><a href="../reference.html">Reference manual</a> &rsaquo; Debug, Trace and RAS</p>
+<h1 style="font-size:clamp(28px,4vw,40px);max-width:none">Debug and Trace</h1>
+<div class="meta"><span><span class="badge Unratified">Unratified</span></span><span>ID NUL-DBG</span><span>Version 0.0.1</span><span>Edition 2026-12-20</span></div>
+<div class="dl"><a class="btn" href="pdf/NUL-Debug-and-Trace.pdf" download>Download PDF</a><a class="btn alt" href="https://github.com/DoguparthiAakash/Nul_Arch/blob/main/docs/reference/debug_trace.md">Source on GitHub</a></div>
+<p class="side">The PDF has the same content as this page.</p>
+<details style="margin:0 0 18px"><summary><b>Contents</b></summary><ol><li><a href="#what-exists-today">What exists today</a></li><li><a href="#requirements-for-later-platforms">Requirements for later platforms</a></li><li><a href="#trace">Trace</a></li><li><a href="#performance-counters">Performance counters</a></li><li><a href="#simulator-equivalents">Simulator equivalents</a></li><li><a href="#revision-history">Revision history</a></li></ol></details>
+<p><strong>Status:</strong> Unratified, draft 0.0.1. Only a minimal debug read-out exists today, on NXD-0.</p>
+<h2 id="what-exists-today">What exists today</h2>
+<p>NXD-0 has a debug register select input and a debug register value output, so any core register can be read through pins without stopping the core.</p>
+<h2 id="requirements-for-later-platforms">Requirements for later platforms</h2>
+<p><strong>D-01.</strong> Run control: halt, resume, single step, set a breakpoint at an address, through a standard access port.
+<strong>D-02.</strong> Read and write registers and memory while halted.
+<strong>D-03.</strong> Debug access follows lifecycle state: open in development, locked or password-gated in production (<a href="NUL-Security-Architecture.html">Security</a>, rule S-06).
+<strong>D-04.</strong> Halting a core in a hardware loop saves and restores the loop slots (<a href="NUL-Extension-Zlp-Hardware-Loops.html">Zlp</a>).
+<strong>D-05.</strong> The power manager is never stopped by a debugger. Debug may request that a core stay powered (<code>keep</code>).</p>
+<h2 id="trace">Trace</h2>
+<ul>
+<li>Instruction trace: compressed record of branches and loop-backs, enough to reconstruct execution.</li>
+<li>Event trace: power state changes, fault events and job dispatch, from the manager.</li>
+<li>Timestamp from one chip-wide counter.</li>
+<li>Trace is stored on chip in a small buffer and streamed off when an output exists.</li>
+</ul>
+<h2 id="performance-counters">Performance counters</h2>
+<p>Per core: cycles, retired instructions, taken branches, loop-backs, memory accesses, stall cycles. Per domain: time on, wake events, energy proxy. The same interface in every block, so measured values can replace the assumed weights used by the assembler's energy report.</p>
+<h2 id="simulator-equivalents">Simulator equivalents</h2>
+<p>The <a href="/simulator.html">browser simulator</a> and the assembler's <code>--run</code> mode already provide step, back-step, trace table, memory view and counters for NUL-ISA programs. Hardware debug will be defined to give the same view.</p>
+<h2 id="revision-history">Revision history</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Version</th>
+<th>Date</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0.0.1</td>
+<td>2026-12-20</td>
+<td>First draft.</td>
+</tr>
+</tbody>
+</table></div>
+<hr><p style="font-size:14px">Other documents in this category: <a href="NUL-RAS.html">Reliability, Availability and Serviceability</a></p></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../verification.html">verification page</a>.</div>
+<div><a href="../verification.html">Verification</a><br><a href="../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

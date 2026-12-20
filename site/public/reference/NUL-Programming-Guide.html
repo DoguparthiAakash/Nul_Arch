@@ -1,0 +1,109 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Programming Guide: Writing Fast, Low-Energy NUL Programs: NUL reference</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../favicon.ico" sizes="any"><link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32"><link rel="icon" href="../icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../index.html">Overview</a><a href="../how-it-works.html">How it works</a><a href="../architecture.html">Architecture</a><a href="../soc.html">SoC</a><a href="../deep-dives.html">Deep dives</a><a href="../isa.html">ISA</a><a href="../assembler.html">Assembler</a><a href="../simulator.html">Simulator</a><a href="../resilience.html">Resilience</a><a href="../silicon.html">Silicon</a><a href="../materials.html">Materials</a><a href="../research.html">Research</a><a href="../reference.html">Reference</a><a href="../docs/index.html">Docs</a><a href="../contribute.html">Contribute</a></nav></div></header>
+<style>.ref .meta{display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--mut);font-size:14px;margin:6px 0 18px}
+.badge{font-weight:600;font-size:13px;padding:1px 10px;border-radius:12px;border:1px solid}.Ratified{color:#0a6b3a;border-color:#0a6b3a;background:#e4f3e9}.Unratified{color:#8a5a00;border-color:#8a5a00;background:#fdf0d5}.Informative{color:#44506a;border-color:#44506a;background:#eceff4}
+.ref figure{margin:18px 0}.ref figure img{max-width:100%;height:auto;border:1px solid var(--line,#c9d3e6);border-radius:6px;background:#fff}.ref figcaption{font-size:13px;color:var(--mut);margin-top:4px}
+.ref .dl{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 16px}.ref .side{font-size:14px;border-left:3px solid var(--blue,#003AAB);padding-left:14px;margin:0 0 20px}</style>
+<section class="ref"><div class="wrap" style="max-width:900px"><p style="font-size:14px"><a href="../reference.html">Reference manual</a> &rsaquo; Application Enablement</p>
+<h1 style="font-size:clamp(28px,4vw,40px);max-width:none">Programming Guide: Writing Fast, Low-Energy NUL Programs</h1>
+<div class="meta"><span><span class="badge Informative">Informative</span></span><span>ID NUL-G-PROG</span><span>Version 1.0</span><span>Edition 2026-12-20</span></div>
+<div class="dl"><a class="btn" href="pdf/NUL-Programming-Guide.pdf" download>Download PDF</a><a class="btn alt" href="https://github.com/DoguparthiAakash/Nul_Arch/blob/main/docs/reference/guide_programming.md">Source on GitHub</a></div>
+<p class="side">The PDF has the same content as this page.</p>
+<details style="margin:0 0 18px"><summary><b>Contents</b></summary><ol><li><a href="#1-your-first-program">1. Your first program</a></li><li><a href="#2-hardware-loops">2. Hardware loops</a></li><li><a href="#3-arrays-without-address-arithmetic">3. Arrays without address arithmetic</a></li><li><a href="#4-shift-and-add-in-one-instruction">4. Shift and add in one instruction</a></li><li><a href="#5-no-branch-for-a-choice">5. No branch for a choice</a></li><li><a href="#6-four-multiplies-at-once">6. Four multiplies at once</a></li><li><a href="#7-functions">7. Functions</a></li><li><a href="#8-let-the-assembler-help">8. Let the assembler help</a></li><li><a href="#9-checklist">9. Checklist</a></li></ol></details>
+<p><strong>Status:</strong> Informative. Every <code>nul</code> code block in this guide is assembled and run by <code>tools/check_doc_code.py</code>, so the examples cannot rot.</p>
+<p>The rule behind every tip: <strong>fetching and decoding an instruction costs energy, so fewer instructions mean less energy.</strong> NUL-ISA gives you instructions that do the work of two or three.</p>
+<h2 id="1-your-first-program">1. Your first program</h2>
+<pre><code class="language-nul">; sum of 1..10 with an ordinary counting loop
+    li   r1, 10          ; counter
+    li   r2, 0           ; running total
+again:
+    add  r2, r2, r1
+    dec  r1
+    bnez r1, again
+    hlt
+</code></pre>
+<p><code>li</code> loads a constant, <code>dec</code> subtracts one, <code>bnez</code> branches back while r1 is not zero. When it halts, r2 holds 55. Run it in the <a href="/simulator.html">simulator</a> and press Step.</p>
+<h2 id="2-hardware-loops">2. Hardware loops</h2>
+<pre><code class="language-nul">; same sum, no counter or branch inside the loop
+    li   r1, 10          ; repeat count
+    li   r3, 1           ; next number
+    li   r2, 0           ; total
+    loop0 r1, done
+    add  r2, r2, r3
+    inc  r3
+done:
+    hlt
+</code></pre>
+<p><code>loop0 r1, done</code> repeats everything between it and <code>done</code> ten times. The first program runs 33 instructions; this one runs 25 and the loop body has no overhead at all. Rules: <a href="NUL-Extension-Zlp-Hardware-Loops.html">Zlp</a>. Use <code>loop1</code> for the inner loop of a nested pair; a branch loop may sit outside both.</p>
+<h2 id="3-arrays-without-address-arithmetic">3. Arrays without address arithmetic</h2>
+<p>Post-increment loads and stores move the pointer as they access memory:</p>
+<pre><code class="language-nul">    li   r1, DATA_BASE   ; write 10, 20, 30, 40
+    li   r4, 4
+    li   r3, 10
+    mov  r5, r1
+    loop0 r4, stored
+    swp  r3, [r5], 4     ; store, then add 4 to r5
+    addi r3, r3, 10
+stored:
+    li   r6, 0
+    li   r4, 4
+    mov  r5, r1
+    loop0 r4, summed
+    lwp  r7, [r5], 4     ; load, then add 4 to r5
+    add  r6, r6, r7
+summed:
+    hlt
+</code></pre>
+<p>For indexed access use <code>lwx rd, [base, index, lsl 2]</code>, which adds the scaled index in the same instruction.</p>
+<h2 id="4-shift-and-add-in-one-instruction">4. Shift and add in one instruction</h2>
+<p>The second operand of <code>add</code>, <code>sub</code>, <code>and</code>, <code>or</code>, <code>xor</code> and friends can be shifted:</p>
+<pre><code class="language-nul">    li   r1, 7
+    li   r2, 100
+    add  r3, r2, r1, lsl 3     ; r3 = 100 + (7 &lt;&lt; 3) = 156
+    sub  r4, r2, r1, lsr 1     ; r4 = 100 - (7 &gt;&gt; 1) = 97
+    hlt
+</code></pre>
+<h2 id="5-no-branch-for-a-choice">5. No branch for a choice</h2>
+<p><code>csel rd, a, b, c</code> picks <code>a</code> if <code>c</code> is not zero, else <code>b</code>. The assembler's <code>min</code> and <code>max</code> use it.</p>
+<pre><code class="language-nul">    li   r1, 30
+    li   r2, 12
+    min  r3, r1, r2            ; r3 = 12
+    max  r4, r1, r2            ; r4 = 30
+    hlt
+</code></pre>
+<h2 id="6-four-multiplies-at-once">6. Four multiplies at once</h2>
+<p><code>sdot4 rd, a, b, acc</code> multiplies four pairs of signed 8-bit values packed in <code>a</code> and <code>b</code> and adds them to <code>acc</code>:</p>
+<pre><code class="language-nul">    li   r1, 0x04030201        ; bytes 1, 2, 3, 4
+    li   r2, 0x01010101        ; bytes 1, 1, 1, 1
+    li   r3, 0
+    sdot4 r4, r1, r2, r3       ; r4 = 1+2+3+4 = 10
+    hlt
+</code></pre>
+<h2 id="7-functions">7. Functions</h2>
+<pre><code class="language-nul">    li   sp, STACK_TOP
+    li   a0, 5
+    call double
+    hlt
+double:                      ; a0 = a0 * 2
+    add  a0, a0, a0
+    ret
+</code></pre>
+<p>Argument and register rules are in the <a href="NUL-ABI-and-Memory-Map.html">ABI</a>. Do not call from inside a hardware loop.</p>
+<h2 id="8-let-the-assembler-help">8. Let the assembler help</h2>
+<p><code>-O</code> finds shift-and-add pairs, post-increment opportunities and counting loops that can become hardware loops, and says what it did. <code>--energy</code> compares versions: on the reference simulator a dot product drops from 190 to 128 instructions with hardware loops. Energy figures use <a href="NUL-Assembler-Manual.html">assumed weights</a>.</p>
+<h2 id="9-checklist">9. Checklist</h2>
+<ul>
+<li>[ ] Counting loop? Try <code>loop0</code>.</li>
+<li>[ ] Two instructions to shift then add? Use the shifted operand.</li>
+<li>[ ] Pointer bumped after each access? Use <code>lwp</code> and <code>swp</code>.</li>
+<li>[ ] Tiny <code>if</code> around one assignment? Use <code>csel</code>, <code>min</code> or <code>max</code>.</li>
+<li>[ ] int8 data? Use <code>sdot4</code>.</li>
+<li>[ ] Run <code>nulasm -O --energy</code> and read what it reports.</li>
+</ul>
+<hr><p style="font-size:14px">Other documents in this category: <a href="NUL-Getting-Started.html">Guide: Getting Started</a> &middot; <a href="NUL-Build-Your-Own-Chip.html">Build Your Own Chip with NUL</a> &middot; <a href="NUL-Simulator-and-Tools-Guide.html">Guide: The Browser Simulator and Command-Line Tools</a></p></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../verification.html">verification page</a>.</div>
+<div><a href="../verification.html">Verification</a><br><a href="../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

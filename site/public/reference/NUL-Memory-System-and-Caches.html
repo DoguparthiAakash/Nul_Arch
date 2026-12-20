@@ -1,0 +1,101 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>System Architecture: Memory System and Caches: NUL reference</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../favicon.ico" sizes="any"><link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32"><link rel="icon" href="../icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../index.html">Overview</a><a href="../how-it-works.html">How it works</a><a href="../architecture.html">Architecture</a><a href="../soc.html">SoC</a><a href="../deep-dives.html">Deep dives</a><a href="../isa.html">ISA</a><a href="../assembler.html">Assembler</a><a href="../simulator.html">Simulator</a><a href="../resilience.html">Resilience</a><a href="../silicon.html">Silicon</a><a href="../materials.html">Materials</a><a href="../research.html">Research</a><a href="../reference.html">Reference</a><a href="../docs/index.html">Docs</a><a href="../contribute.html">Contribute</a></nav></div></header>
+<style>.ref .meta{display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--mut);font-size:14px;margin:6px 0 18px}
+.badge{font-weight:600;font-size:13px;padding:1px 10px;border-radius:12px;border:1px solid}.Ratified{color:#0a6b3a;border-color:#0a6b3a;background:#e4f3e9}.Unratified{color:#8a5a00;border-color:#8a5a00;background:#fdf0d5}.Informative{color:#44506a;border-color:#44506a;background:#eceff4}
+.ref figure{margin:18px 0}.ref figure img{max-width:100%;height:auto;border:1px solid var(--line,#c9d3e6);border-radius:6px;background:#fff}.ref figcaption{font-size:13px;color:var(--mut);margin-top:4px}
+.ref .dl{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 16px}.ref .side{font-size:14px;border-left:3px solid var(--blue,#003AAB);padding-left:14px;margin:0 0 20px}</style>
+<section class="ref"><div class="wrap" style="max-width:900px"><p style="font-size:14px"><a href="../reference.html">Reference manual</a> &rsaquo; System Architecture</p>
+<h1 style="font-size:clamp(28px,4vw,40px);max-width:none">System Architecture: Memory System and Caches</h1>
+<div class="meta"><span><span class="badge Unratified">Unratified</span></span><span>ID NUL-SYS-MEM</span><span>Version 0.0.1</span><span>Edition 2026-12-20</span></div>
+<div class="dl"><a class="btn" href="pdf/NUL-Memory-System-and-Caches.pdf" download>Download PDF</a><a class="btn alt" href="https://github.com/DoguparthiAakash/Nul_Arch/blob/main/docs/reference/sys_memory.md">Source on GitHub</a></div>
+<p class="side">The PDF has the same content as this page.</p>
+<details style="margin:0 0 18px"><summary><b>Contents</b></summary><ol><li><a href="#requirements">Requirements</a></li><li><a href="#levels">Levels</a></li><li><a href="#address-map">Address map</a></li><li><a href="#open-questions">Open questions</a></li><li><a href="#revision-history">Revision history</a></li></ol></details>
+<p><strong>Status:</strong> Unratified, draft 0.0.1. Specified only. No cache or memory controller is implemented.</p>
+<p><figure><img alt="NXS-1 memory hierarchy" src="diagrams/memory_hierarchy.svg"><figcaption>NXS-1 memory hierarchy</figcaption></figure></p>
+<h2 id="requirements">Requirements</h2>
+<p><strong>M-01.</strong> Every storage element that holds data for longer than a few cycles (caches, tightly coupled memory, external memory) is protected by parity or ECC. Single-bit errors are corrected; double-bit errors raise a fault notification.</p>
+<p><strong>M-02.</strong> A background scrubber reads and rewrites memory so single errors do not accumulate.</p>
+<p><strong>M-03.</strong> The shared cache is divided into ways. The power manager may switch off ways when the working set is small. Before a way is powered down, its dirty lines are written back; a powered-down way holds no data.</p>
+<p><strong>M-04.</strong> Coherence is provided among NUL-P and NUL-mini cores only. Accelerators use scratchpads and one-way snoop ports so an accelerator miss does not wake core caches.</p>
+<p><strong>M-05.</strong> Tightly coupled memory on NUL-mini has fixed access time, independent of cache state.</p>
+<p><strong>M-06.</strong> The memory ordering model for more than one core is undefined in version 0.1 and is required before the NUL-A1 profile is ratified.</p>
+<h2 id="levels">Levels</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Level</th>
+<th>Per</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Registers</td>
+<td>Core</td>
+<td>32 x 32 bits</td>
+</tr>
+<tr>
+<td>L1</td>
+<td>Core, instruction and data</td>
+<td>Parity or ECC</td>
+</tr>
+<tr>
+<td>Shared cache</td>
+<td>Cluster</td>
+<td>Way-gated, ECC</td>
+</tr>
+<tr>
+<td>Tightly coupled memory</td>
+<td>NUL-mini</td>
+<td>Fixed latency, ECC</td>
+</tr>
+<tr>
+<td>Scratchpads</td>
+<td>Accelerator tile</td>
+<td>Explicit DMA</td>
+</tr>
+<tr>
+<td>Retention RAM</td>
+<td>Always-on island</td>
+<td>State kept while domains are off</td>
+</tr>
+<tr>
+<td>External memory</td>
+<td>Chip</td>
+<td>Controller with ECC and scrubbing</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="address-map">Address map</h2>
+<p>The simulators and the existing platform use: program at 0x8000_0000, data at 0x8001_0000, stack top at 0x8003_0000. The NXS-1 draft map is in its <a href="NUL-Platform-NXS-1.html">platform specification</a>.</p>
+<h2 id="open-questions">Open questions</h2>
+<ol>
+<li>Cache line size and associativity (decide with workload traces).</li>
+<li>Write policy under way-gating.</li>
+<li>How a cache fault interacts with a running job: re-run or correct in place.</li>
+<li>Memory model and atomic operations.</li>
+</ol>
+<h2 id="revision-history">Revision history</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Version</th>
+<th>Date</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0.0.1</td>
+<td>2026-12-20</td>
+<td>First draft.</td>
+</tr>
+</tbody>
+</table></div>
+<hr><p style="font-size:14px">Other documents in this category: <a href="NUL-Power-and-Health-Management.html">System Architecture: Power and Health Management</a> &middot; <a href="NUL-Resilience-and-Fault-Model.html">System Architecture: Resilience and Fault Model</a> &middot; <a href="NUL-NoC-and-Accelerators.html">System Architecture: Network on Chip, DMA and Accelerators</a> &middot; <a href="NUL-Security-Architecture.html">System Architecture: Security</a></p></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../verification.html">verification page</a>.</div>
+<div><a href="../verification.html">Verification</a><br><a href="../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

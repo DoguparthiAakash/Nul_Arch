@@ -1,0 +1,181 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NUL-ISA Volume 2: Privileged Architecture: NUL reference</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../favicon.ico" sizes="any"><link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32"><link rel="icon" href="../icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../index.html">Overview</a><a href="../how-it-works.html">How it works</a><a href="../architecture.html">Architecture</a><a href="../soc.html">SoC</a><a href="../deep-dives.html">Deep dives</a><a href="../isa.html">ISA</a><a href="../assembler.html">Assembler</a><a href="../simulator.html">Simulator</a><a href="../resilience.html">Resilience</a><a href="../silicon.html">Silicon</a><a href="../materials.html">Materials</a><a href="../research.html">Research</a><a href="../reference.html">Reference</a><a href="../docs/index.html">Docs</a><a href="../contribute.html">Contribute</a></nav></div></header>
+<style>.ref .meta{display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--mut);font-size:14px;margin:6px 0 18px}
+.badge{font-weight:600;font-size:13px;padding:1px 10px;border-radius:12px;border:1px solid}.Ratified{color:#0a6b3a;border-color:#0a6b3a;background:#e4f3e9}.Unratified{color:#8a5a00;border-color:#8a5a00;background:#fdf0d5}.Informative{color:#44506a;border-color:#44506a;background:#eceff4}
+.ref figure{margin:18px 0}.ref figure img{max-width:100%;height:auto;border:1px solid var(--line,#c9d3e6);border-radius:6px;background:#fff}.ref figcaption{font-size:13px;color:var(--mut);margin-top:4px}
+.ref .dl{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 16px}.ref .side{font-size:14px;border-left:3px solid var(--blue,#003AAB);padding-left:14px;margin:0 0 20px}</style>
+<section class="ref"><div class="wrap" style="max-width:900px"><p style="font-size:14px"><a href="../reference.html">Reference manual</a> &rsaquo; Core Architecture</p>
+<h1 style="font-size:clamp(28px,4vw,40px);max-width:none">NUL-ISA Volume 2: Privileged Architecture</h1>
+<div class="meta"><span><span class="badge Unratified">Unratified</span></span><span>ID NUL-ISA-V2</span><span>Version 0.0.1</span><span>Edition 2026-12-20</span></div>
+<div class="dl"><a class="btn" href="pdf/NUL-ISA-Privileged-Architecture.pdf" download>Download PDF</a><a class="btn alt" href="https://github.com/DoguparthiAakash/Nul_Arch/blob/main/docs/reference/isa_privileged.md">Source on GitHub</a></div>
+<p class="side">The PDF has the same content as this page.</p>
+<details style="margin:0 0 18px"><summary><b>Contents</b></summary><ol><li><a href="#1-privilege-levels">1. Privilege levels</a></li><li><a href="#2-control-and-status-registers-proposed">2. Control and status registers (proposed)</a></li><li><a href="#3-proposed-instructions">3. Proposed instructions</a></li><li><a href="#4-traps">4. Traps</a></li><li><a href="#5-interrupts">5. Interrupts</a></li><li><a href="#6-memory-protection">6. Memory protection</a></li><li><a href="#7-power-and-fault-hooks">7. Power and fault hooks</a></li><li><a href="#8-open-questions">8. Open questions</a></li><li><a href="#9-revision-history">9. Revision history</a></li></ol></details>
+<p><strong>Status:</strong> Unratified draft 0.0.1. Nothing in this volume is implemented in a simulator or in hardware. Encodings marked <em>proposed</em> are not assigned yet and the assembler does not accept them.</p>
+<p>This volume will define everything needed to run an operating system or firmware: privilege levels, control registers, traps and interrupts, memory protection and the hooks to the power manager. It follows the usual layering of the major architectures: an unprivileged part that applications use, and a privileged part that the system uses.</p>
+<h2 id="1-privilege-levels">1. Privilege levels</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Level</th>
+<th>Name</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Machine (M)</td>
+<td>Firmware, power and fault handling. Always present.</td>
+</tr>
+<tr>
+<td>0</td>
+<td>User (U)</td>
+<td>Applications.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>P-01.</strong> Reset enters Machine level. An implementation may add a Supervisor level in a later version; code written for M and U only must keep working.</p>
+<h2 id="2-control-and-status-registers-proposed">2. Control and status registers (proposed)</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>status</code></td>
+<td>Interrupt enable, previous level, previous interrupt enable.</td>
+</tr>
+<tr>
+<td><code>tvec</code></td>
+<td>Trap vector base address and mode (single entry or vectored).</td>
+</tr>
+<tr>
+<td><code>epc</code></td>
+<td>Address of the instruction that trapped or was interrupted.</td>
+</tr>
+<tr>
+<td><code>cause</code></td>
+<td>Why: interrupt bit and a code.</td>
+</tr>
+<tr>
+<td><code>tval</code></td>
+<td>Faulting address or instruction word.</td>
+</tr>
+<tr>
+<td><code>scratch</code></td>
+<td>One free register for trap handlers.</td>
+</tr>
+<tr>
+<td><code>ie</code>, <code>ip</code></td>
+<td>Interrupt enable and pending bits.</td>
+</tr>
+<tr>
+<td><code>cycle</code>, <code>instret</code></td>
+<td>Counters of cycles and retired instructions.</td>
+</tr>
+<tr>
+<td><code>coreid</code>, <code>class</code></td>
+<td>Which core this is and its class (low, medium, high), as the power manager sees it.</td>
+</tr>
+<tr>
+<td><code>pwrreq</code></td>
+<td>Request to the power manager: demand and hold hints (see <a href="NUL-Power-and-Health-Management.html">Power and Health Management</a>).</td>
+</tr>
+<tr>
+<td><code>fault</code></td>
+<td>Read-only record of the last fault-bus event for this core.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="3-proposed-instructions">3. Proposed instructions</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Instruction</th>
+<th>Meaning</th>
+<th>Proposed opcode</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>csrr rd, csr</code></td>
+<td>rd = csr</td>
+<td>0x3C</td>
+</tr>
+<tr>
+<td><code>csrw csr, rs</code></td>
+<td>csr = rs</td>
+<td>0x3D</td>
+</tr>
+<tr>
+<td><code>ecall</code></td>
+<td>Request a service from the next level</td>
+<td>0x3E, function 0</td>
+</tr>
+<tr>
+<td><code>eret</code></td>
+<td>Return from a trap</td>
+<td>0x3E, function 1</td>
+</tr>
+<tr>
+<td><code>wfi</code></td>
+<td>Sleep until an interrupt</td>
+<td>0x3E, function 2</td>
+</tr>
+<tr>
+<td><code>fence.i</code></td>
+<td>Make stores visible to instruction fetch</td>
+<td>0x3E, function 3</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>hlt</code> becomes a simulation-only instruction.</p>
+<h2 id="4-traps">4. Traps</h2>
+<p><strong>P-02.</strong> A trap saves the address of the trapping instruction in <code>epc</code>, the reason in <code>cause</code>, sets the previous level and interrupt enable, enters Machine level and jumps to <code>tvec</code>.</p>
+<p><strong>P-03.</strong> Synchronous trap causes: illegal instruction, misaligned fetch, misaligned load, misaligned store, access fault (protection or unmapped), environment call.</p>
+<p><strong>P-04.</strong> Asynchronous causes: timer, external interrupt, software interrupt, and <strong>fault notification</strong> from the power and fault bus (a neighboring core failed, a thermal warning, a memory error that was corrected or not).</p>
+<p><strong>P-05.</strong> A trap inside a hardware loop (Zlp) saves the loop slots as part of the state returned by <code>eret</code>; they are restored on return.</p>
+<h2 id="5-interrupts">5. Interrupts</h2>
+<p>A vectored controller with a fixed number of priority levels, maskable per source. Latency on the control cores (NUL-mini) is bounded and documented in the platform specification. Details are not defined yet.</p>
+<h2 id="6-memory-protection">6. Memory protection</h2>
+<p>Eight protection regions per core, each with a base, a size (power of two) and read, write and execute permissions for each level. A request outside any region from User level is an access fault. Regions are set in Machine level only. A later Supervisor level may add paged virtual memory; nothing is defined yet.</p>
+<h2 id="7-power-and-fault-hooks">7. Power and fault hooks</h2>
+<ul>
+<li>Reading <code>coreid</code> and <code>class</code> lets firmware tell which core it runs on.</li>
+<li>Writing <code>pwrreq</code> states how many cores the workload wants; the power manager decides.</li>
+<li>A fault notification interrupt gives firmware the chance to re-run work from a failed core (<a href="NUL-Resilience-and-Fault-Model.html">Resilience</a>).</li>
+</ul>
+<h2 id="8-open-questions">8. Open questions</h2>
+<ol>
+<li>Is Supervisor level needed on the control cluster?</li>
+<li>Atomic operations (load-reserved and store-conditional or fetch-and-add) and the multi-core memory model.</li>
+<li>Virtual memory: page-table format and translation buffer design.</li>
+<li>How trap entry interacts with a core that is being drained by the power manager.</li>
+</ol>
+<h2 id="9-revision-history">9. Revision history</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Version</th>
+<th>Date</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0.0.1</td>
+<td>2026-12-20</td>
+<td>First outline.</td>
+</tr>
+</tbody>
+</table></div>
+<hr><p style="font-size:14px">Other documents in this category: <a href="NUL-ISA-Unprivileged-Manual.html">NUL-ISA Volume 1: Unprivileged Architecture</a> &middot; <a href="NUL-ISA-Instruction-Reference.html">NUL-ISA Instruction Reference</a> &middot; <a href="NUL-Extension-Zlp-Hardware-Loops.html">Extension Zlp: Hardware Loops</a> &middot; <a href="NUL-Extension-NUL-V-Vector.html">Extension NUL-V: Vector Operations</a> &middot; <a href="NUL-Extension-NUL-T-Tensor.html">Extension NUL-T: Tensor and Neural Operations</a> &middot; <a href="NUL-Specification-Process.html">Specification Process and Conventions</a></p></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../verification.html">verification page</a>.</div>
+<div><a href="../verification.html">Verification</a><br><a href="../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

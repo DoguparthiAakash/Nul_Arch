@@ -1,0 +1,151 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Platform Specification: NXD-0: NUL reference</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../favicon.ico" sizes="any"><link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32"><link rel="icon" href="../icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../index.html">Overview</a><a href="../how-it-works.html">How it works</a><a href="../architecture.html">Architecture</a><a href="../soc.html">SoC</a><a href="../deep-dives.html">Deep dives</a><a href="../isa.html">ISA</a><a href="../assembler.html">Assembler</a><a href="../simulator.html">Simulator</a><a href="../resilience.html">Resilience</a><a href="../silicon.html">Silicon</a><a href="../materials.html">Materials</a><a href="../research.html">Research</a><a href="../reference.html">Reference</a><a href="../docs/index.html">Docs</a><a href="../contribute.html">Contribute</a></nav></div></header>
+<style>.ref .meta{display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--mut);font-size:14px;margin:6px 0 18px}
+.badge{font-weight:600;font-size:13px;padding:1px 10px;border-radius:12px;border:1px solid}.Ratified{color:#0a6b3a;border-color:#0a6b3a;background:#e4f3e9}.Unratified{color:#8a5a00;border-color:#8a5a00;background:#fdf0d5}.Informative{color:#44506a;border-color:#44506a;background:#eceff4}
+.ref figure{margin:18px 0}.ref figure img{max-width:100%;height:auto;border:1px solid var(--line,#c9d3e6);border-radius:6px;background:#fff}.ref figcaption{font-size:13px;color:var(--mut);margin-top:4px}
+.ref .dl{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 16px}.ref .side{font-size:14px;border-left:3px solid var(--blue,#003AAB);padding-left:14px;margin:0 0 20px}</style>
+<section class="ref"><div class="wrap" style="max-width:900px"><p style="font-size:14px"><a href="../reference.html">Reference manual</a> &rsaquo; Platforms</p>
+<h1 style="font-size:clamp(28px,4vw,40px);max-width:none">Platform Specification: NXD-0</h1>
+<div class="meta"><span><span class="badge Ratified">Ratified</span></span><span>ID NUL-PLAT-NXD0</span><span>Version 0.1</span><span>Edition 2026-12-20</span></div>
+<div class="dl"><a class="btn" href="pdf/NUL-Platform-NXD-0.pdf" download>Download PDF</a><a class="btn alt" href="https://github.com/DoguparthiAakash/Nul_Arch/blob/main/docs/reference/platform_nxd0.md">Source on GitHub</a></div>
+<p class="side">The PDF has the same content as this page.</p>
+<details style="margin:0 0 18px"><summary><b>Contents</b></summary><ol><li><a href="#overview">Overview</a></li><li><a href="#memory-map-data-space">Memory map (data space)</a></li><li><a href="#behavior-rules">Behavior rules</a></li><li><a href="#evidence">Evidence</a></li><li><a href="#detail">Detail</a></li><li><a href="#revision-history">Revision history</a></li></ol></details>
+<p><strong>Status:</strong> Ratified, version 0.1. This is the prototype chip: a small, real design that has been through simulation, synthesis, layout and design-rule checks. It has not been fabricated.</p>
+<h2 id="overview">Overview</h2>
+<p><figure><img alt="NXD-0 prototype" src="diagrams/nxd0_blocks.svg"><figcaption>NXD-0 prototype</figcaption></figure></p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Definition</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Core</td>
+<td>NUL-mini revision 3: single-cycle, 8 registers, word access only. A parameter <code>XLEN</code> sets the data width (8 or 32 bits).</td>
+</tr>
+<tr>
+<td>Instruction set</td>
+<td>A small RISC-style subset (add, sub, logic, immediates, six branches, lw, sw, lui, jal, jalr). This is <strong>not</strong> NUL-ISA.</td>
+</tr>
+<tr>
+<td>Program memory</td>
+<td>64 words of 32 bits, ROM loaded from <code>prototype/prog.hex</code></td>
+</tr>
+<tr>
+<td>Data memory</td>
+<td>32 words (<code>rtl/nxd0_soc.v</code>)</td>
+</tr>
+<tr>
+<td>I/O</td>
+<td>A GPIO output register and a free-running cycle counter</td>
+</tr>
+<tr>
+<td>Pins</td>
+<td><code>clk</code>, <code>rst</code>, debug register select in; <code>pc</code>, debug register value, GPIO out</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="memory-map-data-space">Memory map (data space)</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Address</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0x00 to 0x7F</td>
+<td>Data RAM, 32 words. The two low address bits are ignored.</td>
+</tr>
+<tr>
+<td>0x80</td>
+<td>GPIO output, store only, 8 bits</td>
+</tr>
+<tr>
+<td>0x84</td>
+<td>Cycle counter, read</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="behavior-rules">Behavior rules</h2>
+<p><strong>N-01.</strong> Reset sets the program counter to 0 and clears registers.
+<strong>N-02.</strong> Register 0 reads zero.
+<strong>N-03.</strong> Data access is word only; the address low two bits are ignored.
+<strong>N-04.</strong> There are no traps, no interrupts and no misalignment checks.</p>
+<h2 id="evidence">Evidence</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Claim</th>
+<th>Label</th>
+<th>Where</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RTL matches a software reference over random programs, both widths</td>
+<td>Verified</td>
+<td><code>prototype/rtl_check.py</code></td>
+</tr>
+<tr>
+<td>Chip-level test in two simulators plus lint</td>
+<td>Verified</td>
+<td><code>flow/stage1_sim.sh</code></td>
+</tr>
+<tr>
+<td>Netlist equals RTL</td>
+<td>Verified</td>
+<td><code>prototype/equiv.sh</code></td>
+</tr>
+<tr>
+<td>Gate-level simulation matches</td>
+<td>Verified</td>
+<td><code>prototype/rtl_check.py ... gate</code></td>
+</tr>
+<tr>
+<td>Place and route, timing, design-rule, layout-versus-schematic, antenna at stated periods</td>
+<td>Implemented (tool-reported clean)</td>
+<td>CI runs; published layout releases named in the <a href="/docs/GDS_LEDGER.html">GDS ledger</a></td>
+</tr>
+<tr>
+<td>Same RTL on a second process (GF180MCU)</td>
+<td>Implemented</td>
+<td><code>.github/workflows/openlane_gf180.yml</code></td>
+</tr>
+<tr>
+<td>Silicon works</td>
+<td><strong>Not claimed</strong></td>
+<td>No chip exists</td>
+</tr>
+</tbody>
+</table></div>
+<p>Timing constraints used in the layout runs are assumptions, listed in <code>prototype/openlane/chip.sdc</code>.</p>
+<h2 id="detail">Detail</h2>
+<p>See the <a href="/docs/architecture/NXD0_PROTOTYPE.html">prototype document</a> and the <a href="/docs/architecture/CHIP_MAP.html">layout map</a>.</p>
+<h2 id="revision-history">Revision history</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Version</th>
+<th>Date</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0.1</td>
+<td>2026-12-20</td>
+<td>Recorded as the first ratified platform.</td>
+</tr>
+</tbody>
+</table></div>
+<hr><p style="font-size:14px">Other documents in this category: <a href="NUL-Platform-NXS-1.html">Platform Specification: NXS-1</a></p></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../verification.html">verification page</a>.</div>
+<div><a href="../verification.html">Verification</a><br><a href="../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

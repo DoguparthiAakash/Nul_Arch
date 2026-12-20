@@ -1,0 +1,296 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NUL-ISA Volume 1: Unprivileged Architecture: NUL reference</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../favicon.ico" sizes="any"><link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32"><link rel="icon" href="../icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../index.html">Overview</a><a href="../how-it-works.html">How it works</a><a href="../architecture.html">Architecture</a><a href="../soc.html">SoC</a><a href="../deep-dives.html">Deep dives</a><a href="../isa.html">ISA</a><a href="../assembler.html">Assembler</a><a href="../simulator.html">Simulator</a><a href="../resilience.html">Resilience</a><a href="../silicon.html">Silicon</a><a href="../materials.html">Materials</a><a href="../research.html">Research</a><a href="../reference.html">Reference</a><a href="../docs/index.html">Docs</a><a href="../contribute.html">Contribute</a></nav></div></header>
+<style>.ref .meta{display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--mut);font-size:14px;margin:6px 0 18px}
+.badge{font-weight:600;font-size:13px;padding:1px 10px;border-radius:12px;border:1px solid}.Ratified{color:#0a6b3a;border-color:#0a6b3a;background:#e4f3e9}.Unratified{color:#8a5a00;border-color:#8a5a00;background:#fdf0d5}.Informative{color:#44506a;border-color:#44506a;background:#eceff4}
+.ref figure{margin:18px 0}.ref figure img{max-width:100%;height:auto;border:1px solid var(--line,#c9d3e6);border-radius:6px;background:#fff}.ref figcaption{font-size:13px;color:var(--mut);margin-top:4px}
+.ref .dl{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 16px}.ref .side{font-size:14px;border-left:3px solid var(--blue,#003AAB);padding-left:14px;margin:0 0 20px}</style>
+<section class="ref"><div class="wrap" style="max-width:900px"><p style="font-size:14px"><a href="../reference.html">Reference manual</a> &rsaquo; Core Architecture</p>
+<h1 style="font-size:clamp(28px,4vw,40px);max-width:none">NUL-ISA Volume 1: Unprivileged Architecture</h1>
+<div class="meta"><span><span class="badge Ratified">Ratified</span></span><span>ID NUL-ISA-V1</span><span>Version 0.1</span><span>Edition 2026-12-20</span></div>
+<div class="dl"><a class="btn" href="pdf/NUL-ISA-Unprivileged-Manual.pdf" download>Download PDF</a><a class="btn alt" href="https://github.com/DoguparthiAakash/Nul_Arch/blob/main/docs/reference/isa_unprivileged.md">Source on GitHub</a></div>
+<p class="side">The PDF has the same content as this page.</p>
+<details style="margin:0 0 18px"><summary><b>Contents</b></summary><ol><li><a href="#1-programmer-visible-state">1. Programmer-visible state</a></li><li><a href="#2-execution-model">2. Execution model</a></li><li><a href="#3-formats">3. Formats</a></li><li><a href="#4-opcode-map">4. Opcode map</a></li><li><a href="#5-memory">5. Memory</a></li><li><a href="#6-instruction-groups">6. Instruction groups</a></li><li><a href="#7-design-rationale">7. Design rationale</a></li><li><a href="#8-conformance">8. Conformance</a></li><li><a href="#9-revision-history">9. Revision history</a></li></ol></details>
+<p>This volume defines what a program can see and do in user code: registers, memory access, the instruction formats, the instruction set and the rules every implementation follows. It is the base of the NUL architecture. Privileged features (traps, protection, power control) are in <a href="NUL-ISA-Privileged-Architecture.html">Volume 2</a>. Every instruction has its own entry in the <a href="NUL-ISA-Instruction-Reference.html">Instruction Reference</a>.</p>
+<p><strong>Status:</strong> Ratified, version 0.1, except hardware loops (extension Zlp, Unratified). Ratified here means approved by the NUL project owner with the conformance suite passing; it is not approval by any outside standards body. See <a href="NUL-Specification-Process.html">Specification Process</a>.</p>
+<h2 id="1-programmer-visible-state">1. Programmer-visible state</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>State</th>
+<th>Definition</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Registers</td>
+<td>32 general registers <code>r0</code> to <code>r31</code>, each 32 bits. <code>r0</code> reads as zero and ignores writes.</td>
+</tr>
+<tr>
+<td>Program counter</td>
+<td>32 bits, separate from the registers, always a multiple of 4.</td>
+</tr>
+<tr>
+<td>Memory</td>
+<td>Byte-addressed, little-endian, 32-bit address space.</td>
+</tr>
+<tr>
+<td>Flags</td>
+<td>None. Comparisons produce a register value or a branch decision.</td>
+</tr>
+<tr>
+<td>Hardware loop state</td>
+<td>Two slots (extension Zlp only). Each holds a remaining count and an end address.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Calling-convention names (<code>lr</code> = r30, <code>sp</code> = r31 and so on) belong to the <a href="NUL-ABI-and-Memory-Map.html">ABI</a>, not to the hardware, except that <code>bl</code> and <code>blr</code> write <code>r30</code>.</p>
+<h2 id="2-execution-model">2. Execution model</h2>
+<p><strong>R-U-01.</strong> Instructions appear to execute one at a time in program order. An implementation may overlap, reorder or speculate internally only if no program can observe it.</p>
+<p><strong>R-U-02.</strong> An instruction that faults leaves registers, memory and the program counter as they were before it, except where the entry says otherwise.</p>
+<p><strong>R-U-03.</strong> <code>r0</code> always reads as zero. A write to <code>r0</code> has no effect and raises no fault.</p>
+<p><strong>R-U-04.</strong> Arithmetic wraps modulo 2^32. There are no overflow flags or traps.</p>
+<h2 id="3-formats">3. Formats</h2>
+<p>All instructions are 32 bits with a 6-bit opcode in bits 31 to 26.</p>
+<p><figure><img alt="NUL-ISA instruction formats" src="diagrams/formats.svg"><figcaption>NUL-ISA instruction formats</figcaption></figure></p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Format</th>
+<th>Fields</th>
+<th>Used by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>R</td>
+<td>op, rd, rs1, rs2, st[10:9], sh[8:4], fn[3:0]</td>
+<td>add, sub, and, or, xor, andn, orn, slt, sltu, mul</td>
+</tr>
+<tr>
+<td>R (variable shift)</td>
+<td>op, rd, rs1, rs2, fn[1:0]</td>
+<td>lslv, lsrv, asrv, rorv</td>
+</tr>
+<tr>
+<td>R4</td>
+<td>op, rd, rs1, rs2, rc[10:6], fn[5:0]</td>
+<td>csel, madd, sdot4</td>
+</tr>
+<tr>
+<td>U</td>
+<td>op, rd, rs1, fn[3:0]</td>
+<td>clz, ctz, popcnt, bswap, sextb, sexth</td>
+</tr>
+<tr>
+<td>BF</td>
+<td>op, rd, rs1, width-1[9:5], lsb[4:0]</td>
+<td>ubfx, sbfx</td>
+</tr>
+<tr>
+<td>I</td>
+<td>op, rd, rs1, imm16</td>
+<td>immediates, loads, stores, post-increment</td>
+</tr>
+<tr>
+<td>X</td>
+<td>op, rd, rs1, rs2, sh[8:4]</td>
+<td>lwx, swx</td>
+</tr>
+<tr>
+<td>B</td>
+<td>op, rA[25:21], rB[20:16], off16</td>
+<td>beq, bne, blt, bge, bltu, bgeu</td>
+</tr>
+<tr>
+<td>CB</td>
+<td>op, rs[25:21], off16</td>
+<td>cbz, cbnz, loop0, loop1</td>
+</tr>
+<tr>
+<td>J</td>
+<td>op, off26</td>
+<td>b, bl</td>
+</tr>
+<tr>
+<td>JR</td>
+<td>op, rs[20:16]</td>
+<td>jr, blr</td>
+</tr>
+</tbody>
+</table></div>
+<p>In stores the <code>rd</code> field holds the register to be stored. The <code>st</code> field of the R format selects the shift applied to <code>rs2</code>: 0 lsl, 1 lsr, 2 asr, 3 ror.</p>
+<h2 id="4-opcode-map">4. Opcode map</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Opcode</th>
+<th>Instructions</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0x00</td>
+<td>add sub and or xor andn orn slt sltu mul (fn 0 to 9)</td>
+</tr>
+<tr>
+<td>0x01</td>
+<td>lslv lsrv asrv rorv</td>
+</tr>
+<tr>
+<td>0x02</td>
+<td>csel madd sdot4</td>
+</tr>
+<tr>
+<td>0x03</td>
+<td>clz ctz popcnt bswap sextb sexth</td>
+</tr>
+<tr>
+<td>0x04, 0x05</td>
+<td>ubfx, sbfx</td>
+</tr>
+<tr>
+<td>0x08 to 0x0D</td>
+<td>addi slti sltiu andi ori xori</td>
+</tr>
+<tr>
+<td>0x0E</td>
+<td>movhi</td>
+</tr>
+<tr>
+<td>0x10 to 0x14</td>
+<td>lw lh lhu lb lbu</td>
+</tr>
+<tr>
+<td>0x15 to 0x17</td>
+<td>sw sh sb</td>
+</tr>
+<tr>
+<td>0x18, 0x19</td>
+<td>lwx, swx</td>
+</tr>
+<tr>
+<td>0x1A, 0x1B</td>
+<td>lwp, swp</td>
+</tr>
+<tr>
+<td>0x20 to 0x25</td>
+<td>beq bne blt bge bltu bgeu</td>
+</tr>
+<tr>
+<td>0x26, 0x27</td>
+<td>cbz, cbnz</td>
+</tr>
+<tr>
+<td>0x28, 0x29</td>
+<td>b, bl</td>
+</tr>
+<tr>
+<td>0x2A, 0x2B</td>
+<td>jr, blr</td>
+</tr>
+<tr>
+<td>0x2C, 0x2D</td>
+<td>loop0, loop1 (Unratified, extension Zlp)</td>
+</tr>
+<tr>
+<td>0x3F</td>
+<td>hlt (simulation stop)</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>R-U-05.</strong> All other opcodes, and unused function values, are reserved. Executing a reserved encoding is an illegal instruction. In the reference simulator it stops the run; what hardware does is defined in Volume 2.</p>
+<h2 id="5-memory">5. Memory</h2>
+<p><strong>R-U-06.</strong> Accesses are naturally aligned: a word address is a multiple of 4, a halfword address a multiple of 2. A misaligned access is reserved.</p>
+<p><strong>R-U-07.</strong> Instruction fetch addresses are multiples of 4.</p>
+<p><strong>R-U-08.</strong> Code is not self-modifying in version 0.1. A store into the program area is reserved. A later version will define an instruction-fence operation.</p>
+<p><strong>R-U-09.</strong> Memory ordering across more than one core is not defined in version 0.1 (Unratified, see <a href="NUL-Memory-System-and-Caches.html">Memory System</a>).</p>
+<h2 id="6-instruction-groups">6. Instruction groups</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Instructions</th>
+<th>Why it exists</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Arithmetic with shifted operand</td>
+<td>add sub and or xor andn orn slt sltu mul</td>
+<td>A shift and an add is one instruction, which removes many two-instruction sequences.</td>
+</tr>
+<tr>
+<td>Variable shifts and rotates</td>
+<td>lslv lsrv asrv rorv</td>
+<td>Shift by a register amount.</td>
+</tr>
+<tr>
+<td>Select and multiply-accumulate</td>
+<td>csel madd sdot4</td>
+<td>Removes short unpredictable branches; four 8-bit multiply-adds in one instruction for small neural networks.</td>
+</tr>
+<tr>
+<td>Bit operations</td>
+<td>clz ctz popcnt bswap sextb sexth ubfx sbfx</td>
+<td>Bit and field work in one step.</td>
+</tr>
+<tr>
+<td>Immediate</td>
+<td>addi slti sltiu andi ori xori movhi</td>
+<td>16-bit constants; <code>movhi</code> and <code>ori</code> build 32-bit ones.</td>
+</tr>
+<tr>
+<td>Memory</td>
+<td>lw lh lhu lb lbu sw sh sb lwx swx lwp swp</td>
+<td>Scaled-index and post-increment access remove address arithmetic from loops.</td>
+</tr>
+<tr>
+<td>Control</td>
+<td>beq bne blt bge bltu bgeu cbz cbnz b bl jr blr</td>
+<td>Compare-and-branch with no flags register.</td>
+</tr>
+<tr>
+<td>Hardware loops (Zlp)</td>
+<td>loop0 loop1</td>
+<td>Repeat a block with no counter or branch instruction.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="7-design-rationale">7. Design rationale</h2>
+<ul>
+<li><strong>Fixed 32-bit width</strong> keeps decode small and fast. Code density is traded for decode energy; a compressed form is deferred until compiler data exists.</li>
+<li><strong>No flags register</strong> removes a hidden dependency that every compare and branch would otherwise share.</li>
+<li><strong>Shifted second operand, scaled index and post-increment</strong> are chosen because address and shift arithmetic dominate inner loops.</li>
+<li><strong>Explicit dot product</strong> gives small neural-network kernels a four-fold reduction in instruction count (measured on the reference simulator, not on hardware).</li>
+</ul>
+<h2 id="8-conformance">8. Conformance</h2>
+<p>An implementation conforms to this volume when it produces the same registers, memory and instruction results as the reference simulator <code>isa/nulisa.py</code> for every program in the conformance suite, and raises or stops on every reserved case. See <a href="NUL-Conformance-and-Test-Suite.html">Conformance and Test Suite</a>.</p>
+<h2 id="9-revision-history">9. Revision history</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Version</th>
+<th>Date</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0.1</td>
+<td>2026-12-18</td>
+<td>First definition: 57 instructions.</td>
+</tr>
+<tr>
+<td>0.1</td>
+<td>2026-12-20</td>
+<td>Loop instructions added as the Unratified extension Zlp. Base set marked Ratified.</td>
+</tr>
+</tbody>
+</table></div>
+<hr><p style="font-size:14px">Other documents in this category: <a href="NUL-ISA-Instruction-Reference.html">NUL-ISA Instruction Reference</a> &middot; <a href="NUL-ISA-Privileged-Architecture.html">NUL-ISA Volume 2: Privileged Architecture</a> &middot; <a href="NUL-Extension-Zlp-Hardware-Loops.html">Extension Zlp: Hardware Loops</a> &middot; <a href="NUL-Extension-NUL-V-Vector.html">Extension NUL-V: Vector Operations</a> &middot; <a href="NUL-Extension-NUL-T-Tensor.html">Extension NUL-T: Tensor and Neural Operations</a> &middot; <a href="NUL-Specification-Process.html">Specification Process and Conventions</a></p></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../verification.html">verification page</a>.</div>
+<div><a href="../verification.html">Verification</a><br><a href="../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

@@ -1,0 +1,114 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NUL Profiles: NUL reference</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../favicon.ico" sizes="any"><link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32"><link rel="icon" href="../icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../index.html">Overview</a><a href="../how-it-works.html">How it works</a><a href="../architecture.html">Architecture</a><a href="../soc.html">SoC</a><a href="../deep-dives.html">Deep dives</a><a href="../isa.html">ISA</a><a href="../assembler.html">Assembler</a><a href="../simulator.html">Simulator</a><a href="../resilience.html">Resilience</a><a href="../silicon.html">Silicon</a><a href="../materials.html">Materials</a><a href="../research.html">Research</a><a href="../reference.html">Reference</a><a href="../docs/index.html">Docs</a><a href="../contribute.html">Contribute</a></nav></div></header>
+<style>.ref .meta{display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--mut);font-size:14px;margin:6px 0 18px}
+.badge{font-weight:600;font-size:13px;padding:1px 10px;border-radius:12px;border:1px solid}.Ratified{color:#0a6b3a;border-color:#0a6b3a;background:#e4f3e9}.Unratified{color:#8a5a00;border-color:#8a5a00;background:#fdf0d5}.Informative{color:#44506a;border-color:#44506a;background:#eceff4}
+.ref figure{margin:18px 0}.ref figure img{max-width:100%;height:auto;border:1px solid var(--line,#c9d3e6);border-radius:6px;background:#fff}.ref figcaption{font-size:13px;color:var(--mut);margin-top:4px}
+.ref .dl{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 16px}.ref .side{font-size:14px;border-left:3px solid var(--blue,#003AAB);padding-left:14px;margin:0 0 20px}</style>
+<section class="ref"><div class="wrap" style="max-width:900px"><p style="font-size:14px"><a href="../reference.html">Reference manual</a> &rsaquo; Profiles</p>
+<h1 style="font-size:clamp(28px,4vw,40px);max-width:none">NUL Profiles</h1>
+<div class="meta"><span><span class="badge Ratified">Ratified</span></span><span>ID NUL-PROFILES</span><span>Version 0.1</span><span>Edition 2026-12-20</span></div>
+<div class="dl"><a class="btn" href="pdf/NUL-Profiles.pdf" download>Download PDF</a><a class="btn alt" href="https://github.com/DoguparthiAakash/Nul_Arch/blob/main/docs/reference/profiles.md">Source on GitHub</a></div>
+<p class="side">The PDF has the same content as this page.</p>
+<details style="margin:0 0 18px"><summary><b>Contents</b></summary><ol><li><a href="#profiles">Profiles</a></li><li><a href="#rules">Rules</a></li><li><a href="#what-exists-today">What exists today</a></li><li><a href="#revision-history">Revision history</a></li></ol></details>
+<p>A profile names the set of features a core must implement so that software knows what it can rely on. It prevents the fragmentation that comes from many optional extensions: a binary built for a profile runs on every core that claims that profile, or it is rejected cleanly.</p>
+<p><strong>Status:</strong> NUL-B1 Ratified 0.1. All other profiles Unratified.</p>
+<h2 id="profiles">Profiles</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Profile</th>
+<th>Status</th>
+<th>Required</th>
+<th>Intended for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NUL-B1 (Base)</td>
+<td>Ratified 0.1</td>
+<td><a href="NUL-ISA-Unprivileged-Manual.html">Volume 1</a> base instructions (every instruction in the <a href="NUL-ISA-Instruction-Reference.html">reference</a> except <code>loop0</code> and <code>loop1</code>), the <a href="NUL-ABI-and-Memory-Map.html">ABI</a></td>
+<td>Any NUL core. The meeting point for tools and programs</td>
+</tr>
+<tr>
+<td>NUL-C1 (Control)</td>
+<td>Unratified</td>
+<td>B1, Volume 2 Machine level, fixed-latency interrupts, tightly coupled memory with ECC, memory protection regions</td>
+<td>NUL-mini cores: real-time control, firmware, power management software</td>
+</tr>
+<tr>
+<td>NUL-A1 (Application)</td>
+<td>Unratified</td>
+<td>B1, Zlp hardware loops, Volume 2 Machine and User levels, memory protection, atomics (not defined yet)</td>
+<td>NUL-P cores running an operating system</td>
+</tr>
+<tr>
+<td>NUL-V1</td>
+<td>Unratified</td>
+<td>A1 plus the NUL-V vector extension</td>
+<td>Signal and media work</td>
+</tr>
+<tr>
+<td>NUL-T1</td>
+<td>Unratified</td>
+<td>A1 plus the NUL-T tile interface</td>
+<td>Neural-network work</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="rules">Rules</h2>
+<p><strong>PR-01.</strong> A core claims a profile only if it implements every required feature and passes that profile's conformance tests.</p>
+<p><strong>PR-02.</strong> A feature outside the claimed profile is either implemented fully or raises an illegal-instruction trap. It is never partly implemented.</p>
+<p><strong>PR-03.</strong> A profile never removes a feature from an earlier profile with the same major number.</p>
+<p><strong>PR-04.</strong> Software states which profile it needs. A loader refuses a program whose profile the core does not claim.</p>
+<h2 id="what-exists-today">What exists today</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Core</th>
+<th>Runs</th>
+<th>Claims</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NUL-mini (RTL)</td>
+<td>A small RISC-style subset, not NUL-ISA</td>
+<td>No NUL profile yet</td>
+</tr>
+<tr>
+<td>NUL-P1 (RTL)</td>
+<td>The same subset, five-stage pipeline</td>
+<td>No NUL profile yet</td>
+</tr>
+<tr>
+<td>Reference simulators (Python, browser)</td>
+<td>NUL-ISA v0.1 including Zlp</td>
+<td>B1 plus Zlp, instruction-accurate</td>
+</tr>
+</tbody>
+</table></div>
+<p>The first hardware core to claim NUL-B1 will be a NUL-ISA core. That is the next hardware milestone.</p>
+<h2 id="revision-history">Revision history</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Version</th>
+<th>Date</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0.1</td>
+<td>2026-12-20</td>
+<td>First definition.</td>
+</tr>
+</tbody>
+</table></div>
+<hr><p style="font-size:14px">Other documents in this category: none</p></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../verification.html">verification page</a>.</div>
+<div><a href="../verification.html">Verification</a><br><a href="../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

@@ -1,0 +1,110 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Conformance and Test Suite: NUL reference</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../favicon.ico" sizes="any"><link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32"><link rel="icon" href="../icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../index.html">Overview</a><a href="../how-it-works.html">How it works</a><a href="../architecture.html">Architecture</a><a href="../soc.html">SoC</a><a href="../deep-dives.html">Deep dives</a><a href="../isa.html">ISA</a><a href="../assembler.html">Assembler</a><a href="../simulator.html">Simulator</a><a href="../resilience.html">Resilience</a><a href="../silicon.html">Silicon</a><a href="../materials.html">Materials</a><a href="../research.html">Research</a><a href="../reference.html">Reference</a><a href="../docs/index.html">Docs</a><a href="../contribute.html">Contribute</a></nav></div></header>
+<style>.ref .meta{display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--mut);font-size:14px;margin:6px 0 18px}
+.badge{font-weight:600;font-size:13px;padding:1px 10px;border-radius:12px;border:1px solid}.Ratified{color:#0a6b3a;border-color:#0a6b3a;background:#e4f3e9}.Unratified{color:#8a5a00;border-color:#8a5a00;background:#fdf0d5}.Informative{color:#44506a;border-color:#44506a;background:#eceff4}
+.ref figure{margin:18px 0}.ref figure img{max-width:100%;height:auto;border:1px solid var(--line,#c9d3e6);border-radius:6px;background:#fff}.ref figcaption{font-size:13px;color:var(--mut);margin-top:4px}
+.ref .dl{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 16px}.ref .side{font-size:14px;border-left:3px solid var(--blue,#003AAB);padding-left:14px;margin:0 0 20px}</style>
+<section class="ref"><div class="wrap" style="max-width:900px"><p style="font-size:14px"><a href="../reference.html">Reference manual</a> &rsaquo; Platform Software</p>
+<h1 style="font-size:clamp(28px,4vw,40px);max-width:none">Conformance and Test Suite</h1>
+<div class="meta"><span><span class="badge Ratified">Ratified</span></span><span>ID NUL-CONF</span><span>Version 0.1</span><span>Edition 2026-12-20</span></div>
+<div class="dl"><a class="btn" href="pdf/NUL-Conformance-and-Test-Suite.pdf" download>Download PDF</a><a class="btn alt" href="https://github.com/DoguparthiAakash/Nul_Arch/blob/main/docs/reference/conformance.md">Source on GitHub</a></div>
+<p class="side">The PDF has the same content as this page.</p>
+<details style="margin:0 0 18px"><summary><b>Contents</b></summary><ol><li><a href="#parts">Parts</a></li><li><a href="#programs">Programs</a></li><li><a href="#proof-that-the-suite-can-fail">Proof that the suite can fail</a></li><li><a href="#how-a-hardware-core-is-tested">How a hardware core is tested</a></li><li><a href="#gaps">Gaps</a></li><li><a href="#revision-history">Revision history</a></li></ol></details>
+<p><strong>Status:</strong> Ratified, version 0.1 for the NUL-ISA base conformance suite as it exists today. Hardware conformance tests are Unratified.</p>
+<p>Conformance is how a claim like "this core runs NUL-ISA" is made checkable. The method is the one used across the industry: a reference model, test programs with known answers, and an independent machine that must agree.</p>
+<h2 id="parts">Parts</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Part</th>
+<th>What it checks</th>
+<th>Command</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Reference simulator</td>
+<td>Defines the behavior (<code>isa/nulisa.py</code>)</td>
+<td><code>python3 isa/nulisa.py</code></td>
+</tr>
+<tr>
+<td>Assembler tests</td>
+<td>Language features, error messages, optimizer keeps results, disassemble-reassemble round trip, loop corner cases</td>
+<td><code>python3 isa/test_nulasm.py</code></td>
+</tr>
+<tr>
+<td>QEMU cross-check</td>
+<td>Ten programs: simulator, a Python oracle and QEMU (after translation to a RISC-V program) agree on registers and memory</td>
+<td><code>python3 isa/cosim.py</code> and <code>NULASM_O=1 python3 isa/cosim.py</code></td>
+</tr>
+<tr>
+<td>Browser simulator check</td>
+<td>An independent JavaScript implementation matches the Python one on every program, including machine words from the assembler</td>
+<td><code>python3 site/test_nulcore.py</code></td>
+</tr>
+<tr>
+<td>Instruction reference</td>
+<td>Every example in the manual assembles to the encoding printed</td>
+<td><code>python3 tools/gen_isa_reference.py</code></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="programs">Programs</h2>
+<p><code>bits</code>, <code>bsort</code>, <code>bytesum</code>, <code>calls</code>, <code>dot</code>, <code>dot_hw</code>, <code>fib</code>, <code>loops_nested</code>, <code>matmul</code>, <code>matmul_hw</code>, plus eleven examples on the simulator page. Together they use every instruction group.</p>
+<h2 id="proof-that-the-suite-can-fail">Proof that the suite can fail</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Deliberate bug</th>
+<th>Caught by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Hardware loop count off by one</td>
+<td>Assembler tests, QEMU cross-check, browser check</td>
+</tr>
+<tr>
+<td>Loop-back code in the wrong order in the translator</td>
+<td>QEMU cross-check (hang, now fails within 30 seconds)</td>
+</tr>
+<tr>
+<td><code>clz</code> result off by one</td>
+<td>Browser check</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="how-a-hardware-core-is-tested">How a hardware core is tested</h2>
+<ol>
+<li>Run the same programs in the RTL simulation and compare registers and memory at halt with the reference simulator.</li>
+<li>Run random programs against the reference model (as the existing core tests do for NUL-mini and NUL-P1).</li>
+<li>Check reserved cases: illegal opcode, misaligned access, store into code.</li>
+<li>For Zlp: every loop corner case in the assembler tests.</li>
+<li>Record the result with its evidence label.</li>
+</ol>
+<h2 id="gaps">Gaps</h2>
+<p>No test of reserved-instruction behavior in hardware (nothing to run on yet); no multi-core ordering tests; no random instruction generator for NUL-ISA (the existing random generators target the current RTL subset); the QEMU cross-check covers what RISC-V can express, so Zlp is checked through translation to counters and branches.</p>
+<h2 id="revision-history">Revision history</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Version</th>
+<th>Date</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0.1</td>
+<td>2026-12-20</td>
+<td>Suite recorded as ratified for the base set.</td>
+</tr>
+</tbody>
+</table></div>
+<hr><p style="font-size:14px">Other documents in this category: <a href="NUL-ABI-and-Memory-Map.html">ABI and Memory Map</a> &middot; <a href="NUL-Assembler-Manual.html">NULASM Assembler Manual</a> &middot; <a href="NUL-Boot-and-Firmware-Interface.html">Boot and Firmware Interface</a></p></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../verification.html">verification page</a>.</div>
+<div><a href="../verification.html">Verification</a><br><a href="../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

@@ -24,3 +24,4 @@ Nul_Cpu/qemu-upstream/
 Thumbs.db
 __pycache__/
 site/_out/
+site/.refbuild/

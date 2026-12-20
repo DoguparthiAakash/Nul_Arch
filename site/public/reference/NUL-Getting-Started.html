@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Guide: Getting Started: NUL reference</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../favicon.ico" sizes="any"><link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32"><link rel="icon" href="../icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../index.html">Overview</a><a href="../how-it-works.html">How it works</a><a href="../architecture.html">Architecture</a><a href="../soc.html">SoC</a><a href="../deep-dives.html">Deep dives</a><a href="../isa.html">ISA</a><a href="../assembler.html">Assembler</a><a href="../simulator.html">Simulator</a><a href="../resilience.html">Resilience</a><a href="../silicon.html">Silicon</a><a href="../materials.html">Materials</a><a href="../research.html">Research</a><a href="../reference.html">Reference</a><a href="../docs/index.html">Docs</a><a href="../contribute.html">Contribute</a></nav></div></header>
+<style>.ref .meta{display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--mut);font-size:14px;margin:6px 0 18px}
+.badge{font-weight:600;font-size:13px;padding:1px 10px;border-radius:12px;border:1px solid}.Ratified{color:#0a6b3a;border-color:#0a6b3a;background:#e4f3e9}.Unratified{color:#8a5a00;border-color:#8a5a00;background:#fdf0d5}.Informative{color:#44506a;border-color:#44506a;background:#eceff4}
+.ref figure{margin:18px 0}.ref figure img{max-width:100%;height:auto;border:1px solid var(--line,#c9d3e6);border-radius:6px;background:#fff}.ref figcaption{font-size:13px;color:var(--mut);margin-top:4px}
+.ref .dl{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 16px}.ref .side{font-size:14px;border-left:3px solid var(--blue,#003AAB);padding-left:14px;margin:0 0 20px}</style>
+<section class="ref"><div class="wrap" style="max-width:900px"><p style="font-size:14px"><a href="../reference.html">Reference manual</a> &rsaquo; Application Enablement</p>
+<h1 style="font-size:clamp(28px,4vw,40px);max-width:none">Guide: Getting Started</h1>
+<div class="meta"><span><span class="badge Informative">Informative</span></span><span>ID NUL-G-START</span><span>Version 1.0</span><span>Edition 2026-12-20</span></div>
+<div class="dl"><a class="btn" href="pdf/NUL-Getting-Started.pdf" download>Download PDF</a><a class="btn alt" href="https://github.com/DoguparthiAakash/Nul_Arch/blob/main/docs/GETTING_STARTED.md">Source on GitHub</a></div>
+<p class="side">The PDF has the same content as this page.</p>
+<details style="margin:0 0 18px"><summary><b>Contents</b></summary><ol><li><a href="#look-around-no-tools">Look around (no tools)</a></li><li><a href="#run-the-checks-on-your-machine">Run the checks on your machine</a></li><li><a href="#write-and-run-a-nul-isa-program">Write and run a NUL-ISA program</a></li><li><a href="#get-the-layout">Get the layout</a></li><li><a href="#rebuild-this-site">Rebuild this site</a></li></ol></details>
+<h2 id="look-around-no-tools">Look around (no tools)</h2>
+<p>Read the site overview, then <code>docs/index.md</code>. The architecture summary is <code>docs/architecture/NUL_HOW_IT_WORKS.md</code>.</p>
+<h2 id="run-the-checks-on-your-machine">Run the checks on your machine</h2>
+<p>Needs Python 3, Icarus Verilog, Verilator and Yosys. For the QEMU checks also <code>qemu-system-riscv32</code>, <code>clang</code> and <code>ld.lld</code>.</p>
+<pre><code>git clone https://github.com/DoguparthiAakash/Nul_Arch &amp;&amp; cd Nul_Arch
+pip install yowasp-yosys markdown
+sh flow/stage1_sim.sh                         # Icarus + Verilator chip test
+python3 prototype/rtl_check.py 0 500          # core against reference model (seed, count)
+XLEN=32 python3 prototype/pipe_check.py 7 500 # NUL-P1 pipeline against reference
+iverilog -g2012 -o /tmp/phm.vvp rtl/nul_phm.v rtl/tb/tb_nul_phm.v &amp;&amp; vvp /tmp/phm.vvp
+iverilog -g2012 -o /tmp/cl.vvp rtl/nul_phm.v rtl/nulmini.v rtl/nul_cluster.v rtl/tb/tb_nul_cluster.v &amp;&amp; vvp /tmp/cl.vvp
+python3 isa/cosim.py                          # NUL-ISA against QEMU
+</code></pre>
+<p>Everything at once: <code>prototype/build_all.sh &lt;path to sky130 liberty file&gt;</code>.</p>
+<h2 id="write-and-run-a-nul-isa-program">Write and run a NUL-ISA program</h2>
+<p>See <code>docs/PROGRAMMERS_GUIDE.md</code>; example programs are in <code>isa/programs/</code>.</p>
+<h2 id="get-the-layout">Get the layout</h2>
+<p>Each push that closes timing publishes a GitHub release <code>gds-&lt;design&gt;-&lt;period&gt;ns-&lt;commit&gt;</code> with the GDS file. Open it in KLayout.</p>
+<h2 id="rebuild-this-site">Rebuild this site</h2>
+<p><code>pip install markdown &amp;&amp; python3 site/build.py</code> then deploy <code>site/public</code> (see <code>site/README.md</code>).</p>
+<hr><p style="font-size:14px">Other documents in this category: <a href="NUL-Programming-Guide.html">Programming Guide: Writing Fast, Low-Energy NUL Programs</a> &middot; <a href="NUL-Build-Your-Own-Chip.html">Build Your Own Chip with NUL</a> &middot; <a href="NUL-Simulator-and-Tools-Guide.html">Guide: The Browser Simulator and Command-Line Tools</a></p></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../verification.html">verification page</a>.</div>
+<div><a href="../verification.html">Verification</a><br><a href="../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../docs/UPDATES.html">Update log</a></div></div></footer></body></html>
