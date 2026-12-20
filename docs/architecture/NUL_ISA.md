@@ -49,3 +49,7 @@ not performance: no CPI, frequency or energy is measured.
 2. Compiler backend (LLVM) so real code is measured, not hand assembly.
 3. Interrupts/traps/CSRs, privilege, MMU, atomics, floating point, vector/tensor ops beyond sdot4.
 4. Decide encodings for 16-bit compressed forms (code density) only after compiler data exists.
+
+
+## Update 2026-12-20: hardware loops and the assembler
+Two instructions were added: `loop0` and `loop1` (zero-overhead hardware loops; opcodes 0x2C and 0x2D, branch-style encoding with the end label as the target). The assembler `isa/nulasm.py` adds constants, macros, data sections, shortcuts, an optimizer, a disassembler and a relative-energy report. See `docs/architecture/NUL_ASSEMBLER.md`. Simulator and assembler only; no RTL yet.

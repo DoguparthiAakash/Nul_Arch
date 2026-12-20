@@ -3,7 +3,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/site.css"></head><body>
-<header class="top"><div class="wrap"><a href="index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="index.html">Overview</a><a href="how-it-works.html">How it works</a><a href="architecture.html">Architecture</a><a href="deep-dives.html">Deep dives</a><a href="isa.html" aria-current=page>ISA</a><a href="resilience.html">Resilience</a><a href="silicon.html">Silicon</a><a href="materials.html">Materials</a><a href="research.html">Research</a><a href="docs/index.html">Docs</a><a href="contribute.html">Contribute</a></nav></div></header>
+<header class="top"><div class="wrap"><a href="index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="index.html">Overview</a><a href="how-it-works.html">How it works</a><a href="architecture.html">Architecture</a><a href="deep-dives.html">Deep dives</a><a href="isa.html" aria-current=page>ISA</a><a href="assembler.html">Assembler</a><a href="resilience.html">Resilience</a><a href="silicon.html">Silicon</a><a href="materials.html">Materials</a><a href="research.html">Research</a><a href="docs/index.html">Docs</a><a href="contribute.html">Contribute</a></nav></div></header>
 
 <div class="hero"><div class="wrap"><h1 style="max-width:14ch">NUL-ISA v0.1</h1><p class="lede">A 32-bit fixed-width instruction set designed around what small, power-limited cores do most: indexed memory access, shifted operands, conditional select and byte dot products.</p></div></div>
 <section><div class="wrap grid">
@@ -13,6 +13,7 @@
 <tr><td><code>lwx</code> <code>swx</code> scaled-index load and store</td><td>Array access in one instruction</td></tr>
 <tr><td><code>lwp</code> <code>swp</code> post-increment</td><td>Pointer walks without a separate add</td></tr>
 <tr><td><code>cbz</code> <code>cbnz</code> compare and branch</td><td>Fewer instructions in loops</td></tr>
+<tr><td><code>loop0</code> <code>loop1</code> hardware loops</td><td>Repeat a block with no counting or branching instructions. Simulator and assembler only so far</td></tr>
 <tr><td><code>csel</code></td><td>Removes short unpredictable branches</td></tr>
 <tr><td><code>madd</code> and <code>sdot4</code></td><td>Multiply-add and four 8-bit products summed, for small neural network kernels</td></tr>
 <tr><td><code>clz</code> <code>ctz</code> <code>popcnt</code> <code>bswap</code> <code>ubfx</code> <code>sbfx</code></td><td>Bit and field work in one step</td></tr></tbody></table></div></div>
@@ -22,7 +23,7 @@
         sdot4 r7, r4, r5, r7       ; r7 += four int8 products
         cbnz  r6, loop             ; branch while r6 is not zero
         ret</code></pre>
-<p>Programs are hand-written today. There is an assembler, an instruction-set simulator and a translator to RISC-V so every program can be cross-checked in QEMU. There is no compiler yet.</p></div></section>
+<p>Programs are hand-written today. There is an <a href="assembler.html">assembler</a>, an instruction-set simulator and a translator to RISC-V so every program can be cross-checked in QEMU. There is no compiler yet.</p></div></section>
 <section><div class="wrap"><h2>Instruction counts against compiled RISC-V</h2>
 <div class="tw"><table><thead><tr><th>Program</th><th class="num">NUL (hand asm)</th><th class="num">RISC-V RV32IM+Zbb (compiler -O2)</th></tr></thead><tbody>
 <tr><td>Fibonacci</td><td class="num">125</td><td class="num">125</td></tr><tr><td>Bubble sort</td><td class="num">2,622</td><td class="num">1,531</td></tr>

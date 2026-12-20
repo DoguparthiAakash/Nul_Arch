@@ -7,6 +7,7 @@ import re
 M32 = 0xFFFFFFFF
 BASE = 0x80000000          # program load address; data window convention: 0x80010000
 RAM_SIZE = 0x40000
+DATA_BASE = 0x80010000     # data window (assembler .data section starts here)
 ALIAS = {"lr": 30, "sp": 31}
 
 # mnemonic -> (format, opcode, fn)
@@ -26,6 +27,7 @@ for i, m in enumerate("beq bne blt bge bltu bgeu".split()): ISA[m] = ("B", 0x20 
 ISA["cbz"] = ("CB", 0x26, 0); ISA["cbnz"] = ("CB", 0x27, 0)
 ISA["b"] = ("J", 0x28, 0); ISA["bl"] = ("J", 0x29, 0)
 ISA["jr"] = ("JR", 0x2A, 0); ISA["blr"] = ("JR", 0x2B, 0)
+ISA["loop0"] = ("CB", 0x2C, 0); ISA["loop1"] = ("CB", 0x2D, 0)   # zero-overhead hardware loops (outer, inner)
 ISA["hlt"] = ("SYS", 0x3F, 0)
 BY_KEY = {(f if f in ("R", "RV", "R4", "U") else None, op, fn if f in ("R", "RV", "R4", "U") else 0): m
           for m, (f, op, fn) in ISA.items()}
@@ -182,10 +184,13 @@ def shifted(v, st, sh):
 
 class Core:
     """Reference ISS. Misaligned or out-of-range accesses raise (reserved in v0.1)."""
-    def __init__(self, words):
+    def __init__(self, words, data=b""):
         self.mem = bytearray(RAM_SIZE)
         for i, w in enumerate(words): self.mem[4 * i:4 * i + 4] = w.to_bytes(4, "little")
+        o = DATA_BASE - BASE; assert o + len(data) <= RAM_SIZE, "data too large"
+        self.mem[o:o + len(data)] = data
         self.r = [0] * 32; self.pc = BASE; self.n = 0; self.halted = False
+        self.hist = {}; self.taken = 0; self.loops = [None, None]; self.loop_jumps = 0
         self.prog_end = BASE + 4 * len(words)
 
     def ld(self, a, size, signed):
@@ -242,13 +247,26 @@ class Core:
             # B format: first source in [25:21], second in [20:16] (decode names it rs1)
             c = {"beq": x == y, "bne": x != y, "blt": s32(x) < s32(y), "bge": s32(x) >= s32(y), "bltu": x < y, "bgeu": x >= y,
                  "cbz": x == 0, "cbnz": x != 0}[mn]
-            if c: nxt = (self.pc + 4 * d["off16"]) & M32
+            if c: nxt = (self.pc + 4 * d["off16"]) & M32; self.taken += 1
         elif mn == "b": nxt = (self.pc + 4 * d["off26"]) & M32
         elif mn == "bl": R[30] = nxt; nxt = (self.pc + 4 * d["off26"]) & M32
         elif mn == "jr": nxt = R[d["rs1"]]
         elif mn == "blr": t = R[d["rs1"]]; R[30] = nxt; nxt = t
+        elif mn in ("loop0", "loop1"):
+            # loopN rs, end: run the code up to (not including) `end` rs times with no branch instructions.
+            # Rules: enter only through this instruction, leave only by falling through to `end`; the count register is not changed.
+            cnt = R[d["rb1"]]; end = (self.pc + 4 * d["off16"]) & M32
+            assert end > self.pc + 4, "empty loop body"
+            if cnt == 0: nxt = end
+            else: self.loops[int(mn[-1])] = [cnt, self.pc + 4, end]
         elif mn == "hlt": self.halted = True
         if wr is not None and rd: R[rd] = wr & M32
+        for sl in (1, 0):                     # innermost loop first; a loop-back costs no instruction
+            lp = self.loops[sl]
+            if lp and nxt == lp[2]:
+                if lp[0] > 1: lp[0] -= 1; nxt = lp[1]; self.loop_jumps += 1; break
+                self.loops[sl] = None
+        self.hist[mn] = self.hist.get(mn, 0) + 1
         R[0] = 0; self.pc = nxt; self.n += 1
 
     def run(self, limit=5_000_000):

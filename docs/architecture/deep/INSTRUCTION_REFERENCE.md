@@ -1,6 +1,6 @@
 # NUL-ISA v0.1 instruction reference
 
-32-bit fixed-width instructions. 32 registers: r0 reads zero, r30 = lr, r31 = sp. Source of truth: `isa/nulisa.py` (assembler,
+32-bit fixed-width instructions. 32 registers: r0 reads zero, r30 = lr, r31 = sp. Assembler language, shortcuts and tools: `docs/architecture/NUL_ASSEMBLER.md`. Source of truth: `isa/nulisa.py` (assembler,
 encoder, simulator). Operand notation: `rd` destination, `rs1`, `rs2` sources, `rc` condition or accumulator register.
 
 ## Arithmetic and logic (register form, second operand can be shifted)
@@ -42,6 +42,7 @@ Misaligned or out-of-range accesses are reserved in v0.1 (the simulator raises a
 | `b label` / `bl label` | jump / jump and set lr |
 | `jr rs` / `blr rs` | jump to register / jump to register and set lr |
 | `ret` | pseudo-op for `jr lr` |
+| `loop0 rs, end` / `loop1 rs, end` | zero-overhead hardware loop: run the code up to `end` rs times (loop1 is the inner loop); see `NUL_ASSEMBLER.md` |
 | `hlt` | stop the simulator |
 | `nop mov` | pseudo-ops |
 ## Not in v0.1

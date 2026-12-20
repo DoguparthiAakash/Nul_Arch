@@ -3,7 +3,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../assets/site.css"></head><body>
-<header class="top"><div class="wrap"><a href="../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../index.html">Overview</a><a href="../how-it-works.html">How it works</a><a href="../architecture.html">Architecture</a><a href="../deep-dives.html">Deep dives</a><a href="../isa.html">ISA</a><a href="../resilience.html">Resilience</a><a href="../silicon.html">Silicon</a><a href="../materials.html">Materials</a><a href="../research.html">Research</a><a href="../docs/index.html" aria-current=page>Docs</a><a href="../contribute.html">Contribute</a></nav></div></header>
+<header class="top"><div class="wrap"><a href="../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../index.html">Overview</a><a href="../how-it-works.html">How it works</a><a href="../architecture.html">Architecture</a><a href="../deep-dives.html">Deep dives</a><a href="../isa.html">ISA</a><a href="../assembler.html">Assembler</a><a href="../resilience.html">Resilience</a><a href="../silicon.html">Silicon</a><a href="../materials.html">Materials</a><a href="../research.html">Research</a><a href="../docs/index.html" aria-current=page>Docs</a><a href="../contribute.html">Contribute</a></nav></div></header>
 <section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../docs/index.html">All documents</a></p><h1 id="nul-x-project-updates-running-log">NUL-X project updates (running log)</h1>
 <p>One repo, one branch (<code>main</code>), newest entry on top. Every
 work session appends an entry here and commits to this branch; no new repos
@@ -12,6 +12,20 @@ and no new branches per task. Older side branches (<code>phase2a-models</code>,
 merged or deleted by the owner.</p>
 <p>Evidence labels: Specified, Modeled, Implemented, Verified, Synthesized,
 Fabricated, Measured. Nothing here is Fabricated or Measured.</p>
+<h2 id="2026-12-20-nulasm-assembler-hardware-loops">2026-12-20 (NULASM assembler, hardware loops)</h2>
+<ul>
+<li>New assembler <code>isa/nulasm.py</code>: constants, macros, <code>.data</code> sections, expressions, register aliases, shortcuts (li, la, push, pop, call, min, max, shifts
+  and ALU ops with immediates, and others), friendly errors with line, source and suggestion, <code>--list --map --hex --bin --run --disasm</code>, peephole optimizer (<code>-O</code>)
+  with a per-change report, and a relative-energy report with ASSUMED weights (not measurements).</li>
+<li>NUL-ISA v0.1 gained <code>loop0</code> and <code>loop1</code> (zero-overhead hardware loops) in the encoder, simulator and QEMU translator. No RTL yet.</li>
+<li>Results (simulator, exact instruction counts): dot product 190 to 128 instructions (energy 470 to 361 in assumed units), matrix multiply 788 to 733, Fibonacci
+  125 to 86 with <code>-O</code>, call-heavy program 119 to 110. All programs match the Python model and QEMU, including the optimized versions.</li>
+<li>Tests: <code>isa/test_nulasm.py</code> (optimizer keeps results, errors, macros, data, loop rules, disassembler round trip). Mutants caught: loop count off by one;
+  wrong loop-back order in the translator (needed a new shared-end test program, <code>loops_nested.nul</code>; the QEMU hang now fails in 30 s).</li>
+<li>New programs: <code>dot_hw</code>, <code>matmul_hw</code>, <code>bytesum</code> (data section and macro), <code>loops_nested</code>.</li>
+<li>Correction found while testing: comparing final registers between plain and optimized programs failed on the loop counter, which a hardware loop leaves at
+  its start value instead of zero. The optimizer only converts loops whose counter is dead; the test now ignores those registers.</li>
+</ul>
 <h2 id="2026-12-20-thermal-and-hysteresis-gf180-result-research-and-deep-dive-docs">2026-12-20 (thermal and hysteresis, GF180 result, research and deep-dive docs)</h2>
 <ul>
 <li>NUL-PHM: added <code>hot</code> input (no new jobs to a hot core; a running job may finish; a hot leader stays on but gets no job) and <code>SLEEP_HOLD</code>

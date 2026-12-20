@@ -7,7 +7,9 @@ repo = here.parent
 pub = here/"public"
 REPO = "https://github.com/DoguparthiAakash/Nul_Arch"
 MARK = '<svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg>'
-NAV = [("Overview","index"),("How it works","how-it-works"),("Architecture","architecture"),("Deep dives","deep-dives"),("ISA","isa"),("Resilience","resilience"),("Silicon","silicon"),("Materials","materials"),("Research","research"),("Docs","docs/index"),("Contribute","contribute")]
+import pathlib as _pl
+HERE_FRAG = str(_pl.Path(__file__).parent/"frag")+"/"
+NAV = [("Overview","index"),("How it works","how-it-works"),("Architecture","architecture"),("Deep dives","deep-dives"),("ISA","isa"),("Assembler","assembler"),("Resilience","resilience"),("Silicon","silicon"),("Materials","materials"),("Research","research"),("Docs","docs/index"),("Contribute","contribute")]
 
 def shell(title, rel, body, desc="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."):
     depth = rel.count("/"); pre = "../"*depth
@@ -120,6 +122,7 @@ isa = f'''
 <tr><td><code>lwx</code> <code>swx</code> scaled-index load and store</td><td>Array access in one instruction</td></tr>
 <tr><td><code>lwp</code> <code>swp</code> post-increment</td><td>Pointer walks without a separate add</td></tr>
 <tr><td><code>cbz</code> <code>cbnz</code> compare and branch</td><td>Fewer instructions in loops</td></tr>
+<tr><td><code>loop0</code> <code>loop1</code> hardware loops</td><td>Repeat a block with no counting or branching instructions. Simulator and assembler only so far</td></tr>
 <tr><td><code>csel</code></td><td>Removes short unpredictable branches</td></tr>
 <tr><td><code>madd</code> and <code>sdot4</code></td><td>Multiply-add and four 8-bit products summed, for small neural network kernels</td></tr>
 <tr><td><code>clz</code> <code>ctz</code> <code>popcnt</code> <code>bswap</code> <code>ubfx</code> <code>sbfx</code></td><td>Bit and field work in one step</td></tr></tbody></table></div></div>
@@ -129,13 +132,14 @@ isa = f'''
         sdot4 r7, r4, r5, r7       ; r7 += four int8 products
         cbnz  r6, loop             ; branch while r6 is not zero
         ret</code></pre>
-<p>Programs are hand-written today. There is an assembler, an instruction-set simulator and a translator to RISC-V so every program can be cross-checked in QEMU. There is no compiler yet.</p></div></section>
+<p>Programs are hand-written today. There is an <a href="assembler.html">assembler</a>, an instruction-set simulator and a translator to RISC-V so every program can be cross-checked in QEMU. There is no compiler yet.</p></div></section>
 <section><div class="wrap"><h2>Instruction counts against compiled RISC-V</h2>
 <div class="tw"><table><thead><tr><th>Program</th><th class="num">NUL (hand asm)</th><th class="num">RISC-V RV32IM+Zbb (compiler -O2)</th></tr></thead><tbody>
 <tr><td>Fibonacci</td><td class="num">125</td><td class="num">125</td></tr><tr><td>Bubble sort</td><td class="num">2,622</td><td class="num">1,531</td></tr>
 <tr><td>Matrix multiply</td><td class="num">788</td><td class="num">748</td></tr><tr><td>Dot product (int8)</td><td class="num">190</td><td class="num">735</td></tr></tbody></table></div>
 <div class="callout">Hand-written NUL against compiler output is not a fair comparison, and instruction count is not speed. The only clear win is <code>sdot4</code>. Treat the table as a sanity check.</div>
 <p><a href="docs/architecture/NUL_ISA.html">Read the full ISA reference</a> or the <a href="docs/PROGRAMMERS_GUIDE.html">programmer's guide</a>.</p></div></section>'''
+write("assembler", shell("The NUL assembler", "assembler", open(HERE_FRAG+"assembler.html").read()))
 write("isa", shell("NUL-ISA: instruction set", "isa", isa))
 
 res = f'''
@@ -370,6 +374,7 @@ dd = f"""
 <tr><td><a href="docs/architecture/deep/POWER_MANAGER_DEEP_DIVE.html">Power manager (NUL-PHM)</a></td><td>Ports, per-core state machine, who gets power, sleep hold time, hot cores, mutants caught</td><td>{tag("I")}</td></tr>
 <tr><td><a href="docs/architecture/deep/FAULT_MODEL.html">Fault model</a></td><td>Twelve kinds of fault, how each is detected and handled, and which are not covered</td><td>{tag("I")}{tag("P")}</td></tr>
 <tr><td><a href="docs/architecture/deep/SCHEDULING_AND_CONTENTION.html">Scheduling and contention</a></td><td>Work queue, job re-run, private scratchpads, how to measure core struggling</td><td>{tag("I")}{tag("P")}</td></tr>
+<tr><td><a href="assembler.html">The NUL assembler</a></td><td>Macros, shortcuts, hardware loops, optimizer and energy report</td><td>{tag("I")}
 <tr><td><a href="docs/architecture/deep/INSTRUCTION_REFERENCE.html">Instruction reference</a></td><td>Every NUL-ISA v0.1 instruction by group</td><td>{tag("P")}{tag("I")}</td></tr>
 <tr><td><a href="docs/research/CARBON_SILICON_MATERIALS.html">Carbon and silicon materials</a></td><td>Literature review with sources, candidates and a modeling plan</td><td>Sourced</td></tr>
 <tr><td><a href="docs/MATERIALS_AND_AFFORDABILITY.html">Materials and affordability</a></td><td>What decides a chip's materials and the design rules that follow</td><td>{tag("P")}</td></tr></tbody></table></div></div></section>
@@ -439,7 +444,7 @@ SECTIONS = [
  ("Start here", [("GETTING_STARTED.md","Run the checks, write a program, get the layout"),("FAQ.md","Short answers to common questions"),("GLOSSARY.md","Terms used across the documents"),("VERIFICATION.md","What has been checked, with evidence labels")]),
  ("Deep dives", [("architecture/deep/PIPELINE_DEEP_DIVE.md","Pipeline: stages, hazards, timing"),("architecture/deep/POWER_MANAGER_DEEP_DIVE.md","Power manager ports, states and policy"),("architecture/deep/FAULT_MODEL.md","What can fail and what NUL does"),("architecture/deep/SCHEDULING_AND_CONTENTION.md","Work queue, scratchpads, measurements"),("architecture/deep/INSTRUCTION_REFERENCE.md","Every instruction")]),
  ("Research", [("research/README.md","Research programme and log"),("research/CARBON_SILICON_MATERIALS.md","Carbon and silicon literature review")]),
- ("Architecture", [("architecture/NUL_HOW_IT_WORKS.md","Power, execution, heat and performance in one place"),("architecture/NUL_RESILIENCE_POWER.md","Power manager, leader election, fault handling, regulator"),("architecture/POWER_ARCHITECTURE.md","Energy architecture (NUL-EPM)"),("architecture/NUL_ISA.md","NUL-ISA v0.1 reference"),("architecture/ABI_AND_MEMORY_MAP.md","Registers, calling convention, memory map"),("architecture/CHIP_MAP.md","How to read the layout"),("architecture/NXD0_PROTOTYPE.md","The NXD-0 prototype chip"),("NUL_X_SPEC.md","NUL-X family specification")]),
+ ("Architecture", [("architecture/NUL_HOW_IT_WORKS.md","Power, execution, heat and performance in one place"),("architecture/NUL_RESILIENCE_POWER.md","Power manager, leader election, fault handling, regulator"),("architecture/POWER_ARCHITECTURE.md","Energy architecture (NUL-EPM)"),("architecture/NUL_ISA.md","NUL-ISA v0.1 reference"),("architecture/NUL_ASSEMBLER.md","NULASM assembler reference"),("architecture/ABI_AND_MEMORY_MAP.md","Registers, calling convention, memory map"),("architecture/CHIP_MAP.md","How to read the layout"),("architecture/NXD0_PROTOTYPE.md","The NXD-0 prototype chip"),("NUL_X_SPEC.md","NUL-X family specification")]),
  ("Specifications", [("specifications/ISA_SPEC.md","Instruction set"),("specifications/MEMORY_SPEC.md","Memory"),("specifications/POWER_SPEC.md","Power"),("specifications/INTERFACE_SPEC.md","Interfaces"),("specifications/VERIFICATION_REQUIREMENTS.md","Verification requirements"),("specifications/NUL_XE_SPEC.md","NUL-XE class extension")]),
  ("Programming", [("PROGRAMMERS_GUIDE.md","Registers, syntax, running code"),("NUL_ISA_V0.md","Earlier NUL ISA, version 0"),("NUL_ISA_V1.md","Earlier NUL ISA, version 1"),("QEMU_NUL_BRINGUP.md","Plan for a QEMU target")]),
  ("Hardware flow and results", [("FLOW.md","Simulate, synthesize, place and route, check, GDSII"),("GDS_LEDGER.md","Published layouts and rollback"),("PHYSICAL_DESIGN.md","Physical design notes"),("architecture/GHZ_ROADMAP.md","Path to higher clocks"),("INDUSTRY_GAP.md","Open tools against commercial flows")]),

@@ -1,0 +1,91 @@
+"""Tests for the NUL assembler: optimizer must not change results; error messages; macros, data, expressions, disassembler round trip.
+Usage: python3 isa/test_nulasm.py"""
+import glob, os, sys
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
+import nulasm, nulisa as N
+
+fails = 0
+def check(name, ok, info=""):
+    global fails
+    fails += (not ok); print(("ok   " if ok else "FAIL ") + name + (f"  {info}" if info and not ok else ""))
+
+def run(text, opt=False, name="t"):
+    pr = nulasm.assemble(text, name, opt); c = N.Core(pr.words, pr.data); c.run(); return pr, c
+
+# 1. optimizer keeps results identical on every program, and reports what it did
+saved = 0
+for p in sorted(glob.glob(f"{HERE}/programs/*.nul")):
+    nm = os.path.basename(p)[:-4]; t = open(p).read()
+    a, ca = run(t, False, nm); b, cb = run(t, True, nm)
+    import re as _re
+    dead = {int(x) for n_ in b.notes for x in _re.findall(r"became loop\d.*", n_) and _re.findall(r"on r(\d+)", n_)}   # counters of converted loops are dead by construction
+    same = all(ca.r[i] == cb.r[i] for i in range(32) if i not in dead) and ca.mem[0x10000:0x10200] == cb.mem[0x10000:0x10200]
+    check(f"-O keeps results: {nm}", same)
+    saved += ca.n - cb.n
+    if b.notes: print(f"       {nm}: {len(b.notes)} optimisation(s), {ca.n} -> {cb.n} instructions")
+check("-O reduced total instructions somewhere", saved > 0)
+
+# 2. language features
+pr, c = run(""".equ K, 3
+.macro twice r
+    add \\r, \\r, \\r
+.endm
+.data
+v: .word 5, K
+.text
+    la a0, v
+    lw a1, [a0, 4]
+    twice a1
+    lsl a2, a1, #1
+    mul a3, a2, #4
+    min t0, a1, a3
+    max t1, a1, a3
+    call f
+    li t4, 7
+    hlt
+f:  ret""")
+check("macro, data, shifts, min/max, call/ret", (c.r[2], c.r[3], c.r[4], c.r[5], c.r[6], c.r[9]) == (6, 12, 48, 6, 48, 7), str(c.r[:12]))
+
+# 3. error messages: line number, source text and a suggestion
+for src, want in [("addd r1, r2, r3", "did you mean 'add'"), ("add r1, r2", "wrong number of operands"), ("li r1, UNKNOWN", "unknown symbol"),
+                  ("cbnz r1, nowhere\nhlt", "undefined label"), ("li r33, 1", "bad register"),
+                  (".data\nadd r1,r1,r1", "not allowed in a .data"), ("addi r1, r1, 70000", "imm16")]:
+    try: nulasm.assemble(src, "bad.nul"); check(f"error for {src!r}", False, "no error")
+    except (nulasm.AsmError, KeyError) as e:
+        check(f"error for {src!r}", want in str(e), str(e))
+# loop rules
+for src, want in [("li r1,3\nloop0 r1, e\nbl f\ne:\nhlt\nf: ret", "not allowed"), ("li r1,3\nloop0 r1, e\ne:\nhlt", "empty"),
+                  ("li r1,3\nloop0 r1, e\nnop\ne:\nbeq r1,r1,e\nhlt", "targets the loop end")]:
+    try: nulasm.assemble(src); check(f"loop rule {want!r}", False, "no error")
+    except nulasm.AsmError as e: check(f"loop rule {want!r}", want in str(e), str(e))
+
+# 4. disassembler round trip over every program
+for p in sorted(glob.glob(f"{HERE}/programs/*.nul")):
+    pr = nulasm.assemble(open(p).read(), p)
+    ok = True
+    for i, w in enumerate(pr.words):
+        text = nulasm.disasm(w, N.BASE + 4 * i)
+        if text.split()[0] in ("beq", "bne", "blt", "bge", "bltu", "bgeu", "cbz", "cbnz", "b", "bl", "loop0", "loop1"): continue   # targets print as addresses
+        try:
+            w2 = nulasm.assemble(text).words[0]
+        except Exception as e: ok = False; print("   ", text, e); break
+        ok &= (w2 == w)
+    check(f"disassemble then reassemble: {os.path.basename(p)}", ok)
+
+# 5. hardware loop semantics: count 0 skips the body, nested loops sharing one end, count in register not modified
+pr, c = run("""li r1, 0
+li r2, 0
+loop0 r1, e0
+addi r2, r2, 1
+e0:
+li r3, 3
+li r4, 4
+li r5, 0
+loop0 r3, oe
+loop1 r4, ie
+addi r5, r5, 1
+ie:
+oe:
+hlt""")
+check("loop: zero count skips; 3 x 4 nested loops with a shared end", c.r[2] == 0 and c.r[5] == 12 and c.r[3] == 3 and c.r[4] == 4, str(c.r[:8]))
+print("ALL OK" if not fails else f"{fails} FAILED"); sys.exit(1 if fails else 0)

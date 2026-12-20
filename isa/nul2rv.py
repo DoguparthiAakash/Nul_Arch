@@ -11,14 +11,33 @@ X = lambda r: f"x{r}"
 def fits12(v): return -2048 <= v < 2048
 
 
-def translate(items, labels):
+LOOP_REG = {0: "x27", 1: "x28"}     # hardware-loop counters (NUL programs must not use r27, r28)
+
+
+def translate(items, labels, data=b""):
     out = [".text", ".globl _start", "_start:"] + [f"mv x{r}, x0" for r in range(1, 32) if not 24 <= r <= 28]   # zero-init like the ISS (boot ROM leaves values)
+    for k in range(0, len(data) - len(data) % 4 + (4 if len(data) % 4 else 0), 4):            # initial data image
+        v = int.from_bytes(data[k:k + 4].ljust(4, b"\0"), "little")
+        if v: out += [f"li x24, {N.DATA_BASE + k}", f"li x25, {v}", "sw x25, 0(x24)"]
     at = {}
     for name, i in labels.items(): at.setdefault(i, []).append(name)
+    ends = {}                                      # loop end index -> [(slot, loop index)]
+    for i, it in enumerate(items):
+        if it["mn"] in ("loop0", "loop1"): ends.setdefault(labels[it["target"]], []).append((int(it["mn"][-1]), i))
+
+    def latches(e):
+        o = []
+        for slot, i in sorted(ends.get(e, []), reverse=True):             # inner loop (slot 1) first
+            o += [f"addi {LOOP_REG[slot]}, {LOOP_REG[slot]}, -1", f"bnez {LOOP_REG[slot]}, __lps_{i}", f"__lpe_{i}:"]
+        return o
     for i, it in enumerate(items):
         for l in at.get(i, []): out.append(f"{l}:")
-        out += tr(it)
+        out += latches(i)
+        if it["mn"] in ("loop0", "loop1"):
+            slot = int(it["mn"][-1]); out += [f"mv {LOOP_REG[slot]}, {X(it['rb1'] if 'rb1' in it else it['rs1'])}", f"beqz {LOOP_REG[slot]}, __lpe_{i}", f"__lps_{i}:"]
+        else: out += tr(it)
     for l in at.get(len(items), []): out.append(f"{l}:")
+    out += latches(len(items))
     return "\n".join(out) + "\n"
 
 

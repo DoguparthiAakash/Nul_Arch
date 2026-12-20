@@ -1,0 +1,22 @@
+; sum of 32 bytes held in a .data table, written with the assembler's data section, macros and hardware loop
+.equ COUNT, 32
+.macro addbyte acc, ptr, tmp
+    lbu  \tmp, [\ptr, 0]
+    add  \acc, \acc, \tmp
+    inc  \ptr
+.endm
+.data
+table:  .byte 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16
+        .byte 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32
+        .align 2
+result: .word 0
+.text
+    la   r1, table
+    la   r2, result
+    li   r3, 0
+    li   r4, COUNT
+    loop0 r4, done
+    addbyte r3, r1, r5
+done:
+    sw   r3, [r2, 0]
+    hlt

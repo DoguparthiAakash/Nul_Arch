@@ -9,6 +9,19 @@ merged or deleted by the owner.
 Evidence labels: Specified, Modeled, Implemented, Verified, Synthesized,
 Fabricated, Measured. Nothing here is Fabricated or Measured.
 
+## 2026-12-20 (NULASM assembler, hardware loops)
+- New assembler `isa/nulasm.py`: constants, macros, `.data` sections, expressions, register aliases, shortcuts (li, la, push, pop, call, min, max, shifts
+  and ALU ops with immediates, and others), friendly errors with line, source and suggestion, `--list --map --hex --bin --run --disasm`, peephole optimizer (`-O`)
+  with a per-change report, and a relative-energy report with ASSUMED weights (not measurements).
+- NUL-ISA v0.1 gained `loop0` and `loop1` (zero-overhead hardware loops) in the encoder, simulator and QEMU translator. No RTL yet.
+- Results (simulator, exact instruction counts): dot product 190 to 128 instructions (energy 470 to 361 in assumed units), matrix multiply 788 to 733, Fibonacci
+  125 to 86 with `-O`, call-heavy program 119 to 110. All programs match the Python model and QEMU, including the optimized versions.
+- Tests: `isa/test_nulasm.py` (optimizer keeps results, errors, macros, data, loop rules, disassembler round trip). Mutants caught: loop count off by one;
+  wrong loop-back order in the translator (needed a new shared-end test program, `loops_nested.nul`; the QEMU hang now fails in 30 s).
+- New programs: `dot_hw`, `matmul_hw`, `bytesum` (data section and macro), `loops_nested`.
+- Correction found while testing: comparing final registers between plain and optimized programs failed on the loop counter, which a hardware loop leaves at
+  its start value instead of zero. The optimizer only converts loops whose counter is dead; the test now ignores those registers.
+
 ## 2026-12-20 (thermal and hysteresis, GF180 result, research and deep-dive docs)
 - NUL-PHM: added `hot` input (no new jobs to a hot core; a running job may finish; a hot leader stays on but gets no job) and `SLEEP_HOLD`
   hysteresis. Tests: `tb_nul_phm_hyst` (second core power-ups 4 without hold, 1 with an 8 cycle hold), cluster scenarios "core0 hot" and

@@ -1,0 +1,42 @@
+; 4x4 integer matrix multiply: the k loop uses loop1 (inner) and the j loop uses loop0 (outer); i stays an ordinary branch loop
+    li   r1, DATA_BASE
+    li   r2, 0
+    li   r10, 3
+    li   r11, 5
+    li   r3, 16
+    loop0 r3, fill_end
+    mul  r4, r2, r10
+    addi r4, r4, -7
+    swx  r4, [r1, r2, lsl 2]
+    mul  r5, r2, r11
+    xori r5, r5, 9
+    addi r6, r2, 16
+    swx  r5, [r1, r6, lsl 2]
+    addi r2, r2, 1
+fill_end:
+    li   r2, 0
+    li   r12, 4
+loop_i:
+    li   r3, 0
+    li   r13, 4
+    loop0 r13, j_end
+    li   r7, 0
+    li   r4, 0
+    li   r14, 4
+    loop1 r14, k_end
+    add  r5, r4, r2, lsl 2
+    lwx  r8, [r1, r5, lsl 2]
+    add  r6, r3, r4, lsl 2
+    addi r6, r6, 16
+    lwx  r9, [r1, r6, lsl 2]
+    madd r7, r8, r9, r7
+    addi r4, r4, 1
+k_end:
+    add  r5, r3, r2, lsl 2
+    addi r5, r5, 32
+    swx  r7, [r1, r5, lsl 2]
+    addi r3, r3, 1
+j_end:
+    addi r2, r2, 1
+    bne  r2, r12, loop_i
+    hlt

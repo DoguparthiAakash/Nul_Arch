@@ -1,0 +1,74 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The NUL assembler</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="favicon.ico" sizes="any"><link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32"><link rel="icon" href="icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="index.html">Overview</a><a href="how-it-works.html">How it works</a><a href="architecture.html">Architecture</a><a href="deep-dives.html">Deep dives</a><a href="isa.html">ISA</a><a href="assembler.html" aria-current=page>Assembler</a><a href="resilience.html">Resilience</a><a href="silicon.html">Silicon</a><a href="materials.html">Materials</a><a href="research.html">Research</a><a href="docs/index.html">Docs</a><a href="contribute.html">Contribute</a></nav></div></header>
+<div class="hero"><div class="wrap"><h1 style="max-width:20ch">The NUL assembler</h1>
+<p class="lede">Write less, fetch less. NULASM turns readable programs into few, dense instructions, because every instruction a chip fetches costs energy.</p>
+<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:22px"><a class="btn" href="docs/architecture/NUL_ASSEMBLER.html">Read the reference</a><a class="btn alt" href="docs/GETTING_STARTED.html">Run it yourself</a></div></div></div>
+
+<section><div class="wrap grid">
+<div class="c5"><h2>From easy to complex</h2><p>A beginner can write constants, shortcuts and loops in plain words. An expert gets shifted operands, post-increment loads, a four-way dot product and hardware loops. Both end up as the same compact instructions.</p>
+<ul style="padding-left:1.1em;max-width:46ch"><li>Constants and expressions: <code>.equ N, 8</code></li><li>Data tables: <code>.data</code>, <code>.word</code>, <code>.byte</code>, <code>.asciz</code></li><li>Macros with unique local labels</li><li>Shortcuts such as <code>li</code>, <code>push</code>, <code>pop</code>, <code>call</code>, <code>min</code>, <code>max</code></li><li>Register names such as <code>a0</code>, <code>t0</code>, <code>sp</code></li></ul></div>
+<div class="c7"><pre><code>.equ COUNT, 32
+.macro addbyte acc, ptr, tmp
+    lbu  \tmp, [\ptr, 0]
+    add  \acc, \acc, \tmp
+    inc  \ptr
+.endm
+.data
+table:  .byte 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16
+        .byte 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32
+        .align 2
+result: .word 0
+.text
+    la   r1, table
+    la   r2, result
+    li   r3, 0
+    li   r4, COUNT
+    loop0 r4, done
+    addbyte r3, r1, r5
+done:
+    sw   r3, [r2, 0]
+    hlt</code></pre>
+<p style="font-size:15px;color:var(--mut)">This is a real program from the repository. It assembles to 11 instructions and runs 104.</p></div>
+</div></section>
+
+<section><div class="wrap"><h2>Hardware loops</h2>
+<p>A normal counting loop spends two instructions on every pass: one to count down and one to branch back. The new <code>loop0</code> and <code>loop1</code> instructions repeat a block a set number of times with neither. The chip fetches and decodes less, which is where much of the energy goes.</p>
+<div class="tw"><table><thead><tr><th>Program</th><th class="num">Plain instructions</th><th class="num">With hardware loops</th><th class="num">Relative energy, plain to loops</th></tr></thead><tbody>
+<tr><td>Dot product, 64 byte pairs</td><td class="num">190</td><td class="num">128</td><td class="num">470 to 361</td></tr>
+<tr><td>Matrix multiply, 4 by 4</td><td class="num">788</td><td class="num">733</td><td class="num">1705 to 1593</td></tr>
+<tr><td>Fibonacci, first 20 numbers</td><td class="num">125</td><td class="num">86</td><td class="num">243 to 174</td></tr></tbody></table></div>
+<div class="callout"><b>Read the energy column with care.</b> Instruction counts are exact, from the simulator. The energy numbers use assumed weights (a fetch costs 1.0, a load 2.0 more, and so on) and are only good for comparing two versions of one program. They will be replaced by measured switching activity once a NUL-ISA core exists in hardware.</div></div></section>
+
+<section><div class="wrap grid">
+<div class="c5"><h2>An optimizer that explains itself</h2><p>The <code>-O</code> flag fuses shifts into adds, turns pointer walks into post-increment loads, removes no-ops and converts safe counting loops into hardware loops. It prints every change and says why when it declines one.</p></div>
+<div class="c7"><pre><code>$ nulasm fib.nul -O --energy
+fib.nul: 10 instructions (40 bytes)
+  opt: line 7: counting loop on r4 became loop1
+       (removed 2 instructions per iteration)
+ran 86 instructions, 19 hardware loop-backs
+relative energy: 173.9 e  (assumed weights)</code></pre></div>
+</div></section>
+
+<section><div class="wrap grid">
+<div class="c5"><h2>Errors you can act on</h2><p>Each message gives the file, line and source text, and suggests a fix when it can.</p></div>
+<div class="c7"><pre><code>bad.nul:1: error: unknown instruction 'addd' (did you mean 'add'?)
+    addd r1, r2, r3</code></pre>
+<p>Hardware loop mistakes are caught before the program runs: an empty body, a branch into the loop end, or a call inside the loop.</p></div>
+</div></section>
+
+<section><div class="wrap"><h2>Checked against an independent machine</h2>
+<p>Ten programs run on the NUL simulator, a separate Python model and QEMU after translation to RISC-V. All three agree, including the programs with data sections and hardware loops, and the versions produced by the optimizer. The tests also confirm that a loop that repeats one time too many, and a wrongly ordered loop-back in the translator, are caught.</p>
+<div class="tw"><table><thead><tr><th>Tool</th><th>What it does</th></tr></thead><tbody>
+<tr><td><code>nulasm prog.nul --list --run</code></td><td>Assemble, show addresses and encodings, run</td></tr>
+<tr><td><code>nulasm prog.nul -O</code></td><td>Optimize and report</td></tr>
+<tr><td><code>nulasm prog.nul --map --hex out.hex</code></td><td>Symbol map and memory image</td></tr>
+<tr><td><code>nulasm --disasm out.bin</code></td><td>Read a binary back as assembly</td></tr></tbody></table></div>
+<h3>Limits today</h3>
+<p>There is no compiler, linker or object format yet, only a flat image. Hardware loops exist in the simulator and assembler but not in any chip design, and the energy weights are assumptions.</p></div></section>
+
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="verification.html">verification page</a>.</div>
+<div><a href="verification.html">Verification</a><br><a href="roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="docs/UPDATES.html">Update log</a></div></div></footer></body></html>

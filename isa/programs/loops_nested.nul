@@ -1,0 +1,21 @@
+; hardware loop corner cases: a zero count skips the body; two loops that end at the same place (3 x 4 iterations)
+    li   r1, DATA_BASE
+    li   r7, 0
+    li   r3, 0
+    loop0 r3, skipped
+    addi r7, r7, 1
+skipped:
+    li   r5, 0
+    li   r6, 0
+    li   r3, 3
+    li   r4, 4
+    loop0 r3, outer_end
+    loop1 r4, inner_end
+    addi r5, r5, 1
+    add  r6, r6, r5
+inner_end:
+outer_end:
+    sw   r5, [r1, 0]
+    sw   r7, [r1, 4]
+    sw   r6, [r1, 8]
+    hlt
