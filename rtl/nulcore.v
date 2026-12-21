@@ -1,0 +1,234 @@
+// NUL-N1: first NUL-ISA v0.1 core in RTL. All 59 instructions, two zero-overhead hardware loops (loop0/loop1).
+// Single-cycle, in-order, one instruction per clock, no pipeline, no caches, no interrupts.
+// Memory interface: combinational instruction read and word-aligned combinational data read (as in rtl/nulmini.v),
+// byte strobes on writes. Purpose: be the golden RTL for NUL-ISA (checked against isa/nulisa.py by tools/cosim_nulcore.py).
+// Not a speed or power claim: a one-cycle 32-bit multiply and four-way dot product make this a slow-clock, area-first baseline.
+// Reserved encodings (illegal opcode/function, reserved fields) set `trap` and halt the core; misaligned accesses ignore the low
+// address bits (reserved in v0.1, the reference simulator raises an error there, so tests never do it).
+module nulcore (
+    input             clk,
+    input             rst,
+    output     [31:0] imem_addr,
+    input      [31:0] imem_data,
+    output     [31:0] dmem_addr,     // byte address of the access (low bits give the byte lane)
+    output     [31:0] dmem_wdata,    // already shifted into the byte lane
+    output      [3:0] dmem_we,       // byte write strobes
+    input      [31:0] dmem_rdata,    // word at {dmem_addr[31:2], 2'b00}
+    output reg        halted,        // hlt executed (or trap)
+    output reg        trap,          // reserved encoding executed
+    output reg [31:0] retired,       // instructions executed (the hlt counts, as in the reference simulator)
+    output reg [31:0] loopbacks      // loop-backs taken by the hardware loop controller (no instruction fetched for them)
+);
+    parameter RESET_PC = 32'h8000_0000;
+
+    reg [31:0] pc;
+    reg [31:0] rf [0:31];
+    assign imem_addr = pc;
+
+    // ---------------------------------------------------------------- decode
+    wire [31:0] inst = imem_data;
+    wire [5:0]  op   = inst[31:26];
+    wire [4:0]  fd   = inst[25:21];          // rd, or first source of B / CB / loop, or store data
+    wire [4:0]  fs1  = inst[20:16];
+    wire [4:0]  fs2  = inst[15:11];
+    wire [4:0]  frc  = inst[10:6];
+    wire [1:0]  st   = inst[10:9];
+    wire [4:0]  sh   = inst[8:4];
+    wire [3:0]  fn4  = inst[3:0];
+    wire [15:0] imm  = inst[15:0];
+    wire [31:0] simm = {{16{imm[15]}}, imm};
+    wire [31:0] zimm = {16'b0, imm};
+
+    wire [31:0] ra = (fs1 == 0) ? 32'b0 : rf[fs1];
+    wire [31:0] rb = (fs2 == 0) ? 32'b0 : rf[fs2];
+    wire [31:0] rc = (frc == 0) ? 32'b0 : rf[frc];
+    wire [31:0] rd_v = (fd == 0) ? 32'b0 : rf[fd];   // store data, B/CB/loop first operand
+
+    function [31:0] shifter(input [31:0] v, input [1:0] t, input [4:0] n);
+        reg [63:0] dbl;
+        begin
+            dbl = {v, v};
+            case (t)
+                2'd0:    shifter = v << n;
+                2'd1:    shifter = v >> n;
+                2'd2:    shifter = $signed(v) >>> n;
+                default: shifter = dbl[{1'b0, n} +: 32];   // rotate right
+            endcase
+        end
+    endfunction
+
+    // ---------------------------------------------------------------- execute
+    wire [31:0] x = shifter(rb, st, sh);                     // R-format shifted second operand
+    wire [4:0]  vn = rb[4:0];
+    wire [63:0] rorv_w = {ra, ra} >> vn;                     // rotate right by a register amount: low 32 bits
+    wire signed [31:0] sa = ra, sx_ = x;
+    wire [31:0] p_mul  = ra * x;
+    wire [31:0] p_madd = rc + ra * rb;
+    // four-way signed int8 dot product with accumulate
+    wire signed [7:0] a0 = ra[7:0], a1 = ra[15:8], a2 = ra[23:16], a3 = ra[31:24];
+    wire signed [7:0] b0 = rb[7:0], b1 = rb[15:8], b2 = rb[23:16], b3 = rb[31:24];
+    wire signed [31:0] dot = a0 * b0 + a1 * b1 + a2 * b2 + a3 * b3;
+    wire [31:0] p_sdot = rc + dot;
+
+    // unary bit operations
+    reg [31:0] clz_v, ctz_v, pop_v;
+    integer i;
+    always @* begin
+        clz_v = 32; ctz_v = 32; pop_v = 0;
+        for (i = 0; i < 32; i = i + 1) begin
+            if (ra[i]) clz_v = 31 - i;                      // last assignment wins: highest set bit
+            pop_v = pop_v + {31'b0, ra[i]};
+        end
+        for (i = 31; i >= 0; i = i - 1) if (ra[i]) ctz_v = i; // lowest set bit
+    end
+    // bitfield extract
+    wire [4:0]  bf_lsb = inst[4:0];
+    wire [4:0]  bf_wm1 = inst[9:5];
+    wire [31:0] bf_sh  = ra >> bf_lsb;
+    wire [31:0] bf_mask = (32'hFFFF_FFFF >> (5'd31 - bf_wm1));
+    wire [31:0] bf_u   = bf_sh & bf_mask;
+    wire [31:0] bf_s   = bf_u | ((bf_sh[bf_wm1]) ? ~bf_mask : 32'b0);
+
+    // effective address
+    wire [31:0] ea_imm = ra + simm;
+    wire [31:0] ea_x   = ra + (rb << sh);
+    wire is_ldx = (op == 6'h18), is_stx = (op == 6'h19), is_lwp = (op == 6'h1A), is_swp = (op == 6'h1B);
+    wire is_ld = (op >= 6'h10 && op <= 6'h14);
+    wire is_st = (op >= 6'h15 && op <= 6'h17);
+    wire [31:0] ea = (is_ldx | is_stx) ? ea_x : (is_lwp | is_swp) ? ra : ea_imm;
+    assign dmem_addr = ea;
+    wire [1:0] lane = ea[1:0];
+    wire [31:0] rsh = dmem_rdata >> {lane, 3'b000};
+    reg [31:0] ld_v;
+    always @* begin
+        case (op)
+            6'h11: ld_v = {{16{rsh[15]}}, rsh[15:0]};     // lh
+            6'h12: ld_v = {16'b0, rsh[15:0]};             // lhu
+            6'h13: ld_v = {{24{rsh[7]}}, rsh[7:0]};       // lb
+            6'h14: ld_v = {24'b0, rsh[7:0]};              // lbu
+            default: ld_v = dmem_rdata;                   // lw, lwx, lwp
+        endcase
+    end
+    wire do_store = is_st | is_stx | is_swp;
+    wire [3:0] strobe_base = (op == 6'h17) ? 4'b0001 : (op == 6'h16) ? 4'b0011 : 4'b1111;   // sb, sh, word
+    assign dmem_we = (do_store && !halted && !rst) ? (strobe_base << lane) : 4'b0000;
+    assign dmem_wdata = rd_v << {lane, 3'b000};
+
+    // main result mux
+    reg [31:0] wr; reg wr_en; reg illegal;
+    always @* begin
+        wr = 32'b0; wr_en = 1'b0; illegal = 1'b0;
+        case (op)
+            6'h00: begin wr_en = 1;
+                case (fn4)
+                    4'd0: wr = ra + x;         4'd1: wr = ra - x;
+                    4'd2: wr = ra & x;         4'd3: wr = ra | x;
+                    4'd4: wr = ra ^ x;         4'd5: wr = ra & ~x;
+                    4'd6: wr = ra | ~x;        4'd7: wr = {31'b0, sa < sx_};
+                    4'd8: wr = {31'b0, ra < x}; 4'd9: wr = p_mul;
+                    default: begin wr_en = 0; illegal = 1; end
+                endcase end
+            6'h01: begin wr_en = 1;
+                case (inst[1:0])
+                    2'd0: wr = ra << vn;  2'd1: wr = ra >> vn;
+                    2'd2: wr = $signed(ra) >>> vn;
+                    default: wr = rorv_w[31:0];
+                endcase end
+            6'h02: begin wr_en = 1;
+                case (inst[5:0])
+                    6'd0: wr = (rc != 0) ? ra : rb;   6'd1: wr = p_madd;   6'd2: wr = p_sdot;
+                    default: begin wr_en = 0; illegal = 1; end
+                endcase end
+            6'h03: begin wr_en = 1;
+                case (fn4)
+                    4'd0: wr = clz_v;  4'd1: wr = ctz_v;  4'd2: wr = pop_v;
+                    4'd3: wr = {ra[7:0], ra[15:8], ra[23:16], ra[31:24]};
+                    4'd4: wr = {{24{ra[7]}}, ra[7:0]};  4'd5: wr = {{16{ra[15]}}, ra[15:0]};
+                    default: begin wr_en = 0; illegal = 1; end
+                endcase end
+            6'h04: begin wr_en = 1; wr = bf_u; end
+            6'h05: begin wr_en = 1; wr = bf_s; end
+            6'h08: begin wr_en = 1; wr = ra + simm; end
+            6'h09: begin wr_en = 1; wr = {31'b0, $signed(ra) < $signed(simm)}; end
+            6'h0A: begin wr_en = 1; wr = {31'b0, ra < simm}; end
+            6'h0B: begin wr_en = 1; wr = ra & zimm; end
+            6'h0C: begin wr_en = 1; wr = ra | zimm; end
+            6'h0D: begin wr_en = 1; wr = ra ^ zimm; end
+            6'h0E: begin wr_en = 1; wr = {imm, 16'b0}; end
+            6'h10, 6'h11, 6'h12, 6'h13, 6'h14, 6'h18, 6'h1A: begin wr_en = 1; wr = ld_v; end
+            6'h15, 6'h16, 6'h17, 6'h19, 6'h1B: ;
+            6'h20, 6'h21, 6'h22, 6'h23, 6'h24, 6'h25, 6'h26, 6'h27, 6'h28, 6'h2A, 6'h2C, 6'h2D, 6'h3F: ;
+            6'h29: begin wr_en = 1; wr = pc + 4; end        // bl (written to r30 below)
+            6'h2B: begin wr_en = 1; wr = pc + 4; end        // blr
+            default: illegal = 1;
+        endcase
+    end
+    wire is_link = (op == 6'h29) || (op == 6'h2B);
+    wire [4:0] waddr = is_link ? 5'd30 : fd;
+    wire we_main = wr_en && (waddr != 0) && !halted && !rst;
+    // post-increment base update (lwp / swp)
+    wire [31:0] base_new = ra + simm;
+    wire we_base = (is_lwp | is_swp) && (fs1 != 0) && !halted && !rst;
+
+    // ---------------------------------------------------------------- next pc and hardware loops
+    wire eq  = (rd_v == ra), lt = ($signed(rd_v) < $signed(ra)), ltu = (rd_v < ra), z = (rd_v == 0);
+    wire [31:0] boff = {{14{imm[15]}}, imm, 2'b00};
+    wire [31:0] joff = {{4{inst[25]}}, inst[25:0], 2'b00};
+    reg taken;
+    always @* begin
+        case (op)
+            6'h20: taken = eq;   6'h21: taken = !eq;  6'h22: taken = lt;  6'h23: taken = !lt;
+            6'h24: taken = ltu;  6'h25: taken = !ltu; 6'h26: taken = z;   6'h27: taken = !z;
+            default: taken = 1'b0;
+        endcase
+    end
+    wire is_loop = (op == 6'h2C) || (op == 6'h2D);
+    wire is_cbr  = (op >= 6'h20 && op <= 6'h27);
+
+    reg [31:0] nxt;
+    always @* begin
+        nxt = pc + 4;
+        if (is_cbr && taken) nxt = pc + boff;
+        else if (op == 6'h28 || op == 6'h29) nxt = pc + joff;
+        else if (op == 6'h2A || op == 6'h2B) nxt = ra;
+        else if (is_loop && rd_v == 0) nxt = pc + boff;
+    end
+
+    reg        lv0, lv1;                          // loop slots: valid, count, body start, end (exclusive)
+    reg [31:0] lc0, lc1, ls0, ls1, le0, le1;
+    reg        n_lv0, n_lv1; reg [31:0] n_lc0, n_lc1, n_ls0, n_ls1, n_le0, n_le1, nxt2; reg jumped;
+    always @* begin
+        n_lv0 = lv0; n_lv1 = lv1; n_lc0 = lc0; n_lc1 = lc1; n_ls0 = ls0; n_ls1 = ls1; n_le0 = le0; n_le1 = le1;
+        nxt2 = nxt; jumped = 1'b0;
+        if (is_loop && rd_v != 0) begin               // arm a slot; the count register itself is not changed
+            if (op == 6'h2C) begin n_lv0 = 1; n_lc0 = rd_v; n_ls0 = pc + 4; n_le0 = pc + boff; end
+            else             begin n_lv1 = 1; n_lc1 = rd_v; n_ls1 = pc + 4; n_le1 = pc + boff; end
+        end
+        // innermost loop (slot 1) first; a loop-back costs no instruction
+        if (n_lv1 && nxt2 == n_le1) begin
+            if (n_lc1 > 1) begin n_lc1 = n_lc1 - 1; nxt2 = n_ls1; jumped = 1'b1; end
+            else n_lv1 = 1'b0;
+        end
+        if (!jumped && n_lv0 && nxt2 == n_le0) begin
+            if (n_lc0 > 1) begin n_lc0 = n_lc0 - 1; nxt2 = n_ls0; jumped = 1'b1; end
+            else n_lv0 = 1'b0;
+        end
+    end
+
+    // ---------------------------------------------------------------- state update
+    always @(posedge clk) begin
+        if (rst) begin
+            pc <= RESET_PC; halted <= 0; trap <= 0; retired <= 0; loopbacks <= 0;
+            lv0 <= 0; lv1 <= 0; lc0 <= 0; lc1 <= 0; ls0 <= 0; ls1 <= 0; le0 <= 0; le1 <= 0;
+        end else if (!halted) begin
+            if (we_base) rf[fs1] <= base_new;
+            if (we_main) rf[waddr] <= wr;               // later write wins; lwp requires rd != base, so no overlap
+            pc <= nxt2;
+            retired <= retired + 1;
+            if (jumped) loopbacks <= loopbacks + 1;
+            lv0 <= n_lv0; lv1 <= n_lv1; lc0 <= n_lc0; lc1 <= n_lc1; ls0 <= n_ls0; ls1 <= n_ls1; le0 <= n_le0; le1 <= n_le1;
+            if (op == 6'h3F) halted <= 1;
+            if (illegal) begin trap <= 1; halted <= 1; end
+        end
+    end
+endmodule
