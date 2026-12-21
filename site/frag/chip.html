@@ -1,0 +1,71 @@
+<style>
+.cw>*{min-width:0}.cw{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:980px){.cw{grid-template-columns:1fr}}
+#die{width:100%;aspect-ratio:5/6;max-height:86vh;display:block;background:#04070d;border-radius:6px;border:1px solid #1b2540;cursor:grab;touch-action:none}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}
+.ctl button,.ctl select{font:600 14px "IBM Plex Sans",system-ui,sans-serif;padding:8px 14px;border-radius:4px;border:1px solid var(--line,#c9d3e6);background:#fff;color:var(--ink,#14213d);cursor:pointer}
+.ctl button.pri{background:var(--blue,#003AAB);color:#fff;border-color:var(--blue,#003AAB)}
+.ctl button:focus-visible,.ctl select:focus-visible,.tabs button:focus-visible,#src:focus-visible{outline:3px solid #ffb703;outline-offset:2px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 10px}
+.stats div{border:1px solid var(--line,#c9d3e6);border-radius:4px;padding:6px 8px;font-size:12px;color:var(--mut,#5b6578)}
+.stats b{display:block;font:600 15px "IBM Plex Mono",monospace;color:var(--ink,#14213d);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#regs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.reg{border:1px solid var(--line,#c9d3e6);border-radius:3px;padding:3px 5px;font:12px "IBM Plex Mono",monospace;display:flex;justify-content:space-between;gap:4px}
+.reg b{font-weight:600;color:var(--mut,#5b6578)}.reg.zero span{color:#9aa6bd}.reg.chg{background:#fff1d0;border-color:#ffb703}
+#leds{display:flex;gap:6px;align-items:center}.led{display:inline-block;width:18px;height:18px;border-radius:50%;background:#2a3350;border:2px solid #111a30}.led.on{background:#7dff9c;box-shadow:0 0 10px #7dff9c}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line,#c9d3e6);margin-top:16px;flex-wrap:wrap}
+.tabs button{font:600 14px "IBM Plex Sans",sans-serif;padding:8px 14px;border:0;background:none;border-bottom:3px solid transparent;cursor:pointer;color:var(--mut,#5b6578)}
+.tabs button[aria-selected=true]{color:var(--ink,#14213d);border-bottom-color:var(--blue,#003AAB)}
+#pane{max-height:300px;overflow:auto;border:1px solid var(--line,#c9d3e6);border-top:0;padding:8px;font:12.5px "IBM Plex Mono",monospace}
+.ins{display:grid;grid-template-columns:44px 84px minmax(0,1fr);gap:8px;padding:2px 4px}.ins.cur{background:#fff1d0;outline:1px solid #ffb703}.ad{color:var(--mut,#5b6578)}
+.mrow{display:grid;grid-template-columns:44px repeat(4,50px);gap:8px;padding:1px 4px}
+#trace td,#trace th{padding:2px 10px 2px 0;white-space:nowrap}
+#src{width:100%;min-height:240px;font:13px "IBM Plex Mono",monospace;padding:10px;border:1px solid var(--line,#c9d3e6);border-radius:4px;box-sizing:border-box}
+#err{background:#fde2e2;border:1px solid #e57373;border-radius:4px;padding:8px 10px;font:13px "IBM Plex Mono",monospace;white-space:pre-wrap;margin:0 0 10px}
+.opts{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;margin:8px 0;align-items:center}
+.note{color:var(--mut,#5b6578);font:13px "IBM Plex Sans",sans-serif;margin:8px 4px}.mono{font-family:"IBM Plex Mono",monospace}
+#node{border:1px solid var(--line,#c9d3e6);border-radius:4px;padding:8px 10px;font-size:13.5px;min-height:5.5em;line-height:1.5;max-width:none}
+.key{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--mut,#5b6578);margin:6px 0}.key i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-2px}
+@media(max-width:600px){#regs{grid-template-columns:repeat(2,minmax(0,1fr))}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<div class="hero"><div class="wrap"><h1 style="max-width:24ch">Watch a real chip netlist run your program</h1>
+<p class="lede">This is the NXD-0 core (NUL-mini), synthesized to 493 real SKY130 standard cells. Every cell is simulated, gate by gate, in your browser. Pick a program, press Run, and watch signals switch across the die.</p></div></div>
+<section><div class="wrap">
+<div class="callout" style="margin-bottom:18px"><b>What is real and what is drawn.</b> The logic is the real synthesized netlist of the NXD-0 core: the same cells and wires the synthesis tool produced, and checked against the RTL cycle by cycle (see below). The core runs RV-lite, the small RISC-V-style subset NXD-0 uses, not NUL-ISA. The placement and wiring on screen come from a small script written only to draw the netlist like a chip. It is not the OpenROAD layout, not design-rule clean, and not a GDS. The model has no gate delays, so you see logic values per clock edge, not timing.</div>
+<div class="cw">
+<div>
+ <div class="ctl" role="group" aria-label="Chip controls">
+  <label for="example" class="note" style="margin:0">Program</label><select id="example"></select>
+  <button id="reset">Reset</button><button id="half" title="Toggle the clock once (h)">Half cycle</button><button id="step" class="pri" title="One full clock cycle (space)">Cycle</button><button id="run" title="Run or stop (r)">Run</button>
+ </div>
+ <div class="ctl"><label for="speed" class="note" style="margin:0">Speed</label><input id="speed" type="range" min="0" max="100" value="30" style="width:180px"><span id="speedv" class="note" style="margin:0"></span></div>
+ <p id="about" class="note" style="margin:0 0 8px"></p>
+ <p id="loading" class="note">Loading the netlist...</p>
+ <canvas id="die" aria-label="Die view of the NXD-0 core: standard-cell rows, metal wiring and bond pads. Wires and cells light up when their signal is high. Register, GPIO and trace panels carry the same information as text."></canvas>
+ <div class="key"><span><i style="background:#c13a3a"></i>polysilicon (gates)</span><span><i style="background:#14563f"></i>diffusion</span><span><i style="background:#3d6fe0"></i>metal 1</span><span><i style="background:#27468a"></i>metal 2, low</span><span><i style="background:#5ff0ff"></i>metal 2, high</span><span><i style="background:#ffd35a"></i>metal 3 / pad, high</span></div>
+ <div class="opts"><label><input type="checkbox" id="o_wires" checked> Wires</label><label><input type="checkbox" id="o_glow" checked> Cell glow</label><label><input type="checkbox" id="o_labels" checked> Labels</label><button id="fit" class="note" style="border:1px solid #c9d3e6;background:#fff;border-radius:4px;padding:4px 10px;cursor:pointer">Fit to window</button></div>
+ <p class="note">Drag to pan, scroll or pinch to zoom, click a wire, cell or pad to inspect it. Keys: space = cycle, h = half cycle, r = run or stop, f = fit.</p>
+</div>
+<div>
+ <div id="err" role="alert" hidden></div>
+ <div class="stats"><div>Cycle<b id="s_cyc">0</b></div><div>PC<b id="s_pc">-</b></div><div>Clock<b id="s_clk">-</b></div><div>Reset<b id="s_rst">-</b></div></div>
+ <div class="stats" style="grid-template-columns:2fr 1fr"><div>Instruction at PC<b id="s_inst" style="font-size:13px">-</b></div><div>Nets switched<b id="s_tog">0</b></div></div>
+ <h3 style="margin:10px 0 6px">GPIO pins (0x80)</h3><div id="leds" aria-live="polite"></div><div class="note mono" id="gpiov" style="margin:4px 0 0"></div>
+ <h3 style="margin:12px 0 6px">Registers</h3><div id="regs"></div>
+ <h3 style="margin:12px 0 6px">Selected signal</h3><div id="node" aria-live="polite"></div>
+ <div class="tabs" role="tablist"><button data-t="listing" aria-selected="true">Program</button><button data-t="trace" aria-selected="false">Trace</button><button data-t="ram" aria-selected="false">Memory</button><button data-t="edit" aria-selected="false">Editor</button></div>
+ <div id="pane"></div>
+ <div id="editor" hidden><textarea id="src" spellcheck="false" aria-label="Assembly source"></textarea><div class="ctl" style="margin-top:8px"><button id="asm" class="pri">Assemble and load</button><span class="note" style="margin:0">Up to 64 instructions. Registers x0 to x7, 8-bit values.</span></div></div>
+ <p id="facts" class="note"></p>
+</div></div></div></section>
+<section><div class="wrap grid">
+<div class="c5"><h2>How to read the die</h2><p>Cells sit in horizontal rows, the way a standard-cell block is built. Each cell is drawn with its polysilicon gates (red), diffusion (green), metal 1 (blue) and contacts (yellow). Between the rows run the wires: short vertical metal 2 stubs and long horizontal metal 3 runs. A wire turns bright when its signal is 1 and flashes when it just changed. The gold squares are bond pads: instruction bits and read data come in on top, the program counter, address and data go out at the bottom.</p><p>Cells light up in a colour for their kind: flip-flops purple, multiplexers orange, inverters light blue, XOR-type cells pink, other gates green.</p></div>
+<div class="c7"><h2>How we know the model is right</h2>
+<table><thead><tr><th>Check</th><th>Result</th></tr></thead><tbody>
+<tr><td>Cell function table against the RTL (Yosys formal equivalence of the whole netlist)</td><td>Proven equivalent</td></tr>
+<tr><td>This browser model against Icarus simulation of the RTL, cycle by cycle (pc, GPIO, debug port, cycle counter, RAM)</td><td>Identical on all example programs, the boot program, and 80 random programs</td></tr>
+<tr><td>Browser RV-lite assembler against clang for RISC-V</td><td>Same machine words, all formats</td></tr>
+<tr><td>Damaged cell functions fed to the same comparison</td><td>Caught (most mutants; a few land in logic the test programs never exercise)</td></tr></tbody></table>
+<p class="note">Evidence labels: the netlist is Synthesized. It has not been placed and routed into a signed-off layout, and nothing here is Fabricated or Measured. Run <code>python3 tools/test_chipcore.py</code> to repeat the checks.</p></div>
+</div></section>
+<script src="assets/chipcore.js"></script><script src="assets/chip.js"></script>
