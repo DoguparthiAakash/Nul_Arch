@@ -1,0 +1,12 @@
+{
+  "name": "nul-cpu-js",
+  "version": "0.2.0",
+  "description": "NUL-ISA v0.1 CPU in JavaScript with the NUL-Q quantum coprocessor extension (statevector simulator) and the NUL-OS web shell",
+  "main": "js/nulcpu.js",
+  "files": ["js/", "docs/", "test_nulcpu_js.js"],
+  "scripts": {
+    "test": "node test_nulcpu_js.js"
+  },
+  "keywords": ["cpu", "emulator", "isa", "quantum", "simulator", "nul"],
+  "license": "SEE LICENSE IN LICENSE"
+}
