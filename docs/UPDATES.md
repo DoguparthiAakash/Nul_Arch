@@ -15,6 +15,8 @@ Fabricated, Measured. Nothing here is Fabricated or Measured.
 - **Zdiv** (`udiv sdiv urem srem`) and **Zbi** (six compare-with-immediate branches, format BI): Specified (`docs/reference/ext_zdiv_zbi.md`), in Python and JavaScript simulators and in the RTL. 69 instructions now. Both are unratified.
 - **NULCC** (`site/public/assets/nulcc.js`, page `/compiler`): C-subset compiler with register allocation, hardware loops, strength reduction, indexed addressing, Zbi branches and loop inversion. Checked against the host C compiler on 12 examples and random programs, and the machine code is run on the NUL-N1 RTL (`tools/test_nulcc.py`). The page shows tokens, syntax tree, intermediate code, assembly, machine-code fields and run statistics. Clock speed is an assumed input, not a measurement.
 - Instruction counts, O0 to O1 (modeled by simulation): sum_loop 512 to 212, bubble_sort 1530 to 885, matmul 1907 to 1287.
+- **NUL-Q** (`docs/architecture/NUL_Q.md`, page `/quantum`): honest scope. A classical chip cannot match a quantum computer; NUL-Q covers simulation, error-correction decoding and QPU control. Browser statevector simulator Verified against Bell, GHZ, Grover (0.945), QFT and rotations (`node site/test_qsim.js`). Proposed Zcx complex instructions are Specified only.
+- **Architecture survey** (`docs/architecture/ARCH_SURVEY.md`): what NUL takes and avoids from CPU, GPU, accelerator and other families. General knowledge, no benchmarks.
 - Direction recorded in `DECISIONS.md`: NUL-N1 and NUL-ISA are primary, NUL-mini is frozen.
 
 ## 2026-12-20 (NULASM assembler, hardware loops)

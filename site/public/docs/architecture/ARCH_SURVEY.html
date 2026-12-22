@@ -1,0 +1,113 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>What NUL takes from other architectures: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../../favicon.ico" sizes="any"><link rel="icon" href="../../favicon-32.png" type="image/png" sizes="32x32"><link rel="icon" href="../../icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../../index.html">Overview</a><a href="../../how-it-works.html">How it works</a><a href="../../architecture.html">Architecture</a><a href="../../soc.html">SoC</a><a href="../../deep-dives.html">Deep dives</a><a href="../../isa.html">ISA</a><a href="../../assembler.html">Assembler</a><a href="../../compiler.html">Compiler</a><a href="../../simulator.html">Simulator</a><a href="../../chip.html">Chip</a><a href="../../quantum.html">Quantum</a><a href="../../resilience.html">Resilience</a><a href="../../silicon.html">Silicon</a><a href="../../materials.html">Materials</a><a href="../../research.html">Research</a><a href="../../reference.html">Reference</a><a href="../../docs/index.html" aria-current=page>Docs</a><a href="../../contribute.html">Contribute</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../../docs/index.html">All documents</a></p><h1 id="what-nul-takes-from-other-architectures">What NUL takes from other architectures</h1>
+<p>Status: <strong>Specified</strong> (design notes). This is a study aid written from general public knowledge of each family, not a benchmark. No comparison here claims NUL is better than anything. Where a detail matters it should be checked against the vendor's manual before it drives a decision.</p>
+<h2 id="instruction-sets-general-purpose">Instruction sets, general purpose</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Family</th>
+<th>Idea worth taking</th>
+<th>Idea to avoid</th>
+<th>In NUL</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>x86, x86-64</td>
+<td>Rich addressing modes cut instruction count; decades of compiler knowledge</td>
+<td>Variable length 1 to 15 bytes makes wide decode costly; legacy modes</td>
+<td>Indexed load and store (<code>lwx</code>, <code>swx</code>); fixed 32-bit width</td>
+</tr>
+<tr>
+<td>ARM, ARMv7, AArch64</td>
+<td>Fixed width, load-pair and store-pair, conditional select, post-increment addressing, shifted operands</td>
+<td>Conditional execution on every instruction (ARMv7) complicates pipelines</td>
+<td><code>ldp</code>, <code>stp</code>, <code>csel</code>, post-increment, shifter field in the R format</td>
+</tr>
+<tr>
+<td>RISC-V</td>
+<td>Small base plus optional extensions, open and clean encoding</td>
+<td>Compare-and-branch only against registers; no indexed addressing in the base</td>
+<td>Extension model (Zlp, Zdiv, Zbi); immediate branches Zbi</td>
+</tr>
+<tr>
+<td>Power, z/Architecture</td>
+<td>Strong atomics and decimal arithmetic for transaction workloads</td>
+<td>Large legacy state</td>
+<td>Out of scope for now; atomic <code>swp</code> exists</td>
+</tr>
+<tr>
+<td>SPARC</td>
+<td>Register windows save call cost</td>
+<td>Windows complicate context switches and interrupts</td>
+<td>Not adopted</td>
+</tr>
+<tr>
+<td>MIPS, Alpha, PA-RISC, 88000</td>
+<td>Clean fixed-width RISC; delay slots show what to avoid</td>
+<td>Delay slots expose pipeline details</td>
+<td>No delay slots</td>
+</tr>
+<tr>
+<td>Itanium</td>
+<td>Compiler-visible parallelism, predication</td>
+<td>Hardware depended on compiler schedules that did not materialise</td>
+<td>Not adopted</td>
+</tr>
+<tr>
+<td>LoongArch, Elbrus</td>
+<td>Own ISA with its own tool chain is feasible</td>
+<td>Software ecosystem cost is the real price</td>
+<td>Own compiler (NULCC) from the start</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="embedded-and-small-cores">Embedded and small cores</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Family</th>
+<th>Idea worth taking</th>
+<th>In NUL</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AVR, PIC, 8051, MSP430, 6502, Z80</td>
+<td>Tiny cores with few gates; memory-mapped I/O; deterministic timing</td>
+<td>NUL-mini; memory-mapped console</td>
+</tr>
+<tr>
+<td>ARC, Xtensa</td>
+<td>Configurable instruction set per product; user-defined instructions</td>
+<td>Extension mechanism; mined instruction pairs</td>
+</tr>
+<tr>
+<td>TriCore, SuperH, ColdFire, m68k</td>
+<td>Bit-field and compact code for control software</td>
+<td>Bit-field <code>bf</code> instructions</td>
+</tr>
+<tr>
+<td>VAX, PDP-11, PDP-8</td>
+<td>History of rich orthogonal instructions and why simple ones won</td>
+<td>Fixed-width, load-store</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="gpus">GPUs</h2>
+<p>SIMT, warps and wide register files give throughput by hiding memory latency with many threads. Tile-based mobile GPUs save bandwidth. The cost is divergence and heavy memory systems. NUL has no GPU; the idea reused is the work queue with many small cores (NUL-CLUSTER).</p>
+<h2 id="ai-accelerators-and-neuromorphic">AI accelerators and neuromorphic</h2>
+<p>Systolic arrays (TPU style) reuse each fetched operand many times. Dataflow and spatial designs (wafer-scale, tile-based) remove the cache. Neural engines on phones favor low-precision integer math. Neuromorphic chips (event-driven, in-memory) save energy for sparse workloads. NUL's use: <code>sdot4</code> for int8, the dataflow notes in <code>DATAFLOW_ARCHITECTURE.md</code>, and a later matrix tile. No NUL accelerator exists.</p>
+<h2 id="dpus-fpgas-dsps">DPUs, FPGAs, DSPs</h2>
+<p>Network and storage offload cards put small cores near the data. FPGAs offer reconfigurable logic used to prototype cores before silicon. DSPs offer zero-overhead loops and saturating arithmetic. NUL's use: hardware loops (Zlp) follow the DSP idea; an FPGA run is a plausible next hardware step.</p>
+<h2 id="quantum-processors">Quantum processors</h2>
+<p>See <code>NUL_Q.md</code>. Superconducting, trapped-ion, neutral-atom and photonic machines are different physics and are not instruction-set targets for NUL. NUL-Q covers the classical side only.</p>
+<h2 id="how-decisions-are-made">How decisions are made</h2>
+<p>Each proposed instruction must come from measured data on compiled programs (<code>tools/mine_pairs.js</code>), be put in the simulators and the RTL, and pass co-simulation. Ideas without that evidence stay in this table.</p></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../verification.html">verification page</a>.</div>
+<div><a href="../../verification.html">Verification</a><br><a href="../../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

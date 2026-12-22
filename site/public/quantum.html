@@ -1,0 +1,41 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NUL-Q: quantum support</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="favicon.ico" sizes="any"><link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32"><link rel="icon" href="icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="index.html">Overview</a><a href="how-it-works.html">How it works</a><a href="architecture.html">Architecture</a><a href="soc.html">SoC</a><a href="deep-dives.html">Deep dives</a><a href="isa.html">ISA</a><a href="assembler.html">Assembler</a><a href="compiler.html">Compiler</a><a href="simulator.html">Simulator</a><a href="chip.html">Chip</a><a href="quantum.html" aria-current=page>Quantum</a><a href="resilience.html">Resilience</a><a href="silicon.html">Silicon</a><a href="materials.html">Materials</a><a href="research.html">Research</a><a href="reference.html">Reference</a><a href="docs/index.html">Docs</a><a href="contribute.html">Contribute</a></nav></div></header>
+<style>
+.qq{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:18px;align-items:start}.qq>*{min-width:0}@media(max-width:900px){.qq{grid-template-columns:1fr}}
+#qsrc{width:100%;min-height:220px;font:13px "IBM Plex Mono",monospace;padding:10px;border:1px solid var(--line,#c9d3e6);border-radius:4px;box-sizing:border-box}
+.qc{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}.qc select,.qc button,.qc input{font:600 14px "IBM Plex Sans",sans-serif;padding:8px 12px;border-radius:4px;border:1px solid var(--line,#c9d3e6);background:#fff;color:var(--ink,#14213d)}
+.qc button.pri{background:var(--blue,#003AAB);color:#fff;border-color:var(--blue,#003AAB);cursor:pointer}
+.qc button:focus-visible,.qc select:focus-visible,.qc input:focus-visible,#qsrc:focus-visible{outline:3px solid #ffb703;outline-offset:2px}
+#qerr{background:#fde2e2;border:1px solid #e57373;border-radius:4px;padding:8px 10px;font:13px "IBM Plex Mono",monospace;margin:0 0 10px}
+.qs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 12px}.qs div{border:1px solid var(--line,#c9d3e6);border-radius:4px;padding:6px 8px;font-size:12px;color:var(--mut,#5b6578)}.qs b{display:block;font:600 15px "IBM Plex Mono",monospace;color:var(--ink,#14213d)}
+.qb{display:grid;grid-template-columns:5.5em minmax(0,1fr) 7em;gap:8px;align-items:center;font:12px "IBM Plex Mono",monospace;margin:2px 0}.qb i{display:block;height:12px;background:var(--blue,#003AAB);border-radius:2px}
+</style>
+<div class="hero"><div class="wrap"><h1 style="max-width:24ch">NUL-Q: quantum circuits on a classical chip</h1>
+<p class="lede">A quantum computer holds many amplitudes at once. A classical chip has to store and update every one of them. This page runs small circuits that way and counts the work. That count is what a NUL-Q instruction extension would speed up.</p></div></div>
+<section><div class="wrap">
+<div class="callout" style="margin-bottom:18px"><b>What NUL-Q is not.</b> A classical chip cannot do what a quantum computer does, and no NUL design changes that. NUL-Q aims at three classical jobs around quantum hardware: simulating circuits, decoding error-correction syndromes, and controlling and reading out qubit hardware. Nothing here is built. The simulator below is ordinary JavaScript running in your browser.</div>
+<div class="qq"><div>
+ <div class="qc"><label for="qex">Circuit</label><select id="qex"></select><label for="qn">Qubits</label><input id="qn" type="number" min="1" max="20" value="3" style="width:4.5em"></div>
+ <textarea id="qsrc" spellcheck="false" aria-label="Circuit"></textarea>
+ <div class="qc" style="margin-top:8px"><label for="qshots">Shots</label><input id="qshots" type="number" min="1" max="100000" value="1000" style="width:6em"><button id="qrun" class="pri">Run circuit</button></div>
+ <p class="note" style="font-size:13px;color:var(--mut,#5b6578)">Gates: h x y z s t sdg tdg, rx ry rz (angle, pi allowed), cx cz swap, cp (controlled phase), ccz. One per line. Qubit 0 is the lowest bit of the result.</p>
+ <div id="qerr" role="alert" hidden></div>
+</div><div>
+ <div class="qs" id="qstats"></div>
+ <h3 style="margin:0 0 6px">Outcome probabilities</h3><div id="qbars"></div>
+ <h3 style="margin:14px 0 6px">Sampled counts</h3><div id="qcounts"></div>
+</div></div></div></section>
+<section><div class="wrap"><h2>The wall: memory doubles with every qubit</h2>
+<div class="tw"><table><thead><tr><th>Qubits</th><th class="num">Amplitudes</th><th class="num">Memory, double precision</th><th class="num">Memory, single precision</th></tr></thead><tbody id="qtab"></tbody></table></div>
+<p>Every added qubit doubles the memory and the work for each gate. That is why classical simulation of circuits much beyond about fifty qubits is out of reach, whatever the chip. Special circuit families can be simulated cheaper; general ones cannot.</p></div></section>
+<section><div class="wrap grid"><div class="c6"><h2>What a NUL-Q extension would do</h2>
+<p>The work in the counters is almost all complex multiply-adds over a long array. A proposed set of instructions (Specified only, see <a href="docs/architecture/NUL_Q.html">the NUL-Q design</a>) would add a complex multiply-add on packed pairs and a 2x2 butterfly. The time line above is modeled arithmetic from your assumed clock, not a measurement of any NUL hardware.</p></div>
+<div class="c6"><h2>How it was checked</h2><p>The simulator reproduces a Bell state, matches the exact discrete Fourier transform to 1e-15 for a three-qubit QFT, and finds the marked item in Grover's search with the textbook probability of 0.945. Run <code>node site/test_qsim.js</code>.</p></div></div></section>
+<script src="assets/qsim.js"></script><script src="assets/qpage.js"></script>
+
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="verification.html">verification page</a>.</div>
+<div><a href="verification.html">Verification</a><br><a href="roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="docs/UPDATES.html">Update log</a></div></div></footer></body></html>
