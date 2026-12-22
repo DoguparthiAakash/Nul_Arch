@@ -19,6 +19,8 @@ re-checks it.
 | NUL Hybrid V1 core | Implemented; directed tests pass |
 | V0 QEMU model | Implemented; smoke tests pass |
 | NUL-X architecture specification | Written; no RTL or model |
+| NUL-Q quantum extension (spec + JS reference simulator) | Implemented (statevector simulator, opcode 0x3E); no RTL; no quantum-speedup or silicon claims |
+| JavaScript CPU + NUL-OS web demo | Implemented in `js/`; assembler bit-exact with the V0 Python reference; 30-check test suite passes |
 | Synthesizable chip top | Not implemented (NXD-1); NXD-0 prototype slice exists, see below |
 | NXD-0 prototype (RV-lite core + ROM + RAM) | RTL verified in simulation, gate-level and formal equivalence checked, synthesized to SKY130; core routed through OpenLane in CI with DRC/LVS clean (tool-reported), see NXD0_PROTOTYPE.md section 6; not fabricated |
 | GDSII, package, board, silicon | Not implemented |
@@ -38,6 +40,12 @@ wsl -e bash -lc 'cd /mnt/e/Nul_Arch && make lint lint-v1 test-all compare'
 wsl -e bash -lc 'cd /mnt/e/Nul_Arch && make qemu-test'
 ```
 
+Run the JavaScript model (Node):
+
+```sh
+node test_nulcpu_js.js
+```
+
 Verilator is not installed system-wide. The Makefile checks
 `~/.local/codex-tools/verilator/usr/bin/verilator` first. See
 [docs/NUL_BASELINE.md](docs/NUL_BASELINE.md) for the extraction command and
@@ -54,6 +62,9 @@ expected results.
 - [docs/NUL_ISA_V0.md](docs/NUL_ISA_V0.md) - V0 instruction set.
 - [docs/NUL_ISA_V1.md](docs/NUL_ISA_V1.md) - V1 instruction set and verification.
 - [docs/NUL_X_SPEC.md](docs/NUL_X_SPEC.md) - NUL-X architecture specification.
+- [docs/NUL_Q_SPEC.md](docs/NUL_Q_SPEC.md) - NUL-Q quantum coprocessor
+  extension (spec + JS reference simulator).
+- [js/README.md](js/README.md) - JavaScript CPU, NUL-OS shell and browser demo.
 - [docs/MIGRATION_PLAN.md](docs/MIGRATION_PLAN.md) - migration from V1 to NUL-X.
 - [docs/ROADMAP.md](docs/ROADMAP.md) - phased development and gates.
 - [docs/DECISIONS.md](docs/DECISIONS.md) - architecture decisions.
