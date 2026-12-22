@@ -22,6 +22,12 @@ for mn, sy, op in [
     ex = {"add": "add r1, r2, r3, lsl 2"}.get(mn, f"{mn} r1, r2, r3")
     d(A, mn, sy, ex, "X = shift(rs2, type, n)   ; type is lsl, lsr, asr or ror, n is 0 to 31, default no shift\n" + op,
       "The second operand is shifted first, so a shift and an add is one instruction. `r0` as the destination discards the result.")
+Z = "Division (extension Zdiv, Unratified)"
+for mn, op, nt in [("udiv", "rd = unsigned(rs1) / unsigned(X)", "Dividing by zero gives 0."),
+                   ("sdiv", "rd = signed(rs1) / signed(X), rounded toward zero", "Dividing by zero gives 0. The most negative number divided by -1 gives the most negative number."),
+                   ("urem", "rd = unsigned(rs1) - (rs1 udiv X) * X", "Dividing by zero gives rs1, so (a udiv b) * b + (a urem b) = a always holds."),
+                   ("srem", "rd = signed(rs1) - (rs1 sdiv X) * X", "The result has the sign of rs1, as in C. Dividing by zero gives rs1. The most negative number remainder -1 gives 0.")]:
+    d(Z, mn, f"{mn} rd, rs1, rs2 [, shift #n]", f"{mn} r1, r2, r3", "X = shift(rs2, type, n)\n" + op, nt + " Single-cycle in the NUL-N1 reference RTL; a real divider would take several cycles.")
 d("Variable shifts", "lslv", "lslv rd, rs1, rs2", "lslv r1, r2, r3", "rd = rs1 << (rs2 AND 31)")
 d("Variable shifts", "lsrv", "lsrv rd, rs1, rs2", "lsrv r1, r2, r3", "rd = rs1 >> (rs2 AND 31)   ; logical")
 d("Variable shifts", "asrv", "asrv rd, rs1, rs2", "asrv r1, r2, r3", "rd = signed(rs1) >> (rs2 AND 31)   ; arithmetic")
@@ -59,6 +65,9 @@ d(M, "swp", "swp rs, [rs1], imm16", "swp r1, [r2], 4", "memory[rs1, 4 bytes] = r
 C = "Control transfer"
 for mn, cond in [("beq", "rA == rB"), ("bne", "rA != rB"), ("blt", "signed(rA) < signed(rB)"), ("bge", "signed(rA) >= signed(rB)"), ("bltu", "unsigned(rA) < unsigned(rB)"), ("bgeu", "unsigned(rA) >= unsigned(rB)")]:
     d(C, mn, f"{mn} rA, rB, label", f"{mn} r1, r2, lbl", f"if ({cond}) pc = pc + 4 * signext(off16)", "off16 is a word offset from this instruction, range -32768 to 32767 words.")
+for mn, cond, rng_, nt in [("beqi", "signed(rs) == imm", "-128..127", ""), ("bnei", "signed(rs) != imm", "-128..127", ""), ("blti", "signed(rs) < imm", "-128..127", ""),
+                           ("bgei", "signed(rs) >= imm", "-128..127", ""), ("bltui", "unsigned(rs) < imm", "0..255", "The immediate is zero-extended."), ("bgeui", "unsigned(rs) >= imm", "0..255", "The immediate is zero-extended.")]:
+    d("Compare-immediate branches (extension Zbi, Unratified)", mn, f"{mn} rs, #imm, label", f"{mn} r1, 5, lbl", f"if ({cond}) pc = pc + 4 * signext(off13)", f"Compares with an 8-bit immediate ({rng_}) and branches, replacing a load-immediate plus a compare-and-branch. Range of the branch is 4096 words each way. {nt}".strip())
 d(C, "cbz", "cbz rs, label", "cbz r1, lbl", "if (rs == 0) pc = pc + 4 * signext(off16)", "Compare with zero and branch in one instruction.")
 d(C, "cbnz", "cbnz rs, label", "cbnz r1, lbl", "if (rs != 0) pc = pc + 4 * signext(off16)", "")
 d(C, "b", "b label", "b lbl", "pc = pc + 4 * signext(off26)", "off26 is a word offset, range -33554432 to 33554431 words.")
@@ -71,18 +80,18 @@ d("System", "hlt", "hlt", "hlt", "stop the simulator", "Simulation only. The pri
 
 missing = [m for m in N.ISA if m not in D]; extra = [m for m in D if m not in N.ISA]
 assert not missing and not extra, (missing, extra)
-UNR = {"loop0", "loop1"}
+UNR = {"loop0", "loop1", "udiv", "sdiv", "urem", "srem", "beqi", "bnei", "blti", "bgei", "bltui", "bgeui"}
 FMT = {"R": "R", "RV": "R (variable shift)", "R4": "R4", "U": "U", "BF": "BF", "I": "I", "MOVHI": "I (rs1 unused)", "LD": "I", "ST": "I (rd is the source)", "LDX": "X", "STX": "X (rd is the source)",
-       "LDP": "I", "STP": "I (rd is the source)", "B": "B", "CB": "CB", "J": "J", "JR": "JR", "SYS": "SYS"}
+       "LDP": "I", "STP": "I (rd is the source)", "B": "B", "CB": "CB", "BI": "BI", "J": "J", "JR": "JR", "SYS": "SYS"}
 FIELDS = {"R": "op[31:26] rd[25:21] rs1[20:16] rs2[15:11] st[10:9] sh[8:4] fn[3:0]", "RV": "op rd rs1 rs2 fn[1:0]", "R4": "op rd rs1 rs2 rc[10:6] fn[5:0]",
   "U": "op rd rs1 fn[3:0]", "BF": "op rd rs1 width-1[9:5] lsb[4:0]", "I": "op rd rs1 imm16[15:0]", "MOVHI": "op rd imm16[15:0]", "LD": "op rd rs1 imm16", "ST": "op rd rs1 imm16",
-  "LDX": "op rd rs1 rs2 sh[8:4]", "STX": "op rd rs1 rs2 sh[8:4]", "LDP": "op rd rs1 imm16", "STP": "op rd rs1 imm16", "B": "op rA[25:21] rB[20:16] off16[15:0]", "CB": "op rs[25:21] off16[15:0]",
+  "LDX": "op rd rs1 rs2 sh[8:4]", "STX": "op rd rs1 rs2 sh[8:4]", "LDP": "op rd rs1 imm16", "STP": "op rd rs1 imm16", "B": "op rA[25:21] rB[20:16] off16[15:0]", "CB": "op rs[25:21] off16[15:0]", "BI": "op rs[25:21] imm8[20:13] off13[12:0]",
   "J": "op off26[25:0]", "JR": "op rs[20:16]", "SYS": "op"}
 
 def check(mn, ex):
     """assemble ex with the real assembler and confirm what the manual prints about opcode and function."""
-    src = ex + "\n" if mn not in ("beq","bne","blt","bge","bltu","bgeu","cbz","cbnz","b","bl","loop0","loop1") else ex.replace("lbl", "lbl") + "\nadd r0, r0, r0\nlbl:\nadd r0, r0, r0\n"
-    if mn in ("b", "bl", "beq","bne","blt","bge","bltu","bgeu","cbz","cbnz","loop0","loop1"): src = ex + "\nadd r0, r0, r0\nlbl:\nadd r0, r0, r0\n"
+    src = ex + "\n" if mn not in ("beq","bne","blt","bge","bltu","bgeu","cbz","cbnz","b","bl","loop0","loop1","beqi","bnei","blti","bgei","bltui","bgeui") else ex.replace("lbl", "lbl") + "\nadd r0, r0, r0\nlbl:\nadd r0, r0, r0\n"
+    if mn in ("b", "bl", "beq","bne","blt","bge","bltu","bgeu","cbz","cbnz","loop0","loop1","beqi","bnei","blti","bgei","bltui","bgeui"): src = ex + "\nadd r0, r0, r0\nlbl:\nadd r0, r0, r0\n"
     if mn in ("lwp", "swp"): pass
     words = nulasm.assemble(src).words
     w = words[0]; f, op, fn = N.ISA[mn]

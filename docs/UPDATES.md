@@ -9,6 +9,14 @@ merged or deleted by the owner.
 Evidence labels: Specified, Modeled, Implemented, Verified, Synthesized,
 Fabricated, Measured. Nothing here is Fabricated or Measured.
 
+## 2026-12-22 (NULCC compiler, Zdiv, Zbi, NUL-N1)
+
+- **NUL-N1** (`rtl/nulcore.v`): NUL-ISA core in RTL, single-cycle, with hardware loops. Verified by co-simulation against the reference simulator (`tools/cosim_nulcore.py`): example programs, random programs, and deliberately broken variants of the RTL. Not synthesized yet (generic synthesis timed out). Not fabricated.
+- **Zdiv** (`udiv sdiv urem srem`) and **Zbi** (six compare-with-immediate branches, format BI): Specified (`docs/reference/ext_zdiv_zbi.md`), in Python and JavaScript simulators and in the RTL. 69 instructions now. Both are unratified.
+- **NULCC** (`site/public/assets/nulcc.js`, page `/compiler`): C-subset compiler with register allocation, hardware loops, strength reduction, indexed addressing, Zbi branches and loop inversion. Checked against the host C compiler on 12 examples and random programs, and the machine code is run on the NUL-N1 RTL (`tools/test_nulcc.py`). The page shows tokens, syntax tree, intermediate code, assembly, machine-code fields and run statistics. Clock speed is an assumed input, not a measurement.
+- Instruction counts, O0 to O1 (modeled by simulation): sum_loop 512 to 212, bubble_sort 1530 to 885, matmul 1907 to 1287.
+- Direction recorded in `DECISIONS.md`: NUL-N1 and NUL-ISA are primary, NUL-mini is frozen.
+
 ## 2026-12-20 (NULASM assembler, hardware loops)
 - New assembler `isa/nulasm.py`: constants, macros, `.data` sections, expressions, register aliases, shortcuts (li, la, push, pop, call, min, max, shifts
   and ALU ops with immediates, and others), friendly errors with line, source and suggestion, `--list --map --hex --bin --run --disasm`, peephole optimizer (`-O`)

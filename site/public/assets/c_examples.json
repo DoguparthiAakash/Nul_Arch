@@ -1,0 +1,74 @@
+[
+ {
+  "id": "hello_math",
+  "name": "Arithmetic and print",
+  "desc": "The simplest program: integer arithmetic, one function call and print(). print() writes to the console that the simulator shows.",
+  "src": "// Arithmetic on 32-bit integers\nint square(int x) { return x * x; }\n\nint main() {\n    int a = 7, b = 3;\n    print(a + b);          // 10\n    print(a - b);          // 4\n    print(square(a));      // 49\n    print(a / b);          // 2\n    print(a % b);          // 1\n    print(-a / b);         // -2, rounds toward zero like C\n    print((a << 4) | b);   // 115\n    return square(a) + b;  // main's return value is shown as the result\n}\n"
+ },
+ {
+  "id": "sum_loop",
+  "name": "Sum with a counting loop",
+  "desc": "A for loop with constant bounds. Turn on hardware loops and the compiler replaces the add-and-branch overhead with one loop instruction.",
+  "src": "int main() {\n    int sum = 0;\n    for (int i = 1; i <= 100; i++) {\n        sum += i;\n    }\n    print(sum);            // 5050\n    return sum;\n}\n"
+ },
+ {
+  "id": "fib_iter",
+  "name": "Fibonacci, loop and recursion",
+  "desc": "The same sequence computed twice, which shows calls, the stack frame and saved registers.",
+  "src": "int fib_rec(int n) {\n    if (n < 2) return n;\n    return fib_rec(n - 1) + fib_rec(n - 2);\n}\n\nint main() {\n    int a = 0, b = 1;\n    for (int i = 0; i < 12; i++) {\n        print(a);\n        int t = a + b;\n        a = b;\n        b = t;\n    }\n    print(fib_rec(15));    // 610\n    return fib_rec(10);    // 55\n}\n"
+ },
+ {
+  "id": "sieve",
+  "name": "Sieve of Eratosthenes",
+  "desc": "Marks composite numbers in a byte array and prints how many primes are below 200. Uses nested loops, char arrays and a while loop.",
+  "src": "#define N 200\nchar composite[N];\n\nint main() {\n    int count = 0;\n    for (int i = 2; i < N; i++) {\n        if (!composite[i]) {\n            count++;\n            for (int j = i * i; j < N; j += i) composite[j] = 1;\n        }\n    }\n    print(count);          // 46\n    return count;\n}\n"
+ },
+ {
+  "id": "bubble_sort",
+  "name": "Bubble sort",
+  "desc": "Sorts 12 numbers in place and prints them. Arrays, nested loops, comparison and swap.",
+  "src": "int data[12] = {42, 7, 19, 3, 88, 21, 5, 64, 1, 30, 12, 56};\n\nvoid sort(int *a, int n) {\n    for (int i = 0; i < n - 1; i++) {\n        for (int j = 0; j < n - 1 - i; j++) {\n            if (a[j] > a[j + 1]) {\n                int t = a[j];\n                a[j] = a[j + 1];\n                a[j + 1] = t;\n            }\n        }\n    }\n}\n\nint main() {\n    sort(data, 12);\n    for (int i = 0; i < 12; i++) print(data[i]);\n    return data[0];\n}\n"
+ },
+ {
+  "id": "matmul",
+  "name": "Matrix multiply, 4 by 4",
+  "desc": "Two-dimensional arrays and three nested loops. The inner loop is the kind of work the hardware loop and the multiply-add instruction are for.",
+  "src": "int A[4][4], B[4][4], C[4][4];\n\nint main() {\n    for (int i = 0; i < 4; i++)\n        for (int j = 0; j < 4; j++) {\n            A[i][j] = i + j;\n            B[i][j] = i == j ? 2 : 1;\n        }\n    for (int i = 0; i < 4; i++)\n        for (int j = 0; j < 4; j++) {\n            int acc = 0;\n            for (int k = 0; k < 4; k++) acc += A[i][k] * B[k][j];\n            C[i][j] = acc;\n        }\n    int trace = 0;\n    for (int i = 0; i < 4; i++) trace += C[i][i];\n    print(C[1][2]);\n    print(trace);\n    return trace;\n}\n"
+ },
+ {
+  "id": "gcd_primes",
+  "name": "Division and remainder",
+  "desc": "Greatest common divisor, prime test and digit sum. Uses the divide and remainder instructions added in extension Zdiv.",
+  "src": "int gcd(int a, int b) {\n    while (b) {\n        int t = a % b;\n        a = b;\n        b = t;\n    }\n    return a;\n}\n\nint is_prime(int n) {\n    if (n < 2) return 0;\n    for (int d = 2; d * d <= n; d++)\n        if (n % d == 0) return 0;\n    return 1;\n}\n\nint digit_sum(int n) {\n    int s = 0;\n    while (n > 0) { s += n % 10; n /= 10; }\n    return s;\n}\n\nint main() {\n    print(gcd(1071, 462));     // 21\n    int primes = 0;\n    for (int n = 1; n < 100; n++) primes += is_prime(n);\n    print(primes);             // 25\n    print(digit_sum(987654));  // 39\n    return primes;\n}\n"
+ },
+ {
+  "id": "strings",
+  "name": "Strings and characters",
+  "desc": "A string literal, a char array, pointer walking and in-place reversal.",
+  "src": "int length(char *s) {\n    int n = 0;\n    while (*s++) n++;\n    return n;\n}\n\nvoid reverse(char *s, int n) {\n    for (int i = 0, j = n - 1; i < j; i++, j--) {\n        char t = s[i];\n        s[i] = s[j];\n        s[j] = t;\n    }\n}\n\nint main() {\n    char word[] = \"architecture\";\n    int n = length(word);\n    print(n);                  // 12\n    reverse(word, n);\n    for (int i = 0; i < 5; i++) print(word[i]);   // e r u t c\n    return n;\n}\n"
+ },
+ {
+  "id": "bits",
+  "name": "Bit tricks and intrinsics",
+  "desc": "Counting bits and finding the highest set bit with built-in NUL instructions (clz, popcnt, bswap) and with plain C, side by side.",
+  "src": "int popcount_c(unsigned x) {\n    int n = 0;\n    while (x) { n += x & 1; x >>= 1; }\n    return n;\n}\n\nint main() {\n    unsigned v = 0xF0F0A5u;\n    print(__popcnt(v));          // one instruction\n    print(popcount_c(v));        // a loop in plain C: same answer\n    print(31 - __clz(v));        // index of the highest set bit\n    print(__bswap(0x11223344u)); // byte swap\n    print(__ctz(0x500u));        // trailing zeros\n    return __popcnt(v);\n}\n"
+ },
+ {
+  "id": "dot8",
+  "name": "Dot product with sdot4",
+  "desc": "Four 8-bit multiply-accumulates in one instruction (the NUL-T tensor operation in its single-core form), against the same sum written out in C.",
+  "src": "int x[8] = {0x01020304, 0x05060708, 0x090A0B0C, 0x0D0E0F10, -1, 2, -3, 4};\nint w[8] = {0x01010101, 0x02020202, 0x03030303, 0x04040404, 5, 6, 7, 8};\n\nint dot_c(int a, int b) {\n    int s = 0;\n    for (int i = 0; i < 4; i++) {\n        char p = (a >> (8 * i)) & 255;\n        char q = (b >> (8 * i)) & 255;\n        s += p * q;\n    }\n    return s;\n}\n\nint main() {\n    int acc = 0, check = 0;\n    for (int i = 0; i < 8; i++) {\n        acc = __sdot4(x[i], w[i], acc);\n        check += dot_c(x[i], w[i]);\n    }\n    print(acc);\n    print(check);\n    return acc;\n}\n"
+ },
+ {
+  "id": "switch_calc",
+  "name": "A tiny calculator with switch",
+  "desc": "switch, ternary operator, && and ||, and a function with several return paths.",
+  "src": "int apply(int op, int a, int b) {\n    switch (op) {\n        case 0: return a + b;\n        case 1: return a - b;\n        case 2: return a * b;\n        case 3: return b ? a / b : 0;\n        default: return -1;\n    }\n}\n\nint main() {\n    for (int op = 0; op < 5; op++) print(apply(op, 20, 6));\n    int x = 5;\n    print((x > 3 && x < 10) ? 100 : 200);\n    print(x < 3 || x == 5);\n    return apply(2, 6, 7);\n}\n"
+ },
+ {
+  "id": "collatz",
+  "name": "Collatz steps",
+  "desc": "How many steps until each start value reaches 1. A while loop with a branch inside and unsigned arithmetic.",
+  "src": "unsigned steps(unsigned n) {\n    unsigned c = 0;\n    while (n != 1) {\n        if (n & 1) n = 3 * n + 1; else n = n >> 1;\n        c++;\n    }\n    return c;\n}\n\nint main() {\n    unsigned best = 0, who = 0;\n    for (unsigned n = 1; n < 60; n++) {\n        unsigned s = steps(n);\n        if (s > best) { best = s; who = n; }\n    }\n    print(who);     // 54\n    print(best);    // 112\n    return best;\n}\n"
+ }
+]

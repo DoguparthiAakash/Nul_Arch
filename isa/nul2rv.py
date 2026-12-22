@@ -84,6 +84,7 @@ def tr(it):
         return o + ([f"addi {a}, {a}, {v}"] if fits12(v) else [f"li {T0}, {v}", f"add {a}, {a}, {T0}"])
     if f == "B": return [f"{mn} {a}, {b}, {it['target']}"]
     if f == "CB": return [f"{'beqz' if mn == 'cbz' else 'bnez'} {a}, {it['target']}"]
+    if f == "BI": return [f"li {T0}, {it['imm']}", f"{mn[:-1]} {a}, {T0}, {it['target']}"]
     if f == "J": return [f"{'j' if mn == 'b' else 'jal x30,'} {it['target']}"]
     if f == "JR": return [f"jr {a}" if mn == "jr" else f"jalr x30, 0({a})"]
     if f == "SYS": return ["j nul_dump"]

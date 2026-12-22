@@ -63,6 +63,12 @@ module nulcore (
     wire [63:0] rorv_w = {ra, ra} >> vn;                     // rotate right by a register amount: low 32 bits
     wire signed [31:0] sa = ra, sx_ = x;
     wire [31:0] p_mul  = ra * x;
+    // division (separate signed wires: inside a ?: with an unsigned arm Verilog would silently make the divide unsigned)
+    wire signed [31:0] s_q = $signed(ra) / $signed(x == 0 ? 32'd1 : x);
+    wire signed [31:0] s_r = $signed(ra) % $signed(x == 0 ? 32'd1 : x);
+    wire [31:0] u_q = ra / (x == 0 ? 32'd1 : x);
+    wire [31:0] u_r = ra % (x == 0 ? 32'd1 : x);
+    wire        sdiv_ovf = (ra == 32'h8000_0000) && (x == 32'hFFFF_FFFF);
     wire [31:0] p_madd = rc + ra * rb;
     // four-way signed int8 dot product with accumulate
     wire signed [7:0] a0 = ra[7:0], a1 = ra[15:8], a2 = ra[23:16], a3 = ra[31:24];
@@ -126,6 +132,10 @@ module nulcore (
                     4'd4: wr = ra ^ x;         4'd5: wr = ra & ~x;
                     4'd6: wr = ra | ~x;        4'd7: wr = {31'b0, sa < sx_};
                     4'd8: wr = {31'b0, ra < x}; 4'd9: wr = p_mul;
+                    4'd10: wr = (x == 0) ? 32'b0 : u_q;                                      // udiv, x/0 = 0
+                    4'd11: wr = (x == 0) ? 32'b0 : sdiv_ovf ? ra : s_q;                      // sdiv, INT_MIN/-1 = INT_MIN
+                    4'd12: wr = (x == 0) ? ra : u_r;                                         // urem, x%0 = x
+                    4'd13: wr = (x == 0) ? ra : sdiv_ovf ? 32'b0 : s_r;                      // srem, sign of the dividend
                     default: begin wr_en = 0; illegal = 1; end
                 endcase end
             6'h01: begin wr_en = 1;
@@ -158,6 +168,7 @@ module nulcore (
             6'h10, 6'h11, 6'h12, 6'h13, 6'h14, 6'h18, 6'h1A: begin wr_en = 1; wr = ld_v; end
             6'h15, 6'h16, 6'h17, 6'h19, 6'h1B: ;
             6'h20, 6'h21, 6'h22, 6'h23, 6'h24, 6'h25, 6'h26, 6'h27, 6'h28, 6'h2A, 6'h2C, 6'h2D, 6'h3F: ;
+            6'h30, 6'h31, 6'h32, 6'h33, 6'h34, 6'h35: ;
             6'h29: begin wr_en = 1; wr = pc + 4; end        // bl (written to r30 below)
             6'h2B: begin wr_en = 1; wr = pc + 4; end        // blr
             default: illegal = 1;
@@ -182,6 +193,23 @@ module nulcore (
             default: taken = 1'b0;
         endcase
     end
+    // Zbi: compare with an 8-bit immediate and branch (op 0x30..0x35), imm = inst[20:13], offset = inst[12:0] words
+    wire is_bi = (op >= 6'h30 && op <= 6'h35);
+    wire [31:0] bimm_s = {{24{inst[20]}}, inst[20:13]};
+    wire [31:0] bimm_u = {24'b0, inst[20:13]};
+    wire [31:0] bioff  = {{17{inst[12]}}, inst[12:0], 2'b00};
+    reg bi_taken;
+    always @* begin
+        case (op)
+            6'h30: bi_taken = (rd_v == bimm_s);
+            6'h31: bi_taken = (rd_v != bimm_s);
+            6'h32: bi_taken = ($signed(rd_v) < $signed(bimm_s));
+            6'h33: bi_taken = !($signed(rd_v) < $signed(bimm_s));
+            6'h34: bi_taken = (rd_v < bimm_u);
+            6'h35: bi_taken = !(rd_v < bimm_u);
+            default: bi_taken = 1'b0;
+        endcase
+    end
     wire is_loop = (op == 6'h2C) || (op == 6'h2D);
     wire is_cbr  = (op >= 6'h20 && op <= 6'h27);
 
@@ -189,6 +217,7 @@ module nulcore (
     always @* begin
         nxt = pc + 4;
         if (is_cbr && taken) nxt = pc + boff;
+        else if (is_bi && bi_taken) nxt = pc + bioff;
         else if (op == 6'h28 || op == 6'h29) nxt = pc + joff;
         else if (op == 6'h2A || op == 6'h2B) nxt = ra;
         else if (is_loop && rd_v == 0) nxt = pc + boff;

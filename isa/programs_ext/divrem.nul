@@ -1,0 +1,25 @@
+; extension Zdiv: udiv sdiv urem srem on ordinary and edge-case operands (zero divisor, most negative / -1, negative operands)
+; results go to the output table, four words per operand pair
+.data
+pairs:  .word 7, 3, -7, 3, 7, -3, -7, -3
+        .word 0x80000000, -1, 5, 0, 0, 5, -1, 2
+        .word 100, 7, 0x80000000, 2, 123456789, 1000, -2147483647, 65536
+out:    .space 160
+.text
+    li   r1, 0x80010000        ; pairs
+    li   r2, 0x80010040        ; out
+    li   r3, 12                ; pair count
+loop:
+    lwp  r4, [r1], 4
+    lwp  r5, [r1], 4
+    udiv r6, r4, r5
+    sdiv r7, r4, r5
+    urem r8, r4, r5
+    srem r9, r4, r5
+    swp  r6, [r2], 4
+    swp  r7, [r2], 4
+    swp  r8, [r2], 4
+    swp  r9, [r2], 4
+    addi r3, r3, -1
+    cbnz r3, loop
+    hlt

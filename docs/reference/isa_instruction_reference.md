@@ -224,6 +224,92 @@ rd = low 32 bits of rs1 * X
 
 The second operand is shifted first, so a shift and an add is one instruction. `r0` as the destination discards the result.
 
+## Division (extension Zdiv, Unratified)
+
+### udiv
+
+Status: **Unratified**  ·  Format: R  ·  Opcode: `0x00`  ·  Function: `10`
+
+```
+udiv rd, rs1, rs2 [, shift #n]
+```
+
+Encoding: `op[31:26] rd[25:21] rs1[20:16] rs2[15:11] st[10:9] sh[8:4] fn[3:0]`
+
+Example: `udiv r1, r2, r3` assembles to `0x0022180A`.
+
+Operation:
+
+```
+X = shift(rs2, type, n)
+rd = unsigned(rs1) / unsigned(X)
+```
+
+Dividing by zero gives 0. Single-cycle in the NUL-N1 reference RTL; a real divider would take several cycles.
+
+### sdiv
+
+Status: **Unratified**  ·  Format: R  ·  Opcode: `0x00`  ·  Function: `11`
+
+```
+sdiv rd, rs1, rs2 [, shift #n]
+```
+
+Encoding: `op[31:26] rd[25:21] rs1[20:16] rs2[15:11] st[10:9] sh[8:4] fn[3:0]`
+
+Example: `sdiv r1, r2, r3` assembles to `0x0022180B`.
+
+Operation:
+
+```
+X = shift(rs2, type, n)
+rd = signed(rs1) / signed(X), rounded toward zero
+```
+
+Dividing by zero gives 0. The most negative number divided by -1 gives the most negative number. Single-cycle in the NUL-N1 reference RTL; a real divider would take several cycles.
+
+### urem
+
+Status: **Unratified**  ·  Format: R  ·  Opcode: `0x00`  ·  Function: `12`
+
+```
+urem rd, rs1, rs2 [, shift #n]
+```
+
+Encoding: `op[31:26] rd[25:21] rs1[20:16] rs2[15:11] st[10:9] sh[8:4] fn[3:0]`
+
+Example: `urem r1, r2, r3` assembles to `0x0022180C`.
+
+Operation:
+
+```
+X = shift(rs2, type, n)
+rd = unsigned(rs1) - (rs1 udiv X) * X
+```
+
+Dividing by zero gives rs1, so (a udiv b) * b + (a urem b) = a always holds. Single-cycle in the NUL-N1 reference RTL; a real divider would take several cycles.
+
+### srem
+
+Status: **Unratified**  ·  Format: R  ·  Opcode: `0x00`  ·  Function: `13`
+
+```
+srem rd, rs1, rs2 [, shift #n]
+```
+
+Encoding: `op[31:26] rd[25:21] rs1[20:16] rs2[15:11] st[10:9] sh[8:4] fn[3:0]`
+
+Example: `srem r1, r2, r3` assembles to `0x0022180D`.
+
+Operation:
+
+```
+X = shift(rs2, type, n)
+rd = signed(rs1) - (rs1 sdiv X) * X
+```
+
+The result has the sign of rs1, as in C. Dividing by zero gives rs1. The most negative number remainder -1 gives 0. Single-cycle in the NUL-N1 reference RTL; a real divider would take several cycles.
+
 ## Variable shifts
 
 ### lslv
@@ -1152,6 +1238,128 @@ pc = t
 ```
 
 Indirect call.
+
+## Compare-immediate branches (extension Zbi, Unratified)
+
+### beqi
+
+Status: **Unratified**  ·  Format: BI  ·  Opcode: `0x30`
+
+```
+beqi rs, #imm, label
+```
+
+Encoding: `op rs[25:21] imm8[20:13] off13[12:0]`
+
+Example: `beqi r1, 5, lbl` assembles to `0xC020A002` (with `lbl` two instructions ahead).
+
+Operation:
+
+```
+if (signed(rs) == imm) pc = pc + 4 * signext(off13)
+```
+
+Compares with an 8-bit immediate (-128..127) and branches, replacing a load-immediate plus a compare-and-branch. Range of the branch is 4096 words each way.
+
+### bnei
+
+Status: **Unratified**  ·  Format: BI  ·  Opcode: `0x31`
+
+```
+bnei rs, #imm, label
+```
+
+Encoding: `op rs[25:21] imm8[20:13] off13[12:0]`
+
+Example: `bnei r1, 5, lbl` assembles to `0xC420A002` (with `lbl` two instructions ahead).
+
+Operation:
+
+```
+if (signed(rs) != imm) pc = pc + 4 * signext(off13)
+```
+
+Compares with an 8-bit immediate (-128..127) and branches, replacing a load-immediate plus a compare-and-branch. Range of the branch is 4096 words each way.
+
+### blti
+
+Status: **Unratified**  ·  Format: BI  ·  Opcode: `0x32`
+
+```
+blti rs, #imm, label
+```
+
+Encoding: `op rs[25:21] imm8[20:13] off13[12:0]`
+
+Example: `blti r1, 5, lbl` assembles to `0xC820A002` (with `lbl` two instructions ahead).
+
+Operation:
+
+```
+if (signed(rs) < imm) pc = pc + 4 * signext(off13)
+```
+
+Compares with an 8-bit immediate (-128..127) and branches, replacing a load-immediate plus a compare-and-branch. Range of the branch is 4096 words each way.
+
+### bgei
+
+Status: **Unratified**  ·  Format: BI  ·  Opcode: `0x33`
+
+```
+bgei rs, #imm, label
+```
+
+Encoding: `op rs[25:21] imm8[20:13] off13[12:0]`
+
+Example: `bgei r1, 5, lbl` assembles to `0xCC20A002` (with `lbl` two instructions ahead).
+
+Operation:
+
+```
+if (signed(rs) >= imm) pc = pc + 4 * signext(off13)
+```
+
+Compares with an 8-bit immediate (-128..127) and branches, replacing a load-immediate plus a compare-and-branch. Range of the branch is 4096 words each way.
+
+### bltui
+
+Status: **Unratified**  ·  Format: BI  ·  Opcode: `0x34`
+
+```
+bltui rs, #imm, label
+```
+
+Encoding: `op rs[25:21] imm8[20:13] off13[12:0]`
+
+Example: `bltui r1, 5, lbl` assembles to `0xD020A002` (with `lbl` two instructions ahead).
+
+Operation:
+
+```
+if (unsigned(rs) < imm) pc = pc + 4 * signext(off13)
+```
+
+Compares with an 8-bit immediate (0..255) and branches, replacing a load-immediate plus a compare-and-branch. Range of the branch is 4096 words each way. The immediate is zero-extended.
+
+### bgeui
+
+Status: **Unratified**  ·  Format: BI  ·  Opcode: `0x35`
+
+```
+bgeui rs, #imm, label
+```
+
+Encoding: `op rs[25:21] imm8[20:13] off13[12:0]`
+
+Example: `bgeui r1, 5, lbl` assembles to `0xD420A002` (with `lbl` two instructions ahead).
+
+Operation:
+
+```
+if (unsigned(rs) >= imm) pc = pc + 4 * signext(off13)
+```
+
+Compares with an 8-bit immediate (0..255) and branches, replacing a load-immediate plus a compare-and-branch. Range of the branch is 4096 words each way. The immediate is zero-extended.
 
 ## Hardware loops (Unratified extension Zlp)
 

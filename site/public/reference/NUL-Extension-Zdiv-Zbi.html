@@ -1,0 +1,137 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Extensions Zdiv and Zbi: Divide and Compare-Immediate Branches: NUL reference</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../favicon.ico" sizes="any"><link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32"><link rel="icon" href="../icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../index.html">Overview</a><a href="../how-it-works.html">How it works</a><a href="../architecture.html">Architecture</a><a href="../soc.html">SoC</a><a href="../deep-dives.html">Deep dives</a><a href="../isa.html">ISA</a><a href="../assembler.html">Assembler</a><a href="../compiler.html">Compiler</a><a href="../simulator.html">Simulator</a><a href="../chip.html">Chip</a><a href="../resilience.html">Resilience</a><a href="../silicon.html">Silicon</a><a href="../materials.html">Materials</a><a href="../research.html">Research</a><a href="../reference.html">Reference</a><a href="../docs/index.html">Docs</a><a href="../contribute.html">Contribute</a></nav></div></header>
+<style>.ref .meta{display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--mut);font-size:14px;margin:6px 0 18px}
+.badge{font-weight:600;font-size:13px;padding:1px 10px;border-radius:12px;border:1px solid}.Ratified{color:#0a6b3a;border-color:#0a6b3a;background:#e4f3e9}.Unratified{color:#8a5a00;border-color:#8a5a00;background:#fdf0d5}.Informative{color:#44506a;border-color:#44506a;background:#eceff4}
+.ref figure{margin:18px 0}.ref figure img{max-width:100%;height:auto;border:1px solid var(--line,#c9d3e6);border-radius:6px;background:#fff}.ref figcaption{font-size:13px;color:var(--mut);margin-top:4px}
+.ref .dl{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 16px}.ref .side{font-size:14px;border-left:3px solid var(--blue,#003AAB);padding-left:14px;margin:0 0 20px}</style>
+<section class="ref"><div class="wrap" style="max-width:900px"><p style="font-size:14px"><a href="../reference.html">Reference manual</a> &rsaquo; Core Architecture</p>
+<h1 style="font-size:clamp(28px,4vw,40px);max-width:none">Extensions Zdiv and Zbi: Divide and Compare-Immediate Branches</h1>
+<div class="meta"><span><span class="badge Unratified">Unratified</span></span><span>ID NUL-EXT-ZDIVZBI</span><span>Version 0.1</span><span>Edition 2026-12-20</span></div>
+<div class="dl"><a class="btn" href="pdf/NUL-Extension-Zdiv-Zbi.pdf" download>Download PDF</a><a class="btn alt" href="https://github.com/DoguparthiAakash/Nul_Arch/blob/main/docs/reference/ext_zdiv_zbi.md">Source on GitHub</a></div>
+<p class="side">The PDF has the same content as this page.</p>
+<details style="margin:0 0 18px"><summary><b>Contents</b></summary><ol><li><a href="#zdiv-divide-and-remainder">Zdiv: divide and remainder</a></li><li><a href="#zbi-compare-with-an-immediate-and-branch">Zbi: compare with an immediate and branch</a></li><li><a href="#where-the-idea-came-from">Where the idea came from</a></li><li><a href="#evidence">Evidence</a></li></ol></details>
+<p><strong>Status:</strong> Unratified, version 0.1. Implemented in the reference simulator (<code>isa/nulisa.py</code>), the assembler, the browser simulator and the NUL-N1 RTL (<code>rtl/nulcore.v</code>). The simulator and the RTL end in identical register and memory state on every example program and on random programs (<code>tools/cosim_nulcore.py</code>). <strong>Not synthesized, placed or fabricated.</strong></p>
+<p>These two extensions are the first ones driven by data from a compiler. The NUL C compiler (page Compiler on the site) exposed two gaps when it compiled ordinary C: there was no divide, and nearly every loop test needed a separate load-immediate before the compare-and-branch.</p>
+<h2 id="zdiv-divide-and-remainder">Zdiv: divide and remainder</h2>
+<p>Four instructions in format R, function codes 10 to 13 of opcode 0x00. They take the same shifted second operand as <code>add</code>.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Instruction</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>udiv rd, rs1, rs2</code></td>
+<td>unsigned <code>rs1 / X</code></td>
+</tr>
+<tr>
+<td><code>sdiv rd, rs1, rs2</code></td>
+<td>signed <code>rs1 / X</code>, rounded toward zero (as C)</td>
+</tr>
+<tr>
+<td><code>urem rd, rs1, rs2</code></td>
+<td>unsigned <code>rs1 - (rs1 udiv X) * X</code></td>
+</tr>
+<tr>
+<td><code>srem rd, rs1, rs2</code></td>
+<td>signed remainder, sign follows the dividend (as C)</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Z-D1.</strong> Division by zero does not trap. <code>udiv</code> and <code>sdiv</code> return 0. <code>urem</code> and <code>srem</code> return <code>rs1</code>, so <code>(a udiv b) * b + (a urem b) = a</code> always holds.</p>
+<p><strong>Z-D2.</strong> The most negative number divided by -1 returns the most negative number from <code>sdiv</code> and 0 from <code>srem</code>. No exception, no flag.</p>
+<p>The NUL-N1 RTL performs the divide in one cycle with a combinational divider. That is a functional baseline, not a design to build: a real divider is iterative and takes several cycles. The modeled energy weight (6.0 against 0.6 for an add) is an assumption.</p>
+<h2 id="zbi-compare-with-an-immediate-and-branch">Zbi: compare with an immediate and branch</h2>
+<p>Six instructions in a new format BI: <code>op[31:26] rs[25:21] imm8[20:13] off13[12:0]</code>. The offset counts words from the instruction, so a branch reaches 4096 words (16 KiB) each way.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Instruction</th>
+<th>Condition</th>
+<th>Immediate</th>
+<th>Opcode</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>beqi rs, #imm, label</code></td>
+<td><code>signed(rs) == imm</code></td>
+<td>-128 to 127</td>
+<td>0x30</td>
+</tr>
+<tr>
+<td><code>bnei</code></td>
+<td><code>signed(rs) != imm</code></td>
+<td>-128 to 127</td>
+<td>0x31</td>
+</tr>
+<tr>
+<td><code>blti</code></td>
+<td><code>signed(rs) &lt; imm</code></td>
+<td>-128 to 127</td>
+<td>0x32</td>
+</tr>
+<tr>
+<td><code>bgei</code></td>
+<td><code>signed(rs) &gt;= imm</code></td>
+<td>-128 to 127</td>
+<td>0x33</td>
+</tr>
+<tr>
+<td><code>bltui</code></td>
+<td><code>unsigned(rs) &lt; imm</code></td>
+<td>0 to 255</td>
+<td>0x34</td>
+</tr>
+<tr>
+<td><code>bgeui</code></td>
+<td><code>unsigned(rs) &gt;= imm</code></td>
+<td>0 to 255</td>
+<td>0x35</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Z-B1.</strong> <code>a &gt; k</code> and <code>a &lt;= k</code> have no instruction of their own. A compiler uses <code>bgei</code> and <code>blti</code> with <code>k + 1</code>, and falls back to the register form when <code>k + 1</code> is out of range.</p>
+<p><strong>Z-B2.</strong> Without Zbi a test such as <code>i &lt; 100</code> costs two instructions (<code>li</code> then <code>blt</code>). With it, one.</p>
+<h2 id="where-the-idea-came-from">Where the idea came from</h2>
+<p><code>tools/mine_pairs.js</code> counts which instruction follows which while the compiled example programs run. A load-immediate directly followed by a compare-and-branch was among the most frequent pairs. The same table shows another candidate that is not built yet: runs of <code>sw</code> at function entry and <code>lw</code> at exit (saving and restoring registers) make up a large share of recursive code. That points to a multi-register push and pop, which needs a multi-cycle store sequence in the core.</p>
+<h2 id="evidence">Evidence</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Claim</th>
+<th>Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Behavior defined</td>
+<td>Specified, this document</td>
+</tr>
+<tr>
+<td>Reference simulator and browser simulator agree</td>
+<td>Verified, <code>site/test_nulcore.py</code> (identical registers, memory, counts, energy)</td>
+</tr>
+<tr>
+<td>RTL matches the simulator</td>
+<td>Verified by co-simulation, <code>tools/cosim_nulcore.py</code>, including random programs with division edge cases and all six immediate branches; deliberately wrong RTL is caught</td>
+</tr>
+<tr>
+<td>Saves instructions</td>
+<td>Measured in the simulator only: see the Compiler page, with and without the option</td>
+</tr>
+<tr>
+<td>Area, timing or power in silicon</td>
+<td>Not claimed</td>
+</tr>
+</tbody>
+</table></div>
+<hr><p style="font-size:14px">Other documents in this category: <a href="NUL-ISA-Unprivileged-Manual.html">NUL-ISA Volume 1: Unprivileged Architecture</a> &middot; <a href="NUL-ISA-Instruction-Reference.html">NUL-ISA Instruction Reference</a> &middot; <a href="NUL-ISA-Privileged-Architecture.html">NUL-ISA Volume 2: Privileged Architecture</a> &middot; <a href="NUL-Extension-Zlp-Hardware-Loops.html">Extension Zlp: Hardware Loops</a> &middot; <a href="NUL-Extension-NUL-V-Vector.html">Extension NUL-V: Vector Operations</a> &middot; <a href="NUL-Extension-NUL-T-Tensor.html">Extension NUL-T: Tensor and Neural Operations</a> &middot; <a href="NUL-Specification-Process.html">Specification Process and Conventions</a></p></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../verification.html">verification page</a>.</div>
+<div><a href="../verification.html">Verification</a><br><a href="../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

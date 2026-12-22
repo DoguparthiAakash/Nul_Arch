@@ -12,7 +12,7 @@ ALIAS = {"lr": 30, "sp": 31}
 
 # mnemonic -> (format, opcode, fn)
 ISA = {}
-for i, m in enumerate("add sub and or xor andn orn slt sltu mul".split()): ISA[m] = ("R", 0x00, i)
+for i, m in enumerate("add sub and or xor andn orn slt sltu mul udiv sdiv urem srem".split()): ISA[m] = ("R", 0x00, i)
 for i, m in enumerate("lslv lsrv asrv rorv".split()): ISA[m] = ("RV", 0x01, i)
 for i, m in enumerate("csel madd sdot4".split()): ISA[m] = ("R4", 0x02, i)
 for i, m in enumerate("clz ctz popcnt bswap sextb sexth".split()): ISA[m] = ("U", 0x03, i)
@@ -27,6 +27,7 @@ for i, m in enumerate("beq bne blt bge bltu bgeu".split()): ISA[m] = ("B", 0x20 
 ISA["cbz"] = ("CB", 0x26, 0); ISA["cbnz"] = ("CB", 0x27, 0)
 ISA["b"] = ("J", 0x28, 0); ISA["bl"] = ("J", 0x29, 0)
 ISA["jr"] = ("JR", 0x2A, 0); ISA["blr"] = ("JR", 0x2B, 0)
+for i, m in enumerate("beqi bnei blti bgei bltui bgeui".split()): ISA[m] = ("BI", 0x30 + i, 0)   # extension Zbi: compare with an 8-bit immediate and branch
 ISA["loop0"] = ("CB", 0x2C, 0); ISA["loop1"] = ("CB", 0x2D, 0)   # zero-overhead hardware loops (outer, inner)
 ISA["hlt"] = ("SYS", 0x3F, 0)
 BY_KEY = {(f if f in ("R", "RV", "R4", "U") else None, op, fn if f in ("R", "RV", "R4", "U") else 0): m
@@ -107,6 +108,10 @@ def expand(mn, ops, ln):
         return [I(mn, rd=d, rs1=b, imm=chk_imm("addi", num(ops[2])))]
     if f == "B": return [I(mn, rs1=reg(ops[0]), rs2=reg(ops[1]), target=ops[2])]
     if f == "CB": return [I(mn, rs1=reg(ops[0]), target=ops[1])]
+    if f == "BI":
+        v = num(ops[1]); lo, hi = (0, 255) if mn in ("bltui", "bgeui") else (-128, 127)
+        assert lo <= v <= hi, f"{mn}: immediate {v} out of range {lo}..{hi}"
+        return [I(mn, rs1=reg(ops[0]), imm=v, target=ops[2])]
     if f == "J": return [I(mn, target=ops[0])]
     if f == "JR": return [I(mn, rs1=reg(ops[0]))]
     if f == "SYS": return [I(mn)]
@@ -135,6 +140,7 @@ def encode(it, pc, labels):
     elif f in ("LDX", "STX"): w |= it["rd"] << 21 | it["rs1"] << 16 | it["rs2"] << 11 | it["sh"] << 4
     elif f == "B": w |= it["rs1"] << 21 | it["rs2"] << 16 | off(16)
     elif f == "CB": w |= it["rs1"] << 21 | off(16)
+    elif f == "BI": w |= it["rs1"] << 21 | (it["imm"] & 0xFF) << 13 | off(13)
     elif f == "J": w |= off(26)
     elif f == "JR": w |= it["rs1"] << 16
     return w
@@ -168,9 +174,19 @@ def decode(w):
     d.update(st=w >> 9 & 3, sh=w >> 4 & 31, rc=w >> 6 & 31, imm=w & 0xFFFF, lsb=w & 31, w_=(w >> 5 & 31) + 1)
     d["rb1"] = w >> 21 & 31     # B/CB first source
     d["off16"] = sx(w & 0xFFFF, 16); d["off26"] = sx(w & 0x3FFFFFF, 26)
+    d["bi_imm"] = w >> 13 & 0xFF; d["bi_off"] = sx(w & 0x1FFF, 13)
     return d
 
 
+def udiv(a, b): return 0 if b == 0 else a // b                                   # x / 0 = 0 (as Arm)
+def sdiv(a, b):
+    a, b = s32(a), s32(b)
+    if b == 0: return 0
+    q = abs(a) // abs(b); return -q if (a < 0) != (b < 0) else q                  # truncates toward zero (C); INT_MIN / -1 wraps to INT_MIN
+def urem(a, b): return a if b == 0 else a % b                                    # x % 0 = x, so (a / b) * b + a % b == a always
+def srem(a, b):
+    q = sdiv(a, b); a, b = s32(a), s32(b)
+    return a if b == 0 else a - q * b                                    # sign follows the dividend (C)
 def s32(v): return v - (1 << 32) if v >> 31 else v
 def ror(v, n): n &= 31; return ((v >> n) | (v << (32 - n))) & M32 if n else v
 
@@ -206,10 +222,11 @@ class Core:
     def step(self):
         w = self.ld(self.pc, 4, False); d = decode(w); mn = d["mn"]; R = self.r
         rd, a, b = d["rd"], R[d["rs1"]], R[d["rs2"]]; nxt = (self.pc + 4) & M32; wr = None
-        if mn in ("add", "sub", "and", "or", "xor", "andn", "orn", "slt", "sltu", "mul"):
+        if mn in ("add", "sub", "and", "or", "xor", "andn", "orn", "slt", "sltu", "mul", "udiv", "sdiv", "urem", "srem"):
             x = shifted(b, d["st"], d["sh"])
             wr = {"add": a + x, "sub": a - x, "and": a & x, "or": a | x, "xor": a ^ x, "andn": a & ~x, "orn": a | ~x,
-                  "slt": int(s32(a) < s32(x)), "sltu": int(a < x), "mul": a * x}[mn] & M32
+                  "slt": int(s32(a) < s32(x)), "sltu": int(a < x), "mul": a * x,
+                  "udiv": udiv(a, x), "sdiv": sdiv(a, x), "urem": urem(a, x), "srem": srem(a, x)}[mn] & M32
         elif mn in ("lslv", "lsrv", "asrv", "rorv"):
             n = b & 31; wr = {"lslv": a << n, "lsrv": a >> n, "asrv": s32(a) >> n, "rorv": ror(a, n)}[mn] & M32
         elif mn == "csel": wr = a if R[d["rc"]] else b
@@ -248,6 +265,11 @@ class Core:
             c = {"beq": x == y, "bne": x != y, "blt": s32(x) < s32(y), "bge": s32(x) >= s32(y), "bltu": x < y, "bgeu": x >= y,
                  "cbz": x == 0, "cbnz": x != 0}[mn]
             if c: nxt = (self.pc + 4 * d["off16"]) & M32; self.taken += 1
+        elif mn in ("beqi", "bnei", "blti", "bgei", "bltui", "bgeui"):
+            x = R[d["rb1"]]; k = d["bi_imm"]
+            if mn in ("beqi", "bnei", "blti", "bgei"): k = k - 256 if k >= 128 else k           # signed 8-bit immediate
+            c = {"beqi": s32(x) == k, "bnei": s32(x) != k, "blti": s32(x) < k, "bgei": s32(x) >= k, "bltui": x < k, "bgeui": x >= k}[mn]
+            if c: nxt = (self.pc + 4 * d["bi_off"]) & M32; self.taken += 1
         elif mn == "b": nxt = (self.pc + 4 * d["off26"]) & M32
         elif mn == "bl": R[30] = nxt; nxt = (self.pc + 4 * d["off26"]) & M32
         elif mn == "jr": nxt = R[d["rs1"]]

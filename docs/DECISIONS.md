@@ -536,3 +536,7 @@ This is a status record under DR-23, not a new Phase 1 decision.
 ## 2026-12-20: NUL stays its own architecture
 
 Decided by the project owner. NUL-ISA remains the instruction set of all NUL cores. ARM, x86, RISC-V and other architectures are studied as references, and their good ideas are re-designed into NUL. No second hardware decoder is planned. Cross-checking against RISC-V in QEMU stays as a verification tool. This replaces the open question about adopting a RISC-V subset as the mainline ISA. See `architecture/NUL_SOC.md`.
+
+## 2026-12-22: NUL-N1 and NUL-ISA are the primary core; NUL-mini is frozen
+
+Decided by the project owner ("modify the architecture for our own, like ARM does"). NUL-mini (RV-lite, 8 registers, 8 bits) stays as the frozen bring-up core that produced the real NXD-0 netlist and the gate-level viewer. New work goes into NUL-N1 (NUL-ISA in RTL), the compiler and extensions. New instructions are chosen from mined instruction-pair statistics of compiled programs (`tools/mine_pairs.js`), then specified, put in the simulators and the RTL, and co-simulated.

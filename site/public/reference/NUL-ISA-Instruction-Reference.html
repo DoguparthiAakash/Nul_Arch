@@ -3,7 +3,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../assets/site.css"></head><body>
-<header class="top"><div class="wrap"><a href="../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../index.html">Overview</a><a href="../how-it-works.html">How it works</a><a href="../architecture.html">Architecture</a><a href="../soc.html">SoC</a><a href="../deep-dives.html">Deep dives</a><a href="../isa.html">ISA</a><a href="../assembler.html">Assembler</a><a href="../simulator.html">Simulator</a><a href="../chip.html">Chip</a><a href="../resilience.html">Resilience</a><a href="../silicon.html">Silicon</a><a href="../materials.html">Materials</a><a href="../research.html">Research</a><a href="../reference.html">Reference</a><a href="../docs/index.html">Docs</a><a href="../contribute.html">Contribute</a></nav></div></header>
+<header class="top"><div class="wrap"><a href="../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../index.html">Overview</a><a href="../how-it-works.html">How it works</a><a href="../architecture.html">Architecture</a><a href="../soc.html">SoC</a><a href="../deep-dives.html">Deep dives</a><a href="../isa.html">ISA</a><a href="../assembler.html">Assembler</a><a href="../compiler.html">Compiler</a><a href="../simulator.html">Simulator</a><a href="../chip.html">Chip</a><a href="../resilience.html">Resilience</a><a href="../silicon.html">Silicon</a><a href="../materials.html">Materials</a><a href="../research.html">Research</a><a href="../reference.html">Reference</a><a href="../docs/index.html">Docs</a><a href="../contribute.html">Contribute</a></nav></div></header>
 <style>.ref .meta{display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--mut);font-size:14px;margin:6px 0 18px}
 .badge{font-weight:600;font-size:13px;padding:1px 10px;border-radius:12px;border:1px solid}.Ratified{color:#0a6b3a;border-color:#0a6b3a;background:#e4f3e9}.Unratified{color:#8a5a00;border-color:#8a5a00;background:#fdf0d5}.Informative{color:#44506a;border-color:#44506a;background:#eceff4}
 .ref figure{margin:18px 0}.ref figure img{max-width:100%;height:auto;border:1px solid var(--line,#c9d3e6);border-radius:6px;background:#fff}.ref figcaption{font-size:13px;color:var(--mut);margin-top:4px}
@@ -13,7 +13,7 @@
 <div class="meta"><span><span class="badge Ratified">Ratified</span></span><span>ID NUL-ISA-REF</span><span>Version 0.1</span><span>Edition 2026-12-20</span></div>
 <div class="dl"><a class="btn" href="pdf/NUL-ISA-Instruction-Reference.pdf" download>Download PDF</a><a class="btn alt" href="https://github.com/DoguparthiAakash/Nul_Arch/blob/main/docs/reference/isa_instruction_reference.md">Source on GitHub</a></div>
 <p class="side">The PDF has the same content as this page. This page is generated from the instruction table in the code.</p>
-<details style="margin:0 0 18px"><summary><b>Contents</b></summary><ol><li><a href="#conventions">Conventions</a></li><li><a href="#arithmetic-and-logic-shifted-second-operand">Arithmetic and logic (shifted second operand)</a></li><li><a href="#variable-shifts">Variable shifts</a></li><li><a href="#select-and-multiply-accumulate">Select and multiply-accumulate</a></li><li><a href="#bit-operations">Bit operations</a></li><li><a href="#immediate">Immediate</a></li><li><a href="#memory">Memory</a></li><li><a href="#control-transfer">Control transfer</a></li><li><a href="#hardware-loops-unratified-extension-zlp">Hardware loops (Unratified extension Zlp)</a></li><li><a href="#system">System</a></li><li><a href="#hardware-loop-semantics-loop0-loop1-unratified">Hardware loop semantics (loop0, loop1) — Unratified</a></li><li><a href="#pseudo-instructions-assembler-only">Pseudo-instructions (assembler only)</a></li></ol></details>
+<details style="margin:0 0 18px"><summary><b>Contents</b></summary><ol><li><a href="#conventions">Conventions</a></li><li><a href="#arithmetic-and-logic-shifted-second-operand">Arithmetic and logic (shifted second operand)</a></li><li><a href="#division-extension-zdiv-unratified">Division (extension Zdiv, Unratified)</a></li><li><a href="#variable-shifts">Variable shifts</a></li><li><a href="#select-and-multiply-accumulate">Select and multiply-accumulate</a></li><li><a href="#bit-operations">Bit operations</a></li><li><a href="#immediate">Immediate</a></li><li><a href="#memory">Memory</a></li><li><a href="#control-transfer">Control transfer</a></li><li><a href="#compare-immediate-branches-extension-zbi-unratified">Compare-immediate branches (extension Zbi, Unratified)</a></li><li><a href="#hardware-loops-unratified-extension-zlp">Hardware loops (Unratified extension Zlp)</a></li><li><a href="#system">System</a></li><li><a href="#hardware-loop-semantics-loop0-loop1-unratified">Hardware loop semantics (loop0, loop1) — Unratified</a></li><li><a href="#pseudo-instructions-assembler-only">Pseudo-instructions (assembler only)</a></li></ol></details>
 <p>Every NUL-ISA v0.1 instruction, one entry each, in the style of an instruction-set reference manual: syntax, encoding, operation, notes and status. This page is generated from the instruction table in <code>isa/nulisa.py</code> by <code>tools/gen_isa_reference.py</code>; each example line is assembled with the real assembler and the opcode and function fields printed here are read back from the machine word, so the page cannot drift from the code without the generator failing.</p>
 <p>Status of every entry is <strong>Ratified</strong> (frozen in version 0.1, covered by the conformance suite) except <code>loop0</code> and <code>loop1</code>, which are <strong>Unratified</strong> (extension Zlp).</p>
 <h2 id="conventions">Conventions</h2>
@@ -135,6 +135,51 @@ rd = 1 if unsigned(rs1) &lt; unsigned(X) else 0
 rd = low 32 bits of rs1 * X
 </code></pre>
 <p>The second operand is shifted first, so a shift and an add is one instruction. <code>r0</code> as the destination discards the result.</p>
+<h2 id="division-extension-zdiv-unratified">Division (extension Zdiv, Unratified)</h2>
+<h3 id="udiv">udiv</h3>
+<p>Status: <strong>Unratified</strong>  ·  Format: R  ·  Opcode: <code>0x00</code>  ·  Function: <code>10</code></p>
+<pre><code>udiv rd, rs1, rs2 [, shift #n]
+</code></pre>
+<p>Encoding: <code>op[31:26] rd[25:21] rs1[20:16] rs2[15:11] st[10:9] sh[8:4] fn[3:0]</code></p>
+<p>Example: <code>udiv r1, r2, r3</code> assembles to <code>0x0022180A</code>.</p>
+<p>Operation:</p>
+<pre><code>X = shift(rs2, type, n)
+rd = unsigned(rs1) / unsigned(X)
+</code></pre>
+<p>Dividing by zero gives 0. Single-cycle in the NUL-N1 reference RTL; a real divider would take several cycles.</p>
+<h3 id="sdiv">sdiv</h3>
+<p>Status: <strong>Unratified</strong>  ·  Format: R  ·  Opcode: <code>0x00</code>  ·  Function: <code>11</code></p>
+<pre><code>sdiv rd, rs1, rs2 [, shift #n]
+</code></pre>
+<p>Encoding: <code>op[31:26] rd[25:21] rs1[20:16] rs2[15:11] st[10:9] sh[8:4] fn[3:0]</code></p>
+<p>Example: <code>sdiv r1, r2, r3</code> assembles to <code>0x0022180B</code>.</p>
+<p>Operation:</p>
+<pre><code>X = shift(rs2, type, n)
+rd = signed(rs1) / signed(X), rounded toward zero
+</code></pre>
+<p>Dividing by zero gives 0. The most negative number divided by -1 gives the most negative number. Single-cycle in the NUL-N1 reference RTL; a real divider would take several cycles.</p>
+<h3 id="urem">urem</h3>
+<p>Status: <strong>Unratified</strong>  ·  Format: R  ·  Opcode: <code>0x00</code>  ·  Function: <code>12</code></p>
+<pre><code>urem rd, rs1, rs2 [, shift #n]
+</code></pre>
+<p>Encoding: <code>op[31:26] rd[25:21] rs1[20:16] rs2[15:11] st[10:9] sh[8:4] fn[3:0]</code></p>
+<p>Example: <code>urem r1, r2, r3</code> assembles to <code>0x0022180C</code>.</p>
+<p>Operation:</p>
+<pre><code>X = shift(rs2, type, n)
+rd = unsigned(rs1) - (rs1 udiv X) * X
+</code></pre>
+<p>Dividing by zero gives rs1, so (a udiv b) * b + (a urem b) = a always holds. Single-cycle in the NUL-N1 reference RTL; a real divider would take several cycles.</p>
+<h3 id="srem">srem</h3>
+<p>Status: <strong>Unratified</strong>  ·  Format: R  ·  Opcode: <code>0x00</code>  ·  Function: <code>13</code></p>
+<pre><code>srem rd, rs1, rs2 [, shift #n]
+</code></pre>
+<p>Encoding: <code>op[31:26] rd[25:21] rs1[20:16] rs2[15:11] st[10:9] sh[8:4] fn[3:0]</code></p>
+<p>Example: <code>srem r1, r2, r3</code> assembles to <code>0x0022180D</code>.</p>
+<p>Operation:</p>
+<pre><code>X = shift(rs2, type, n)
+rd = signed(rs1) - (rs1 sdiv X) * X
+</code></pre>
+<p>The result has the sign of rs1, as in C. Dividing by zero gives rs1. The most negative number remainder -1 gives 0. Single-cycle in the NUL-N1 reference RTL; a real divider would take several cycles.</p>
 <h2 id="variable-shifts">Variable shifts</h2>
 <h3 id="lslv">lslv</h3>
 <p>Status: <strong>Ratified</strong>  ·  Format: R (variable shift)  ·  Opcode: <code>0x01</code>  ·  Function: <code>0</code></p>
@@ -608,6 +653,67 @@ lr = pc + 4
 pc = t
 </code></pre>
 <p>Indirect call.</p>
+<h2 id="compare-immediate-branches-extension-zbi-unratified">Compare-immediate branches (extension Zbi, Unratified)</h2>
+<h3 id="beqi">beqi</h3>
+<p>Status: <strong>Unratified</strong>  ·  Format: BI  ·  Opcode: <code>0x30</code></p>
+<pre><code>beqi rs, #imm, label
+</code></pre>
+<p>Encoding: <code>op rs[25:21] imm8[20:13] off13[12:0]</code></p>
+<p>Example: <code>beqi r1, 5, lbl</code> assembles to <code>0xC020A002</code> (with <code>lbl</code> two instructions ahead).</p>
+<p>Operation:</p>
+<pre><code>if (signed(rs) == imm) pc = pc + 4 * signext(off13)
+</code></pre>
+<p>Compares with an 8-bit immediate (-128..127) and branches, replacing a load-immediate plus a compare-and-branch. Range of the branch is 4096 words each way.</p>
+<h3 id="bnei">bnei</h3>
+<p>Status: <strong>Unratified</strong>  ·  Format: BI  ·  Opcode: <code>0x31</code></p>
+<pre><code>bnei rs, #imm, label
+</code></pre>
+<p>Encoding: <code>op rs[25:21] imm8[20:13] off13[12:0]</code></p>
+<p>Example: <code>bnei r1, 5, lbl</code> assembles to <code>0xC420A002</code> (with <code>lbl</code> two instructions ahead).</p>
+<p>Operation:</p>
+<pre><code>if (signed(rs) != imm) pc = pc + 4 * signext(off13)
+</code></pre>
+<p>Compares with an 8-bit immediate (-128..127) and branches, replacing a load-immediate plus a compare-and-branch. Range of the branch is 4096 words each way.</p>
+<h3 id="blti">blti</h3>
+<p>Status: <strong>Unratified</strong>  ·  Format: BI  ·  Opcode: <code>0x32</code></p>
+<pre><code>blti rs, #imm, label
+</code></pre>
+<p>Encoding: <code>op rs[25:21] imm8[20:13] off13[12:0]</code></p>
+<p>Example: <code>blti r1, 5, lbl</code> assembles to <code>0xC820A002</code> (with <code>lbl</code> two instructions ahead).</p>
+<p>Operation:</p>
+<pre><code>if (signed(rs) &lt; imm) pc = pc + 4 * signext(off13)
+</code></pre>
+<p>Compares with an 8-bit immediate (-128..127) and branches, replacing a load-immediate plus a compare-and-branch. Range of the branch is 4096 words each way.</p>
+<h3 id="bgei">bgei</h3>
+<p>Status: <strong>Unratified</strong>  ·  Format: BI  ·  Opcode: <code>0x33</code></p>
+<pre><code>bgei rs, #imm, label
+</code></pre>
+<p>Encoding: <code>op rs[25:21] imm8[20:13] off13[12:0]</code></p>
+<p>Example: <code>bgei r1, 5, lbl</code> assembles to <code>0xCC20A002</code> (with <code>lbl</code> two instructions ahead).</p>
+<p>Operation:</p>
+<pre><code>if (signed(rs) &gt;= imm) pc = pc + 4 * signext(off13)
+</code></pre>
+<p>Compares with an 8-bit immediate (-128..127) and branches, replacing a load-immediate plus a compare-and-branch. Range of the branch is 4096 words each way.</p>
+<h3 id="bltui">bltui</h3>
+<p>Status: <strong>Unratified</strong>  ·  Format: BI  ·  Opcode: <code>0x34</code></p>
+<pre><code>bltui rs, #imm, label
+</code></pre>
+<p>Encoding: <code>op rs[25:21] imm8[20:13] off13[12:0]</code></p>
+<p>Example: <code>bltui r1, 5, lbl</code> assembles to <code>0xD020A002</code> (with <code>lbl</code> two instructions ahead).</p>
+<p>Operation:</p>
+<pre><code>if (unsigned(rs) &lt; imm) pc = pc + 4 * signext(off13)
+</code></pre>
+<p>Compares with an 8-bit immediate (0..255) and branches, replacing a load-immediate plus a compare-and-branch. Range of the branch is 4096 words each way. The immediate is zero-extended.</p>
+<h3 id="bgeui">bgeui</h3>
+<p>Status: <strong>Unratified</strong>  ·  Format: BI  ·  Opcode: <code>0x35</code></p>
+<pre><code>bgeui rs, #imm, label
+</code></pre>
+<p>Encoding: <code>op rs[25:21] imm8[20:13] off13[12:0]</code></p>
+<p>Example: <code>bgeui r1, 5, lbl</code> assembles to <code>0xD420A002</code> (with <code>lbl</code> two instructions ahead).</p>
+<p>Operation:</p>
+<pre><code>if (unsigned(rs) &gt;= imm) pc = pc + 4 * signext(off13)
+</code></pre>
+<p>Compares with an 8-bit immediate (0..255) and branches, replacing a load-immediate plus a compare-and-branch. Range of the branch is 4096 words each way. The immediate is zero-extended.</p>
 <h2 id="hardware-loops-unratified-extension-zlp">Hardware loops (Unratified extension Zlp)</h2>
 <h3 id="loop0">loop0</h3>
 <p>Status: <strong>Unratified</strong>  ·  Format: CB  ·  Opcode: <code>0x2C</code></p>
@@ -691,6 +797,6 @@ pc = t
 </tbody>
 </table></div>
 <p>The full list is in the <a href="NUL-Assembler-Manual.html">assembler manual</a>.</p>
-<hr><p style="font-size:14px">Other documents in this category: <a href="NUL-ISA-Unprivileged-Manual.html">NUL-ISA Volume 1: Unprivileged Architecture</a> &middot; <a href="NUL-ISA-Privileged-Architecture.html">NUL-ISA Volume 2: Privileged Architecture</a> &middot; <a href="NUL-Extension-Zlp-Hardware-Loops.html">Extension Zlp: Hardware Loops</a> &middot; <a href="NUL-Extension-NUL-V-Vector.html">Extension NUL-V: Vector Operations</a> &middot; <a href="NUL-Extension-NUL-T-Tensor.html">Extension NUL-T: Tensor and Neural Operations</a> &middot; <a href="NUL-Specification-Process.html">Specification Process and Conventions</a></p></div></section>
+<hr><p style="font-size:14px">Other documents in this category: <a href="NUL-ISA-Unprivileged-Manual.html">NUL-ISA Volume 1: Unprivileged Architecture</a> &middot; <a href="NUL-ISA-Privileged-Architecture.html">NUL-ISA Volume 2: Privileged Architecture</a> &middot; <a href="NUL-Extension-Zdiv-Zbi.html">Extensions Zdiv and Zbi: Divide and Compare-Immediate Branches</a> &middot; <a href="NUL-Extension-Zlp-Hardware-Loops.html">Extension Zlp: Hardware Loops</a> &middot; <a href="NUL-Extension-NUL-V-Vector.html">Extension NUL-V: Vector Operations</a> &middot; <a href="NUL-Extension-NUL-T-Tensor.html">Extension NUL-T: Tensor and Neural Operations</a> &middot; <a href="NUL-Specification-Process.html">Specification Process and Conventions</a></p></div></section>
 <footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../verification.html">verification page</a>.</div>
 <div><a href="../verification.html">Verification</a><br><a href="../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

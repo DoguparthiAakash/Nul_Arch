@@ -55,7 +55,7 @@ def compare(vvp, words, data, tag):
     return (not msgs), "; ".join(msgs) or f"{n} instructions, {lb} loop-backs"
 
 # ------------------------------------------------------------------ random programs
-R3 = "add sub and or xor andn orn slt sltu mul".split()
+R3 = "add sub and or xor andn orn slt sltu mul udiv sdiv urem srem".split()
 RV = "lslv lsrv asrv rorv".split()
 UN = "clz ctz popcnt bswap sextb sexth".split()
 IM = "addi slti sltiu andi ori xori".split()
@@ -99,7 +99,12 @@ def rnd_text(rng, with_loops=True):
         if k < .55: L += body(rng.randrange(1, 4))
         elif k < .75:            # forward branch over a few instructions
             t = newlab(); br = rng.choice(["beq", "bne", "blt", "bge", "bltu", "bgeu"])
-            L.append(f"{br} {src()}, {src()}, {t}" if rng.random() < .7 else f"{rng.choice(['cbz', 'cbnz'])} {src()}, {t}")
+            k = rng.random()
+            if k < .5: L.append(f"{br} {src()}, {src()}, {t}")
+            elif k < .75: L.append(f"{rng.choice(['cbz', 'cbnz'])} {src()}, {t}")
+            else:
+                bi = rng.choice(["beqi", "bnei", "blti", "bgei", "bltui", "bgeui"]); u = bi.endswith("ui")
+                L.append(f"{bi} {src()}, {rng.choice([0, 1, 255, 254, 127, 128] if u else [0, 1, -1, -128, 127, 5, -5])}, {t}")
             L += body(rng.randrange(1, 4)); L.append(f"{t}:")
         elif with_loops:
             cnt = rng.randrange(0, 5); e = newlab()
@@ -138,6 +143,9 @@ MUTANTS = [
     ("branch offset not scaled", "wire [31:0] boff = {{14{imm[15]}}, imm, 2'b00};", "wire [31:0] boff = {{16{imm[15]}}, imm};"),
     ("sbfx not sign extended", "wire [31:0] bf_s   = bf_u | ((bf_sh[bf_wm1]) ? ~bf_mask : 32'b0);", "wire [31:0] bf_s   = bf_u;"),
     ("csel inverted", "6'd0: wr = (rc != 0) ? ra : rb;", "6'd0: wr = (rc != 0) ? rb : ra;"),
+    ("blti compares unsigned", "6'h32: bi_taken = ($signed(rd_v) < $signed(bimm_s));", "6'h32: bi_taken = (rd_v < bimm_s);"),
+    ("beqi immediate not sign extended", "wire [31:0] bimm_s = {{24{inst[20]}}, inst[20:13]};", "wire [31:0] bimm_s = {24'b0, inst[20:13]};"),
+    ("bgeui inverted sense", "6'h35: bi_taken = !(rd_v < bimm_u);", "6'h35: bi_taken = (rd_v < bimm_u);"),
     ("byte store lane ignored", "assign dmem_wdata = rd_v << {lane, 3'b000};", "assign dmem_wdata = rd_v;"),
 ]
 
@@ -147,7 +155,7 @@ def main():
     fails = 0
     vvp = build()
     progs = []
-    for p in sorted(glob.glob(str(ROOT / "isa/programs/*.nul"))):
+    for p in sorted(glob.glob(str(ROOT / "isa/programs/*.nul"))) + sorted(glob.glob(str(ROOT / "isa/programs_ext/*.nul"))):
         nm = os.path.basename(p)[:-4]; text = open(p).read()
         for opt in (False, True):
             pr = nulasm.assemble(text, nm, optimize=opt); progs.append((f"{nm}{' -O' if opt else ''}", pr.words, pr.data))

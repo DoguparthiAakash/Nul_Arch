@@ -1,6 +1,6 @@
 # Extension Zlp: Zero-Overhead Hardware Loops
 
-**Status:** Unratified, version 0.1. Implemented in the reference simulator, the assembler and the browser simulator and checked against an independent machine. **Not implemented in any hardware design.**
+**Status:** Unratified, version 0.1. Implemented in the reference simulator, the assembler and the browser simulator and checked against an independent machine. Also implemented in the NUL-N1 RTL (`rtl/nulcore.v`) and verified against the simulator by co-simulation. **Not synthesized to a layout or fabricated.**
 
 ## Why
 

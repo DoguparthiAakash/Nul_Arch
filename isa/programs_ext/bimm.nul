@@ -1,0 +1,26 @@
+; extension Zbi: compare with an 8-bit immediate and branch. Every one of the six branches is taken once, then a counted loop.
+.text
+    li   r10, 0              ; hits
+    li   r1, -5
+    beqi r1, -5, h1
+    b    done
+h1: addi r10, r10, 1
+    bnei r1, 7, h2
+    b    done
+h2: addi r10, r10, 1
+    blti r1, -4, h3          ; -5 < -4 signed
+    b    done
+h3: addi r10, r10, 1
+    bgei r1, -128, h4
+    b    done
+h4: addi r10, r10, 1
+    bltui r1, 255, done      ; 0xFFFFFFFB is not below 255 unsigned, so this falls through
+    addi r10, r10, 1
+    bgeui r1, 200, h5        ; and it is above 200
+    b    done
+h5: addi r10, r10, 1
+    li   r2, 3
+cnt: addi r2, r2, -1
+    bgei r2, 1, cnt          ; counted loop: stops when r2 reaches 0
+    add  r10, r10, r2
+done: hlt

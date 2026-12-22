@@ -5,7 +5,7 @@
 "use strict";
 const BASE = 0x80000000, RAM_SIZE = 0x40000, DATA_BASE = 0x80010000, STACK_TOP = 0x80030000;
 const ISA = {};
-"add sub and or xor andn orn slt sltu mul".split(" ").forEach((m, i) => ISA[m] = ["R", 0x00, i]);
+"add sub and or xor andn orn slt sltu mul udiv sdiv urem srem".split(" ").forEach((m, i) => ISA[m] = ["R", 0x00, i]);
 "lslv lsrv asrv rorv".split(" ").forEach((m, i) => ISA[m] = ["RV", 0x01, i]);
 "csel madd sdot4".split(" ").forEach((m, i) => ISA[m] = ["R4", 0x02, i]);
 "clz ctz popcnt bswap sextb sexth".split(" ").forEach((m, i) => ISA[m] = ["U", 0x03, i]);
@@ -16,6 +16,7 @@ ISA.movhi = ["MOVHI", 0x0E, 0];
 "sw sh sb".split(" ").forEach((m, i) => ISA[m] = ["ST", 0x15 + i, 0]);
 ISA.lwx = ["LDX", 0x18, 0]; ISA.swx = ["STX", 0x19, 0]; ISA.lwp = ["LDP", 0x1A, 0]; ISA.swp = ["STP", 0x1B, 0];
 "beq bne blt bge bltu bgeu".split(" ").forEach((m, i) => ISA[m] = ["B", 0x20 + i, 0]);
+"beqi bnei blti bgei bltui bgeui".split(" ").forEach((m, i) => ISA[m] = ["BI", 0x30 + i, 0]);   // extension Zbi
 ISA.cbz = ["CB", 0x26, 0]; ISA.cbnz = ["CB", 0x27, 0]; ISA.b = ["J", 0x28, 0]; ISA.bl = ["J", 0x29, 0];
 ISA.jr = ["JR", 0x2A, 0]; ISA.blr = ["JR", 0x2B, 0]; ISA.loop0 = ["CB", 0x2C, 0]; ISA.loop1 = ["CB", 0x2D, 0];
 ISA.hlt = ["SYS", 0x3F, 0];
@@ -238,6 +239,7 @@ function parseItem(it) {
     d.rd = R(o[0]); d.rs1 = R(m[1]); if (d.rd === d.rs1) throw new Error("rd == base is reserved"); d.imm = num(o[2]); chkImm("addi", d.imm);
   } else if (f === "B") { need(3); d.rs1 = R(o[0]); d.rs2 = R(o[1]); d.target = o[2]; }
   else if (f === "CB") { need(2); d.rs1 = R(o[0]); d.target = o[1]; }
+  else if (f === "BI") { need(3); d.rs1 = R(o[0]); d.imm = num(o[1]); const lo = /ui$/.test(mn) ? 0 : -128, hi = /ui$/.test(mn) ? 255 : 127; if (d.imm < lo || d.imm > hi) throw new Error(`${mn}: immediate ${d.imm} out of range ${lo}..${hi}`); d.target = o[2]; }
   else if (f === "J") { need(1); d.target = o[0]; }
   else if (f === "JR") { need(1); d.rs1 = R(o[0]); }
   else if (f === "SYS") need(0);
@@ -267,6 +269,7 @@ function encode(it, pc, labels) {
   else if (f === "LDX" || f === "STX") { or(d.rd, 21); or(d.rs1, 16); or(d.rs2, 11); or(d.sh, 4); }
   else if (f === "B") { or(d.rs1, 21); or(d.rs2, 16); or(off(16), 0); }
   else if (f === "CB") { or(d.rs1, 21); or(off(16), 0); }
+  else if (f === "BI") { or(d.rs1, 21); or(d.imm & 0xFF, 13); or(off(13), 0); }
   else if (f === "J") or(off(26), 0);
   else if (f === "JR") or(d.rs1, 16);
   return w >>> 0;
@@ -287,7 +290,7 @@ function decode(w) {
   if (!found) throw new Error(`illegal instruction ${hex(w)}`);
   return { mn: found, fmt: ISA[found][0], rd: (w >>> 21) & 31, rs1: (w >>> 16) & 31, rs2: (w >>> 11) & 31, rb1: (w >>> 21) & 31,
     st: (w >>> 9) & 3, sh: (w >>> 4) & 31, rc: (w >>> 6) & 31, imm: w & 0xFFFF, lsb: w & 31, wd: ((w >>> 5) & 31) + 1,
-    off16: sx(w & 0xFFFF, 16), off26: sx(w & 0x3FFFFFF, 26) };
+    off16: sx(w & 0xFFFF, 16), off26: sx(w & 0x3FFFFFF, 26), biImm: (w >>> 13) & 255, biOff: sx(w & 0x1FFF, 13) };
 }
 function disasm(w, pc) {
   const d = decode(w), r = n => "r" + n, m = d.mn, T = off => hex((pc + 4 * off) >>> 0);
@@ -304,6 +307,7 @@ function disasm(w, pc) {
     case "LDP": case "STP": return `${m} ${r(d.rd)}, [${r(d.rs1)}], ${sx(d.imm, 16)}`;
     case "B": return `${m} ${r(d.rb1)}, ${r(d.rs1)}, ${T(d.off16)}`;
     case "CB": return `${m} ${r(d.rb1)}, ${T(d.off16)}`;
+    case "BI": return `${m} ${r(d.rb1)}, ${/ui$/.test(m) || d.biImm < 128 ? d.biImm : d.biImm - 256}, ${T(d.biOff)}`;
     case "J": return `${m} ${T(d.off26)}`;
     case "JR": return `${m} ${r(d.rs1)}`;
     default: return m;
@@ -311,7 +315,9 @@ function disasm(w, pc) {
 }
 
 /* ---------- simulator ---------- */
-const UNIT = { add: "alu", sub: "alu", and: "alu", or: "alu", xor: "alu", andn: "alu", orn: "alu", slt: "alu", sltu: "alu", mul: "mul", madd: "mul", sdot4: "dot",
+function sdivJS(a, b) { a = s32(a); b = s32(b); if (b === 0) return 0; return Math.trunc(a / b) | 0; }   // INT_MIN / -1 wraps to INT_MIN (2^31 | 0)
+function sremJS(a, b) { a = s32(a); b = s32(b); return b === 0 ? a : a - Math.imul(sdivJS(a, b), b); }
+const UNIT = { add: "alu", sub: "alu", and: "alu", or: "alu", xor: "alu", andn: "alu", orn: "alu", slt: "alu", sltu: "alu", mul: "mul", udiv: "div", sdiv: "div", urem: "div", srem: "div", madd: "mul", sdot4: "dot",
   csel: "sel", clz: "bit", ctz: "bit", popcnt: "bit", bswap: "bit", sextb: "bit", sexth: "bit", ubfx: "bit", sbfx: "bit", movhi: "alu" };
 function unitOf(d) {
   if (UNIT[d.mn]) return d.fmt === "R" && d.st ? "shift" : UNIT[d.mn];
@@ -319,7 +325,7 @@ function unitOf(d) {
   if (["lslv", "lsrv", "asrv", "rorv"].includes(d.mn)) return "shift";
   if (f === "I") return "alu";
   if (["LD", "ST", "LDX", "STX", "LDP", "STP"].includes(f)) return "lsu";
-  if (["B", "CB", "J", "JR"].includes(f)) return d.mn.startsWith("loop") ? "loop" : "branch";
+  if (["B", "CB", "BI", "J", "JR"].includes(f)) return d.mn.startsWith("loop") ? "loop" : "branch";
   return "sys";
 }
 function readsOf(d) {
@@ -330,7 +336,7 @@ function readsOf(d) {
     case "ST": case "STP": return [d.rs1, d.rd];
     case "STX": return [d.rs1, d.rs2, d.rd];
     case "B": return [d.rb1, d.rs1];
-    case "CB": return [d.rb1];
+    case "CB": case "BI": return [d.rb1];
     default: return [];
   }
 }
@@ -369,10 +375,11 @@ class Core {
     const rd = d.rd, a = R[d.rs1], b = R[d.rs2];
     let nxt = (pc + 4) >>> 0, wr = null; const ev = { pc, word: w, mn, d, unit: unitOf(d), reads: readsOf(d), wreg: null, wval: null, mem: null, branch: null, loopback: false, loopset: null, text: disasm(w, pc) };
     try {
-      if (["add", "sub", "and", "or", "xor", "andn", "orn", "slt", "sltu", "mul"].includes(mn)) {
+      if (["add", "sub", "and", "or", "xor", "andn", "orn", "slt", "sltu", "mul", "udiv", "sdiv", "urem", "srem"].includes(mn)) {
         const x = shifted(b, d.st, d.sh);
         wr = ({ add: () => a + x, sub: () => a - x, and: () => a & x, or: () => a | x, xor: () => a ^ x, andn: () => a & ~x, orn: () => a | ~x,
-          slt: () => +(s32(a) < s32(x)), sltu: () => +(a < x), mul: () => Math.imul(a, x) })[mn]() >>> 0;
+          slt: () => +(s32(a) < s32(x)), sltu: () => +(a < x), mul: () => Math.imul(a, x),
+          udiv: () => (x === 0 ? 0 : Math.floor(a / x)), sdiv: () => sdivJS(a, x), urem: () => (x === 0 ? a : a % x), srem: () => sremJS(a, x) })[mn]() >>> 0;
       } else if (["lslv", "lsrv", "asrv", "rorv"].includes(mn)) {
         const n = b & 31; wr = ({ lslv: () => a << n, lsrv: () => a >>> n, asrv: () => s32(a) >> n, rorv: () => ror(a, n) })[mn]() >>> 0;
       } else if (mn === "csel") wr = R[d.rc] ? a : b;
@@ -403,6 +410,11 @@ class Core {
         const c = ({ beq: x === y, bne: x !== y, blt: s32(x) < s32(y), bge: s32(x) >= s32(y), bltu: x < y, bgeu: x >= y, cbz: x === 0, cbnz: x !== 0 })[mn];
         if (c) { nxt = (pc + 4 * d.off16) >>> 0; this.taken++; }
         ev.branch = { taken: c, target: (pc + 4 * d.off16) >>> 0 };
+      } else if (/^b(eq|ne|lt|ge|ltu|geu)i$/.test(mn)) {
+        const x = R[d.rb1], k = /ui$/.test(mn) ? d.biImm : (d.biImm >= 128 ? d.biImm - 256 : d.biImm);
+        const c = ({ beqi: s32(x) === k, bnei: s32(x) !== k, blti: s32(x) < k, bgei: s32(x) >= k, bltui: x < k, bgeui: x >= k })[mn];
+        if (c) { nxt = (pc + 4 * d.biOff) >>> 0; this.taken++; }
+        ev.branch = { taken: c, target: (pc + 4 * d.biOff) >>> 0 };
       } else if (mn === "b") { nxt = (pc + 4 * d.off26) >>> 0; ev.branch = { taken: true, target: nxt }; }
       else if (mn === "bl") { R[30] = nxt; nxt = (pc + 4 * d.off26) >>> 0; ev.branch = { taken: true, target: nxt }; ev.wreg = 30; ev.wval = R[30]; }
       else if (mn === "jr") { nxt = R[d.rs1]; ev.branch = { taken: true, target: nxt }; }
@@ -438,10 +450,11 @@ class Core {
 
 /* Relative energy with ASSUMED weights (same as isa/nulasm.py, see docs/architecture/NUL_ASSEMBLER.md). For comparing programs only. */
 const E_FETCH = 1.0, E_TAKEN = 0.5, E_LOOPBACK = 0.05;
-const E_CLASS = { alu: 0.6, mul: 2.0, sdot4: 3.0, bit: 0.8, csel: 0.8, mem: 2.0, memx: 2.2, memp: 2.4, br: 0.5, jump: 0.8, loop: 0.6, hlt: 0.0 };
+const E_CLASS = { alu: 0.6, div: 6.0, mul: 2.0, sdot4: 3.0, bit: 0.8, csel: 0.8, mem: 2.0, memx: 2.2, memp: 2.4, br: 0.5, jump: 0.8, loop: 0.6, hlt: 0.0 };
 function klass(mn) {
   const f = ISA[mn][0];
   if (mn === "mul" || mn === "madd") return "mul";
+  if (mn === "udiv" || mn === "sdiv" || mn === "urem" || mn === "srem") return "div";
   if (mn === "sdot4") return "sdot4";
   if (mn === "csel") return "csel";
   if (f === "U" || f === "BF") return "bit";
@@ -449,7 +462,7 @@ function klass(mn) {
   if (f === "LD" || f === "ST") return "mem";
   if (f === "LDX" || f === "STX") return "memx";
   if (f === "LDP" || f === "STP") return "memp";
-  if (f === "B" || f === "CB") return mn.startsWith("loop") ? "loop" : "br";
+  if (f === "B" || f === "CB" || f === "BI") return mn.startsWith("loop") ? "loop" : "br";
   if (f === "J" || f === "JR") return "jump";
   return "hlt";
 }

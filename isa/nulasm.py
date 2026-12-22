@@ -25,7 +25,7 @@ ABI = {"zero": 0, "lr": 30, "sp": 31}
 ABI.update({f"a{i}": 1 + i for i in range(4)}); ABI.update({f"t{i}": 5 + i for i in range(11)})
 ABI.update({f"s{i}": 16 + i for i in range(8)}); ABI["s8"] = 29
 SHIFTS = {"lsl", "lsr", "asr", "ror"}
-BRANCHY = {m for m, (f, _, _) in N.ISA.items() if f in ("B", "CB", "J")}
+BRANCHY = {m for m, (f, _, _) in N.ISA.items() if f in ("B", "CB", "J", "BI")}
 
 
 class AsmError(Exception):
@@ -338,7 +338,7 @@ def lower(mn, ops, emit, f, n, raw, ev):
     out = []
     for idx, o in enumerate(ops):
         o = o.strip()
-        if fmt in ("B", "CB", "J") and idx == len(ops) - 1: out.append(o); continue          # label
+        if fmt in ("B", "CB", "J", "BI") and idx == len(ops) - 1: out.append(o); continue          # label
         if o.startswith("["):
             inner = [p.strip() for p in o[1:-1].split(",")]
             parts = []
@@ -371,7 +371,7 @@ def reads_writes(it):
     elif f == "LDP": r.add(g("rs1")); w |= {g("rd"), g("rs1")}
     elif f == "STP": r |= {g("rs1"), g("rd")}; w.add(g("rs1"))
     elif f == "B": r |= {g("rs1"), g("rs2")}
-    elif f == "CB": r.add(g("rs1"))
+    elif f in ("CB", "BI"): r.add(g("rs1"))
     elif f == "JR": r.add(g("rs1"))
     if mn in ("bl", "blr"): w.add(30)
     r.discard(0); w.discard(0)
@@ -490,6 +490,7 @@ def disasm(w, pc=0):
     if f in ("LDP", "STP"): return f"{mn} {rn(d['rd'])}, [{rn(d['rs1'])}], {N.sx(d['imm'], 16)}"
     if f == "B": return f"{mn} {rn(d['rb1'])}, {rn(d['rs1'])}, {pc + 4 * d['off16']:#x}"
     if f == "CB": return f"{mn} {rn(d['rb1'])}, {pc + 4 * d['off16']:#x}"
+    if f == "BI": return f"{mn} {rn(d['rb1'])}, {d['bi_imm'] - 256 if d['bi_imm'] >= 128 and mn not in ('bltui', 'bgeui') else d['bi_imm']}, {pc + 4 * d['bi_off']:#x}"
     if f == "J": return f"{mn} {pc + 4 * d['off26']:#x}"
     if f == "JR": return f"{mn} {rn(d['rs1'])}"
     return mn
@@ -498,7 +499,7 @@ def disasm(w, pc=0):
 # Relative energy weights: ASSUMED, not measured. Units are arbitrary ("e"). They exist to compare code variants on one machine model;
 # replace with gate-level activity numbers when available (docs/architecture/NUL_ASSEMBLER.md).
 E_FETCH = 1.0            # fetch + decode + issue of one instruction
-E_CLASS = {"alu": 0.6, "alush": 0.8, "mul": 2.0, "sdot4": 3.0, "bit": 0.8, "csel": 0.8, "mem": 2.0, "memx": 2.2, "memp": 2.4,
+E_CLASS = {"alu": 0.6, "alush": 0.8, "div": 6.0, "mul": 2.0, "sdot4": 3.0, "bit": 0.8, "csel": 0.8, "mem": 2.0, "memx": 2.2, "memp": 2.4,
            "br": 0.5, "jump": 0.8, "loop": 0.6, "hlt": 0.0}
 E_TAKEN, E_LOOPBACK = 0.5, 0.05
 
@@ -506,6 +507,7 @@ E_TAKEN, E_LOOPBACK = 0.5, 0.05
 def klass(mn):
     f = N.ISA[mn][0]
     if mn in ("mul", "madd"): return "mul"
+    if mn in ("udiv", "sdiv", "urem", "srem"): return "div"
     if mn == "sdot4": return "sdot4"
     if mn == "csel": return "csel"
     if f in ("U", "BF"): return "bit"
@@ -513,7 +515,7 @@ def klass(mn):
     if f in ("LD", "ST"): return "mem"
     if f in ("LDX", "STX"): return "memx"
     if f in ("LDP", "STP"): return "memp"
-    if f in ("B", "CB"): return "loop" if mn.startswith("loop") else "br"
+    if f in ("B", "CB", "BI"): return "loop" if mn.startswith("loop") else "br"
     if f in ("J", "JR"): return "jump"
     return "hlt"
 

@@ -9,7 +9,7 @@ sys.path.insert(0, str(ROOT / "isa"))
 import nulasm, nulisa as N
 
 progs = {}
-for f in sorted((ROOT / "isa/programs").glob("*.nul")): progs[f.stem] = f.read_text()
+for f in sorted((ROOT / "isa/programs").glob("*.nul")) + sorted((ROOT / "isa/programs_ext").glob("*.nul")): progs[f.stem] = f.read_text()   # programs_ext: instructions the QEMU/RISC-V cross-check cannot translate
 ex = ROOT / "site/public/assets/examples.json"
 if ex.exists():
     for e in json.loads(ex.read_text()): progs["example:" + e["id"]] = e["source"]

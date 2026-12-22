@@ -83,12 +83,13 @@ d.label(30, 238, "Specified and simulated. The clock-speed regression of version
 d.save("pipeline_p1.svg")
 
 # 4. instruction formats
-d = Svg(900, 330, "NUL-ISA instruction formats")
+d = Svg(900, 380, "NUL-ISA instruction formats")
 fm = [("R", [("op", 6), ("rd", 5), ("rs1", 5), ("rs2", 5), ("st", 2), ("sh", 5), ("fn", 4)]),
       ("R4", [("op", 6), ("rd", 5), ("rs1", 5), ("rs2", 5), ("rc", 5), ("fn", 6)]),
       ("I", [("op", 6), ("rd", 5), ("rs1", 5), ("imm16", 16)]),
       ("B", [("op", 6), ("rsA", 5), ("rsB", 5), ("off16", 16)]),
       ("CB", [("op", 6), ("rs", 5), ("(0)", 5), ("off16", 16)]),
+      ("BI", [("op", 6), ("rs", 5), ("imm8", 8), ("off13", 13)]),
       ("J", [("op", 6), ("off26", 26)])]
 for r, (n, fields) in enumerate(fm):
     y = 30 + r * 48; d.label(10, y + 22, n, 13, bold=True, color=INK)
