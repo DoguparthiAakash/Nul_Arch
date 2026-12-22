@@ -17,6 +17,7 @@ Fabricated, Measured. Nothing here is Fabricated or Measured.
 - Instruction counts, O0 to O1 (modeled by simulation): sum_loop 512 to 212, bubble_sort 1530 to 885, matmul 1907 to 1287.
 - **NUL-Q** (`docs/architecture/NUL_Q.md`, page `/quantum`): honest scope. A classical chip cannot match a quantum computer; NUL-Q covers simulation, error-correction decoding and QPU control. Browser statevector simulator Verified against Bell, GHZ, Grover (0.945), QFT and rotations (`node site/test_qsim.js`). Proposed Zcx complex instructions are Specified only.
 - **Architecture survey** (`docs/architecture/ARCH_SURVEY.md`): what NUL takes and avoids from CPU, GPU, accelerator and other families. General knowledge, no benchmarks.
+- **`/os`**: boots x86 ISOs in the browser with v86 (BSD-2) and SeaBIOS (LGPL), vendored in `site/public/assets/v86/`. It is an emulated x86 PC, not a NUL chip; no OS is ported to NUL-ISA. Also a NUL simulator speed test. The simulator's run mode now skips undo and display bookkeeping and caches decoding: fib(24), 2.55 million instructions, 36 s to 0.43 s in a headless browser. Results unchanged (`site/test_nulcore.py`, `tools/test_nulcc.py`).
 - Direction recorded in `DECISIONS.md`: NUL-N1 and NUL-ISA are primary, NUL-mini is frozen.
 
 ## 2026-12-20 (NULASM assembler, hardware loops)

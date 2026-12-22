@@ -341,6 +341,7 @@ function readsOf(d) {
   }
 }
 
+const DCACHE = new Map();
 class Core {
   constructor(words, data) {
     this.words = words.slice(); this.mem = new Uint8Array(RAM_SIZE);
@@ -370,10 +371,10 @@ class Core {
   /* Executes one instruction. Returns an event describing what happened (used by the viewer). Throws on a fault. */
   step() {
     const R = this.r, pc = this.pc;
-    const w = this.ld(pc, 4, false), d = decode(w), mn = d.mn;
-    const rec = { r: R.slice(), pc, n: this.n, halted: this.halted, loops: this.loops.map(l => l && l.slice()), taken: this.taken, lj: this.loopJumps, mem: [], hist: mn };
+    const w = this.ld(pc, 4, false); let d = DCACHE.get(w); if (d === undefined) { d = decode(w); DCACHE.set(w, d); } const mn = d.mn, fast = this.fast;
+    const rec = fast ? { mem: [] } : { r: R.slice(), pc, n: this.n, halted: this.halted, loops: this.loops.map(l => l && l.slice()), taken: this.taken, lj: this.loopJumps, mem: [], hist: mn };
     const rd = d.rd, a = R[d.rs1], b = R[d.rs2];
-    let nxt = (pc + 4) >>> 0, wr = null; const ev = { pc, word: w, mn, d, unit: unitOf(d), reads: readsOf(d), wreg: null, wval: null, mem: null, branch: null, loopback: false, loopset: null, text: disasm(w, pc) };
+    let nxt = (pc + 4) >>> 0, wr = null; const ev = fast ? { mn, d, wreg: null, wval: null, mem: null, branch: null, loopback: false, loopset: null } : { pc, word: w, mn, d, unit: unitOf(d), reads: readsOf(d), wreg: null, wval: null, mem: null, branch: null, loopback: false, loopset: null, text: disasm(w, pc) };
     try {
       if (["add", "sub", "and", "or", "xor", "andn", "orn", "slt", "sltu", "mul", "udiv", "sdiv", "urem", "srem"].includes(mn)) {
         const x = shifted(b, d.st, d.sh);
@@ -430,11 +431,11 @@ class Core {
         const lp = this.loops[sl];
         if (lp && nxt === lp[2]) { if (lp[0] > 1) { lp[0]--; nxt = lp[1]; this.loopJumps++; ev.loopback = true; ev.loopSlot = sl; break; } this.loops[sl] = null; }
       }
-    } catch (e) { this.restore(rec); this.error = e.message; throw e; }
+    } catch (e) { if (!fast) this.restore(rec); this.error = e.message; throw e; }
     this.hist[mn] = (this.hist[mn] || 0) + 1;
     R[0] = 0; this.pc = nxt >>> 0; this.n++;
     ev.nextpc = this.pc; ev.halted = this.halted;
-    this.undo.push(rec); if (this.undo.length > 20000) this.undo.shift();
+    if (!fast) { this.undo.push(rec); if (this.undo.length > 20000) this.undo.shift(); }
     return ev;
   }
   restore(rec) {
@@ -445,7 +446,7 @@ class Core {
     const rec = this.undo.pop(); if (!rec) return false;
     this.restore(rec); this.hist[rec.hist]--; if (!this.hist[rec.hist]) delete this.hist[rec.hist]; this.error = null; return true;
   }
-  run(limit = 5e6) { while (!this.halted && this.n < limit) this.step(); return this.n; }
+  run(limit = 5e6) { const f = this.fast; this.fast = true; try { while (!this.halted && this.n < limit) this.step(); } finally { this.fast = f; } return this.n; }
 }
 
 /* Relative energy with ASSUMED weights (same as isa/nulasm.py, see docs/architecture/NUL_ASSEMBLER.md). For comparing programs only. */

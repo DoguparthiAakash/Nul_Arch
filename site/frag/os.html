@@ -1,0 +1,23 @@
+<style>
+#scr{background:#000;border-radius:6px;overflow:auto;max-width:100%;min-height:200px;display:flex;justify-content:center}#scr canvas{max-width:100%}
+.oc{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}.oc button,.oc input,.oc select{font:600 14px "IBM Plex Sans",sans-serif;padding:8px 12px;border-radius:4px;border:1px solid var(--line,#c9d3e6);background:#fff;color:var(--ink,#14213d)}
+.oc button{cursor:pointer}.oc button.pri{background:var(--blue,#003AAB);color:#fff;border-color:var(--blue,#003AAB)}
+.oc button:focus-visible,.oc input:focus-visible,.oc select:focus-visible{outline:3px solid #ffb703;outline-offset:2px}
+.os{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}.os div{border:1px solid var(--line,#c9d3e6);border-radius:4px;padding:6px 8px;font-size:12px;color:var(--mut,#5b6578)}.os b{display:block;font:600 15px "IBM Plex Mono",monospace;color:var(--ink,#14213d)}
+@media(max-width:600px){.os{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<div class="hero"><div class="wrap"><h1 style="max-width:22ch">Boot an operating system in your browser</h1>
+<p class="lede">Load an x86 disc image (ISO) and run it with v86, an open-source PC emulator. Below it, a speed test of the NUL core simulator on your device.</p></div></div>
+<section><div class="wrap">
+<div class="callout" style="margin-bottom:18px"><b>What this is, exactly.</b> The operating system here runs on <b>v86, an emulated x86 PC</b>, not on a NUL chip. No operating system has been ported to NUL-ISA yet, so a Linux or Windows ISO cannot run on NUL today. Porting is a large project; the compiler (<a href="compiler.html">NULCC</a>) is the first step. Speed depends on your device and the image you load. Your ISO stays in your browser and is never uploaded.</div>
+<div class="oc"><label for="iso">ISO file</label><input id="iso" type="file" accept=".iso,.img,.bin"><label for="mem">Memory</label><select id="mem"><option value="64">64 MB</option><option value="128" selected>128 MB</option><option value="256">256 MB</option><option value="512">512 MB</option></select><button id="boot" class="pri">Boot</button><button id="stop">Stop</button></div>
+<p id="ost" class="note" style="font-size:13px;color:var(--mut,#5b6578)">Choose a small x86 image such as Alpine, Tiny Core, or KolibriOS, then press Boot.</p>
+<div id="scr"><div style="white-space:pre;font:14px monospace;color:#ccc"></div><canvas></canvas></div>
+<div class="os" id="ostats"><div>Emulated instructions per second<b id="ips">-</b></div><div>Instructions run<b id="icnt">-</b></div><div>Screen mode<b id="smode">-</b></div><div>State<b id="ostate">stopped</b></div></div>
+</div></section>
+<section><div class="wrap"><h2>NUL core speed on this device</h2>
+<p>This runs a compiled C program on the browser NUL core simulator and reports how many NUL instructions per second your device simulates. It measures the <b>simulator</b> on your device. It says nothing about how fast a NUL chip would be.</p>
+<div class="oc"><button id="bench" class="pri">Run benchmark</button></div><div class="os" id="bstats"></div>
+<p>A real NUL-N1 chip is designed to retire one instruction per cycle. Its speed would then be the clock rate, which depends on synthesis and timing that have not been done for NUL-N1.</p></div></section>
+<section><div class="wrap"><h2>Licences</h2><p>v86 is BSD 2-clause. The SeaBIOS and VGA BIOS images are LGPL 2.1 or later. The licence texts are in <code>assets/v86/</code>.</p></div></section>
+<script src="assets/nulcore.js"></script><script src="assets/nulcc.js"></script><script src="assets/v86/libv86.js"></script><script src="assets/os.js"></script>

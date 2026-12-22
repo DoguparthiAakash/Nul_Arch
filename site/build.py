@@ -9,7 +9,7 @@ REPO = "https://github.com/DoguparthiAakash/Nul_Arch"
 MARK = '<svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg>'
 import pathlib as _pl
 HERE_FRAG = str(_pl.Path(__file__).parent/"frag")+"/"
-NAV = [("Overview","index"),("How it works","how-it-works"),("Architecture","architecture"),("SoC","soc"),("Deep dives","deep-dives"),("ISA","isa"),("Assembler","assembler"),("Compiler","compiler"),("Simulator","simulator"),("Chip","chip"),("Quantum","quantum"),("Resilience","resilience"),("Silicon","silicon"),("Materials","materials"),("Research","research"),("Reference","reference"),("Docs","docs/index"),("Contribute","contribute")]
+NAV = [("Overview","index"),("How it works","how-it-works"),("Architecture","architecture"),("SoC","soc"),("Deep dives","deep-dives"),("ISA","isa"),("Assembler","assembler"),("Compiler","compiler"),("Simulator","simulator"),("Chip","chip"),("Quantum","quantum"),("OS","os"),("Resilience","resilience"),("Silicon","silicon"),("Materials","materials"),("Research","research"),("Reference","reference"),("Docs","docs/index"),("Contribute","contribute")]
 
 def shell(title, rel, body, desc="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."):
     depth = rel.count("/"); pre = "../"*depth
@@ -144,6 +144,7 @@ write("simulator", shell("Chip simulator: NUL", "simulator", open(HERE_FRAG+"sim
 write("chip", shell("Gate-level chip viewer: NXD-0", "chip", open(HERE_FRAG+"chip.html").read()))
 write("compiler", shell("C compiler: NUL", "compiler", open(HERE_FRAG+"compiler.html").read()))
 write("quantum", shell("NUL-Q: quantum support", "quantum", open(HERE_FRAG+"quantum.html").read()))
+write("os", shell("Run an OS: NUL", "os", open(HERE_FRAG+"os.html").read()))
 write("assembler", shell("The NUL assembler", "assembler", open(HERE_FRAG+"assembler.html").read()))
 write("isa", shell("NUL-ISA: instruction set", "isa", isa))
 
