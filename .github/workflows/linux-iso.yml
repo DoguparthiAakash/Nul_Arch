@@ -1,0 +1,62 @@
+name: Linux test ISO (x86 reference)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['linux/**', '.github/workflows/linux-iso.yml']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      BR_TAG: "2024.02.9"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Host packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libncurses-dev unzip bc cpio rsync file wget qemu-system-x86 xorriso genisoimage libelf-dev bison flex
+      - uses: actions/cache@v4
+        with:
+          path: ~/dl
+          key: br-dl-${{ env.BR_TAG }}-${{ hashFiles('linux/buildroot/*') }}
+          restore-keys: br-dl-${{ env.BR_TAG }}-
+      - name: Get Buildroot
+        run: git clone --depth 1 --branch "$BR_TAG" https://gitlab.com/buildroot.org/buildroot.git ~/buildroot
+      - name: Configure
+        run: |
+          cd ~/buildroot
+          mkdir -p configs
+          cp "$GITHUB_WORKSPACE/linux/buildroot/x86_iso_defconfig" configs/nul_x86_iso_defconfig
+          make BR2_EXTERNAL="$GITHUB_WORKSPACE/linux/buildroot" BR2_DL_DIR="$HOME/dl" nul_x86_iso_defconfig
+      - name: Build
+        run: |
+          cd ~/buildroot
+          make BR2_DL_DIR="$HOME/dl" -j"$(nproc)" 2>&1 | tail -n 400
+      - name: Collect ISO
+        run: |
+          mkdir -p out
+          ls -l ~/buildroot/output/images
+          cp ~/buildroot/output/images/rootfs.iso9660 out/linux-x86-test.iso
+          ls -l out
+      - name: Boot test in QEMU (waits for the login prompt)
+        run: |
+          timeout 240 qemu-system-i386 -m 256 -cdrom out/linux-x86-test.iso -boot d -display none -serial file:boot.log -no-reboot || true
+          tail -n 40 boot.log
+          grep -q "login:" boot.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-x86-test-iso
+          path: |
+            out/linux-x86-test.iso
+            boot.log
+      - name: Publish to the test-isos release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view test-isos >/dev/null 2>&1 || gh release create test-isos --prerelease --title "Test ISOs" --notes "ISOs built by GitHub Actions for testing. linux-x86-test.iso is a real x86 Linux reference image, not NUL."
+          gh release upload test-isos out/linux-x86-test.iso --clobber
