@@ -52,8 +52,9 @@ jobs:
       - name: Boot test in QEMU (waits for the login prompt)
         run: |
           timeout 240 qemu-system-i386 -m 256 -cdrom out/linux-x86-test.iso -boot d -display none -serial file:boot.log -no-reboot || true
-          tail -n 40 boot.log
-          grep -q "login:" boot.log || { echo "::error title=no login prompt::$(tail -n 15 boot.log | tr -d '\r' | cut -c1-300 | tr '\n' '|')"; exit 1; }
+          touch boot.log
+          echo "::notice title=boot log tail::$(tail -n 25 boot.log | tr -d '\r' | cut -c1-200 | tr '\n' '|')"
+          grep -q "login:" boot.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
