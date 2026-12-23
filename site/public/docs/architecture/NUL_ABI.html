@@ -1,0 +1,151 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NUL ABI v0.1 (draft): NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../../favicon.ico" sizes="any"><link rel="icon" href="../../favicon-32.png" type="image/png" sizes="32x32"><link rel="icon" href="../../icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../../index.html">Overview</a><a href="../../how-it-works.html">How it works</a><a href="../../architecture.html">Architecture</a><a href="../../soc.html">SoC</a><a href="../../deep-dives.html">Deep dives</a><a href="../../isa.html">ISA</a><a href="../../assembler.html">Assembler</a><a href="../../compiler.html">Compiler</a><a href="../../simulator.html">Simulator</a><a href="../../chip.html">Chip</a><a href="../../quantum.html">Quantum</a><a href="../../os.html">OS</a><a href="../../nulos.html">NUL-OS</a><a href="../../resilience.html">Resilience</a><a href="../../silicon.html">Silicon</a><a href="../../materials.html">Materials</a><a href="../../research.html">Research</a><a href="../../reference.html">Reference</a><a href="../../docs/index.html" aria-current=page>Docs</a><a href="../../contribute.html">Contribute</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../../docs/index.html">All documents</a></p><h1 id="nul-abi-v01-draft">NUL ABI v0.1 (draft)</h1>
+<p>Status: <strong>Specified</strong>, written from what NULCC does today (<code>site/public/assets/nulcc.js</code>) plus the proposal in <code>ABI_AND_MEMORY_MAP.md</code>. It is the first step of the toolchain plan in <code>NUL_PACKAGING.md</code>. Nothing here is a stable interface yet; the items marked <em>open</em> must be decided before an LLVM or GCC back end is written.</p>
+<h2 id="data-types-32-bit-little-endian-ilp32">Data types (32-bit, little-endian, ILP32)</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>C type</th>
+<th>Size and alignment</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>char, short, int, long, pointer</td>
+<td>1, 2, 4, 4, 4 bytes, naturally aligned</td>
+<td><code>char</code> signed by default (<em>open</em>)</td>
+</tr>
+<tr>
+<td>long long</td>
+<td>8 bytes, 4-byte aligned</td>
+<td><strong>not supported by NULCC yet</strong>; a back end would lower it to pairs</td>
+</tr>
+<tr>
+<td>float, double</td>
+<td>4, 8 bytes</td>
+<td><strong>no floating point in NUL-ISA yet</strong>; soft-float library first</td>
+</tr>
+<tr>
+<td>struct, union</td>
+<td>alignment of the largest member</td>
+<td><strong>not supported by NULCC yet</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>Misaligned loads and stores are a simulator error today (<em>open</em>: trap, or support in hardware).</p>
+<h2 id="registers">Registers</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Register</th>
+<th>Role</th>
+<th>Preserved across calls</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>r0</td>
+<td>constant zero</td>
+<td>n/a</td>
+</tr>
+<tr>
+<td>r1 to r4</td>
+<td>arguments, return value (r1; r2 for a second word)</td>
+<td>no</td>
+</tr>
+<tr>
+<td>r5 to r15</td>
+<td>temporaries</td>
+<td>no</td>
+</tr>
+<tr>
+<td>r16 to r23</td>
+<td>saved registers</td>
+<td><strong>yes</strong> (callee)</td>
+</tr>
+<tr>
+<td>r24 to r28</td>
+<td>reserved: assembler/compiler scratch (r24 to r26 spill sources, r27 spill destination, r28 console pointer in the bring-up runtime)</td>
+<td>no</td>
+</tr>
+<tr>
+<td>r29</td>
+<td>saved register</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>r30 (lr)</td>
+<td>return address</td>
+<td>callee saves it if it calls</td>
+</tr>
+<tr>
+<td>r31 (sp)</td>
+<td>stack pointer, grows down, 8-byte aligned at calls</td>
+<td>yes</td>
+</tr>
+</tbody>
+</table></div>
+<p>Open: the proposal in <code>ABI_AND_MEMORY_MAP.md</code> lists r16 to r29 as saved; NULCC uses r24 to r28 as scratch, so a real ABI should either move the scratch registers out of the assembler's reach or shrink the saved set. A back end needs one answer.</p>
+<h2 id="calls">Calls</h2>
+<ul>
+<li>Up to 4 integer arguments in r1 to r4, in order. NULCC rejects more than four; the proposal puts the rest on the stack.</li>
+<li>Direct call: <code>bl label</code> (return address in lr). Indirect call: <code>blr rs</code>. Return: <code>ret</code>.</li>
+<li>Result in r1. A caller assumes r1 to r15 are destroyed by any call.</li>
+</ul>
+<h2 id="stack-frame-as-nulcc-emits-it">Stack frame (as NULCC emits it)</h2>
+<pre><code>higher addresses
+  caller's frame
+  --------------------  &lt;- sp on entry
+  saved lr (only if the function calls)
+  saved registers (r16..r29 actually used)
+  spill slots (4 bytes each)
+  local arrays and address-taken locals
+  --------------------  &lt;- sp after the prologue, 8-byte aligned
+lower addresses
+</code></pre>
+<p>The prologue is <code>addi sp, sp, -N</code> then the stores; the epilogue reverses it. Leaf functions with nothing to save have no frame.</p>
+<h2 id="program-image-and-memory">Program image and memory</h2>
+<ul>
+<li>Programs link at 0x80000000, data at 0x80010000, stack top 0x80030000 (bring-up map; see <code>ABI_AND_MEMORY_MAP.md</code>).</li>
+<li>Entry <code>_start</code> sets sp and calls <code>main</code>; in package mode it is a stub that returns to the caller (NUL-OS).</li>
+<li>System calls (NUL-PRIV): <code>syscall</code> with the number in r1 and one argument in r2, result in r1 (<code>NUL_PRIV.md</code>). Linux would need a larger convention (6 arguments, errno); <em>open</em>.</li>
+</ul>
+<h2 id="object-files-and-linking-not-defined-yet">Object files and linking (not defined yet)</h2>
+<p>There is no object format: the assembler writes a flat image. A real toolchain needs:</p>
+<ol>
+<li>ELF32, little-endian, machine number to be assigned (a private value until then).</li>
+<li>Relocation types, minimum set: 32-bit absolute, <code>movhi</code>/<code>ori</code> pair high and low halves (the <code>la</code>/<code>lal</code> pseudo-instructions), PC-relative branch (<code>b</code>, <code>bl</code>, conditional), <code>Zbi</code> compare-branch immediates.</li>
+<li>Sections <code>.text .rodata .data .bss</code>, symbol table, and a linker script for the bring-up map.</li>
+<li>Thread-local storage, dynamic linking, PIC: <strong>not defined</strong>; no-MMU Linux needs FDPIC or fixed addresses first.</li>
+</ol>
+<h2 id="evidence">Evidence</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Claim</th>
+<th>Label</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Register use, calls and frame layout above match NULCC output</td>
+<td>Implemented, tested by <code>tools/test_nulcc.py</code> against gcc and the RTL</td>
+</tr>
+<tr>
+<td>Everything under "Object files and linking"</td>
+<td>Specified, not built</td>
+</tr>
+<tr>
+<td>Any back end for LLVM or GCC</td>
+<td>not started</td>
+</tr>
+</tbody>
+</table></div></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../verification.html">verification page</a>.</div>
+<div><a href="../../verification.html">Verification</a><br><a href="../../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>
