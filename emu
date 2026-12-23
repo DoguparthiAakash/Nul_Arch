@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""emu - download and run the NUL architecture emulator (NUL-ISA reference simulator).
+
+  emu fetch                  download the latest test ISOs from GitHub releases into ~/.nul-emu/isos
+  emu run prog.c|prog.nul    compile/assemble and run a program, print its output and instruction count
+  emu run nul-os.iso         boot a NUL-OS ISO and give you its shell (type commands; 'halt' exits)
+  emu probe any.iso          say whether an ISO can run on NUL, and if not, what it needs
+  emu update                 refresh the emulator from GitHub
+
+Honest scope: this runs NUL-ISA code on the reference simulator. Linux, Windows, BSD and other
+operating systems built for x86/ARM/RISC-V cannot run on it until they are ported to NUL-ISA;
+`emu probe` tells you what such an image is and why. Needs Python 3.8+; Node.js for .c files;
+`pip install pycdlib` for ISOs.
+"""
+import io, json, os, struct, subprocess, sys, tarfile, tempfile, urllib.request
+
+REPO = "DoguparthiAakash/Nul_Arch"
+HOME = os.path.expanduser("~/.nul-emu")
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def src_root():
+    """The repo checkout next to this script, else a downloaded copy in ~/.nul-emu/src."""
+    if os.path.exists(os.path.join(HERE, "isa", "nulisa.py")): return HERE
+    d = os.path.join(HOME, "src")
+    if not os.path.exists(os.path.join(d, "isa", "nulisa.py")): update()
+    return d
+
+
+def update():
+    print("downloading the NUL emulator from GitHub ...", file=sys.stderr)
+    data = urllib.request.urlopen(f"https://codeload.github.com/{REPO}/tar.gz/refs/heads/main", timeout=60).read()
+    dest = os.path.join(HOME, "src"); os.makedirs(HOME, exist_ok=True)
+    tmp = tempfile.mkdtemp(dir=HOME)
+    with tarfile.open(fileobj=io.BytesIO(data)) as t:
+        for m in t.getmembers():                      # keep only the parts the emulator needs
+            top = m.name.split("/", 1)[-1]
+            if top.split("/")[0] in ("isa", "tools", "os", "iso", "site") and (top.startswith(("isa/", "tools/", "os/", "iso/")) or top.startswith("site/public/assets/nulcc.js")):
+                m.name = top; t.extract(m, tmp)
+    import shutil; shutil.rmtree(dest, ignore_errors=True); shutil.move(tmp, dest); print("updated:", dest, file=sys.stderr)
+
+
+def need_pycdlib():
+    try: import pycdlib; return pycdlib
+    except ImportError: sys.exit("ISO support needs pycdlib:  pip install pycdlib")
+
+
+def fetch():
+    api = f"https://api.github.com/repos/{REPO}/releases/tags/test-isos"
+    try: rel = json.load(urllib.request.urlopen(api, timeout=30))
+    except Exception as e: sys.exit(f"no 'test-isos' release yet ({e}). The bundled iso/nul-os-0.1.iso is in the repository.")
+    out = os.path.join(HOME, "isos"); os.makedirs(out, exist_ok=True)
+    for a in rel.get("assets", []):
+        p = os.path.join(out, a["name"]); print("downloading", a["name"], a["size"], "bytes"); open(p, "wb").write(urllib.request.urlopen(a["browser_download_url"], timeout=300).read())
+    print("saved in", out)
+
+
+def probe(path):
+    if not os.path.isfile(path): sys.exit(f"no such file: {path}")
+    b = open(path, "rb").read(); n = len(b)
+    print(f"{path}: {n} bytes")
+    if b[0x8001:0x8006] != b"CD001": print("  not an ISO 9660 image"); return 1
+    try:
+        pycdlib = need_pycdlib(); iso = pycdlib.PyCdlib(); iso.open(path); names = [c.file_identifier().decode() for c in iso.list_children(iso_path="/")]
+        if "BOOT" in names:
+            iso2 = [c.file_identifier().decode() for c in iso.list_children(iso_path="/BOOT")]
+            if any(x.startswith("NUL.IMG") for x in iso2): print("  NUL-OS image (NUL-ISA). It can run here:  emu run", path); return 0
+        iso.close()
+    except SystemExit: raise
+    except Exception: pass
+    plat = None                                                             # El Torito: boot record at sector 17 points to the boot catalog; byte 1 of the catalog is the platform id
+    if b[0x8800 + 7:0x8800 + 30] == b"EL TORITO SPECIFICATION":
+        lba = struct.unpack("<I", b[0x8800 + 0x47:0x8800 + 0x4B])[0]
+        if lba * 2048 + 2 <= n: plat = b[lba * 2048 + 1]
+    kind = {0: "x86 BIOS (machine code for x86)", 1: "PowerPC", 2: "Mac", 0xEF: "UEFI (x86-64 or ARM, built for that CPU)"}.get(plat, "unknown or not bootable")
+    print(f"  bootable image for: {kind}")
+    print("  It contains machine code for another CPU. NUL-ISA cannot execute it, and an emulator cannot change that.")
+    print("  To run this operating system on NUL it must be rebuilt from source for NUL-ISA. Missing today:")
+    print("    1. the NUL ABI / ELF format (draft: docs/architecture/NUL_ABI.md)")
+    print("    2. an LLVM or GCC back end   3. a C library (musl)   4. a Linux arch/nul port   (docs/architecture/NUL_LINUX_PORT.md)")
+    print("  To run it as x86 anyway, use the /os page (v86) or QEMU; that is not NUL.")
+    return 2
+
+
+def run_prog(path):
+    root = src_root(); sys.path.insert(0, root + "/isa"); import nulasm, nulisa as N
+    text = open(path).read()
+    if path.endswith(".c"):
+        out = tempfile.mktemp(suffix=".s")
+        r = subprocess.run(["node", root + "/tools/nulcc_cli.js", path, out, "--O1"], capture_output=True, text=True)
+        if r.returncode: sys.exit(r.stderr.strip() or "compile failed (is Node.js installed?)")
+        text = open(out).read()
+    pr = nulasm.assemble(text, os.path.basename(path)); c = N.Core(pr.words, pr.data)
+    try: c.run(50_000_000)
+    except AssertionError: print("stopped: instruction limit reached", file=sys.stderr)
+    o = 0x80038000 - N.BASE; cnt = max(0, (c.r[28] - 0x80038000) // 4)      # print() appends ints from 0x80038000; r28 is the write pointer
+    vals = [int.from_bytes(c.mem[o + 4 * i:o + 4 + 4 * i], "little", signed=True) for i in range(min(cnt, 500))]
+    if vals: print("output:", *vals)
+    print(f"{c.n} instructions retired, {c.traps} traps, return r1 = {c.r[1]}")
+
+
+def run_iso(path):
+    root = src_root(); sys.path.insert(0, root + "/tools"); sys.path.insert(0, root + "/isa"); need_pycdlib()
+    if probe_quiet(path): sys.exit(f"{path} is not a NUL-OS image. Try: emu probe {path}")
+    import run_nul_os as R
+    files = R.read_iso(path); c = R.boot(files); t = R.Terminal(c); interactive = sys.stdin.isatty()
+    print(f"booting {os.path.basename(path)} on the NUL-ISA simulator (type 'help'; 'halt' exits)")
+    while True:
+        while not c.halted and not t.idle() and c.n < 200_000_000: c.step()
+        sys.stdout.write(t.read()); sys.stdout.flush()
+        if c.halted: break
+        try: line = input() if interactive else sys.stdin.readline()
+        except EOFError: break
+        if not interactive and not line: break
+        t.type(line.rstrip("\n") + "\r")
+    print(f"\n[{c.n} instructions retired]")
+
+
+def probe_quiet(path):
+    b = open(path, "rb").read(0x20000); return 0 if (b[0x8001:0x8006] == b"CD001" and b"NUL.IMG" in open(path, "rb").read()) else 1
+
+
+def main(a):
+    if len(a) < 2 or a[1] in ("-h", "--help", "help"): print(__doc__); return
+    cmd = a[1]
+    if cmd == "fetch": fetch()
+    elif cmd == "update": update()
+    elif cmd == "probe" and len(a) > 2: sys.exit(probe(a[2]))
+    elif cmd == "run" and len(a) > 2: (run_iso if a[2].endswith((".iso", ".ISO")) else run_prog)(a[2])
+    else: print(__doc__)
+
+
+if __name__ == "__main__": main(sys.argv)

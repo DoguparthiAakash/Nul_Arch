@@ -193,3 +193,8 @@ Fabricated, Measured. Nothing here is Fabricated or Measured.
 - `.github/workflows/linux-iso.yml` builds a real 32-bit x86 Linux live ISO with Buildroot (`linux/buildroot/`), boot-tests it in QEMU, uploads it as an artifact and to the `test-isos` release. x86 reference image, **not NUL**. Not yet run when written.
 - `docs/architecture/NUL_ABI.md`: ABI v0.1 written from what NULCC does, with open items for an LLVM/GCC back end.
 - `docs-site` workflow was failing (the build needs Playwright for PDFs); it now builds with `--no-pdf`.
+
+## 2026-12-23 `emu` command
+
+- `emu` (repo root, one Python file): `emu fetch` (test ISOs from the `test-isos` release), `emu run prog.c|prog.nul` (compile/assemble and run on the reference simulator), `emu run nul-os.iso` (interactive NUL-OS shell), `emu probe any.iso` (says what an ISO is and, for x86/UEFI images, that it cannot run on NUL until ported and what is missing), `emu update`. Outside a checkout it downloads the sources from GitHub into `~/.nul-emu`. Install: `curl -fsSLO https://raw.githubusercontent.com/DoguparthiAakash/Nul_Arch/main/emu && python3 emu help`.
+- Tested here: C program, NUL-OS session over a pipe, probe of a NUL-OS ISO and of a synthetic x86 El Torito image. `fetch` and `update` untested (need the network from your machine).
