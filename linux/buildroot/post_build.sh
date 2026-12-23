@@ -1,3 +1,6 @@
 #!/bin/sh
-# add a serial login as well as the screen one, so the CI boot test and v86's serial port can see it
-grep -q ttyS0 "$TARGET_DIR/etc/inittab" || echo 'ttyS0::respawn:/sbin/getty -L ttyS0 115200 vt100' >> "$TARGET_DIR/etc/inittab"
+# Add a login prompt on the screen (tty1, for v86 and VGA) next to the serial one set by the defconfig.
+set -e
+grep -q '^tty1::' "$TARGET_DIR/etc/inittab" || \
+  sed -i '/^# now run any rc scripts/i tty1::respawn:/sbin/getty -L tty1 0 vt100 # NUL screen login' "$TARGET_DIR/etc/inittab"
+grep -n 'getty' "$TARGET_DIR/etc/inittab"

@@ -63,9 +63,9 @@ jobs:
             out/linux-x86-test.iso
             boot.log
       - name: Publish to the test-isos release
-        if: github.ref == 'refs/heads/main'
+        if: always() && github.ref == 'refs/heads/main' && hashFiles('out/linux-x86-test.iso') != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view test-isos >/dev/null 2>&1 || gh release create test-isos --prerelease --title "Test ISOs" --notes "ISOs built by GitHub Actions for testing. linux-x86-test.iso is a real x86 Linux reference image, not NUL."
-          gh release upload test-isos out/linux-x86-test.iso --clobber
+          gh release upload test-isos out/linux-x86-test.iso boot.log --clobber
