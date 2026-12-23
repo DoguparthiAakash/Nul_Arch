@@ -34,7 +34,12 @@ jobs:
       - name: Build
         run: |
           cd ~/buildroot
-          make BR2_DL_DIR="$HOME/dl" -j"$(nproc)" 2>&1 | tail -n 400
+          set -o pipefail
+          if ! make BR2_DL_DIR="$HOME/dl" -j"$(nproc)" > "$HOME/build.log" 2>&1; then
+            echo "::error title=buildroot failed::$(grep -n -i -E 'error|\*\*\*' "$HOME/build.log" | head -n 12 | cut -c1-300 | tr '\n' '|')"
+            echo "::error title=buildroot tail::$(tail -n 15 "$HOME/build.log" | cut -c1-300 | tr '\n' '|')"
+            exit 1
+          fi
       - name: Collect ISO
         run: |
           mkdir -p out
@@ -45,7 +50,7 @@ jobs:
         run: |
           timeout 240 qemu-system-i386 -m 256 -cdrom out/linux-x86-test.iso -boot d -display none -serial file:boot.log -no-reboot || true
           tail -n 40 boot.log
-          grep -q "login:" boot.log
+          grep -q "login:" boot.log || { echo "::error title=no login prompt::$(tail -n 15 boot.log | tr -d '\r' | cut -c1-300 | tr '\n' '|')"; exit 1; }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
