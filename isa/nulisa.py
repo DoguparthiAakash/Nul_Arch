@@ -30,6 +30,11 @@ ISA["jr"] = ("JR", 0x2A, 0); ISA["blr"] = ("JR", 0x2B, 0)
 for i, m in enumerate("beqi bnei blti bgei bltui bgeui".split()): ISA[m] = ("BI", 0x30 + i, 0)   # extension Zbi: compare with an 8-bit immediate and branch
 ISA["loop0"] = ("CB", 0x2C, 0); ISA["loop1"] = ("CB", 0x2D, 0)   # zero-overhead hardware loops (outer, inner)
 ISA["hlt"] = ("SYS", 0x3F, 0)
+# NUL-PRIV level 1 (extension Zpriv): control registers, system call, trap return. See docs/architecture/NUL_PRIV.md
+ISA["csrr"] = ("CSRR", 0x36, 0); ISA["csrw"] = ("CSRW", 0x37, 0); ISA["syscall"] = ("SYS", 0x38, 0); ISA["eret"] = ("SYS", 0x39, 0)
+CSR = {"status": 0, "cause": 1, "epc": 2, "tvec": 3, "scratch": 4, "time": 5, "timecmp": 6}
+ST_IE, ST_PIE, ST_K, ST_PK = 1, 2, 4, 8
+CAUSE_TIMER, CAUSE_SYSCALL, CAUSE_ILLEGAL = 0x80000001, 1, 2
 BY_KEY = {(f if f in ("R", "RV", "R4", "U") else None, op, fn if f in ("R", "RV", "R4", "U") else 0): m
           for m, (f, op, fn) in ISA.items()}
 ST = {"lsl": 0, "lsr": 1, "asr": 2, "ror": 3}
@@ -94,6 +99,8 @@ def expand(mn, ops, ln):
     if f == "BF":
         lsb, w = num(ops[2]), num(ops[3]); assert w >= 1 and lsb + w <= 32
         return [I(mn, rd=reg(ops[0]), rs1=reg(ops[1]), lsb=lsb, w=w)]
+    if f == "I" and ops[2].startswith("@"): return [I(mn, rd=reg(ops[0]), rs1=reg(ops[1]), imm=0, lab=ops[2][1:])]       # @hi:label / @lo:label, patched after layout
+    if f == "MOVHI" and ops[1].startswith("@"): return [I(mn, rd=reg(ops[0]), imm=0, lab=ops[1][1:])]
     if f == "I": return [I(mn, rd=reg(ops[0]), rs1=reg(ops[1]), imm=chk_imm(mn, num(ops[2])))]
     if f == "MOVHI": return [I(mn, rd=reg(ops[0]), imm=num(ops[1]) & 0xFFFF)]
     if f in ("LD", "ST"):
@@ -115,6 +122,13 @@ def expand(mn, ops, ln):
     if f == "J": return [I(mn, target=ops[0])]
     if f == "JR": return [I(mn, rs1=reg(ops[0]))]
     if f == "SYS": return [I(mn)]
+    if f == "CSRR": return [I(mn, rd=reg(ops[0]), imm=csrnum(ops[1]))]
+    if f == "CSRW": return [I(mn, rs1=reg(ops[1]), imm=csrnum(ops[0]))]
+
+
+def csrnum(t):
+    t = t.strip().lower(); v = CSR[t] if t in CSR else num(t)
+    assert 0 <= v < 7, f"unknown control register {t}"; return v
 
 
 def chk_imm(mn, v):
@@ -137,6 +151,8 @@ def encode(it, pc, labels):
     elif f == "BF": w |= it["rd"] << 21 | it["rs1"] << 16 | (it["w"] - 1) << 5 | it["lsb"]
     elif f in ("I", "LD", "ST", "LDP", "STP"): w |= it["rd"] << 21 | it["rs1"] << 16 | (it["imm"] & 0xFFFF)
     elif f == "MOVHI": w |= it["rd"] << 21 | it["imm"]
+    elif f == "CSRR": w |= it["rd"] << 21 | it["imm"]
+    elif f == "CSRW": w |= it["rs1"] << 16 | it["imm"]
     elif f in ("LDX", "STX"): w |= it["rd"] << 21 | it["rs1"] << 16 | it["rs2"] << 11 | it["sh"] << 4
     elif f == "B": w |= it["rs1"] << 21 | it["rs2"] << 16 | off(16)
     elif f == "CB": w |= it["rs1"] << 21 | off(16)
@@ -208,6 +224,7 @@ class Core:
         self.r = [0] * 32; self.pc = BASE; self.n = 0; self.halted = False
         self.hist = {}; self.taken = 0; self.loops = [None, None]; self.loop_jumps = 0
         self.prog_end = BASE + 4 * len(words)
+        self.csr = dict(status=ST_K, cause=0, epc=0, tvec=0, scratch=0, timecmp=M32); self.traps = 0
 
     def ld(self, a, size, signed):
         o = a - BASE; assert 0 <= o <= RAM_SIZE - size and a % size == 0, f"bad access {a:#x}"
@@ -219,7 +236,15 @@ class Core:
         assert not (o < 4 * ((self.prog_end - BASE) // 4)), "store into code"
         self.mem[o:o + size] = (v & ((1 << 8 * size) - 1)).to_bytes(size, "little")
 
+    def trap(self, cause, epc):
+        c = self.csr; c["epc"] = epc; c["cause"] = cause; st = c["status"]
+        st = (st & ~(ST_IE | ST_PIE | ST_PK)) | (ST_PIE if st & ST_IE else 0) | (ST_PK if st & ST_K else 0) | ST_K
+        c["status"] = st; self.pc = c["tvec"]; self.traps += 1
+
     def step(self):
+        c = self.csr
+        if c["status"] & ST_IE and (self.n & M32) >= c["timecmp"] and self.loops == [None, None]:
+            self.trap(CAUSE_TIMER, self.pc); return          # asynchronous: taken between instructions, not retired
         w = self.ld(self.pc, 4, False); d = decode(w); mn = d["mn"]; R = self.r
         rd, a, b = d["rd"], R[d["rs1"]], R[d["rs2"]]; nxt = (self.pc + 4) & M32; wr = None
         if mn in ("add", "sub", "and", "or", "xor", "andn", "orn", "slt", "sltu", "mul", "udiv", "sdiv", "urem", "srem"):
@@ -282,6 +307,24 @@ class Core:
             if cnt == 0: nxt = end
             else: self.loops[int(mn[-1])] = [cnt, self.pc + 4, end]
         elif mn == "hlt": self.halted = True
+        elif mn in ("csrr", "csrw", "eret", "syscall"):
+            k = bool(c["status"] & ST_K)
+            if mn == "syscall":
+                assert self.loops == [None, None], "syscall inside a hardware loop is reserved"
+                self.trap(CAUSE_SYSCALL, nxt); nxt = self.pc
+            elif not k or (mn == "eret" and False) or (mn in ("csrr", "csrw") and d["imm"] > 6):
+                self.trap(CAUSE_ILLEGAL, self.pc); nxt = self.pc          # user mode or unknown register: illegal instruction
+            elif mn == "eret":
+                st = c["status"]; nxt = c["epc"]
+                st = (st & ~(ST_IE | ST_PIE | ST_K | ST_PK)) | (ST_IE if st & ST_PIE else 0) | ST_PIE | (ST_K if st & ST_PK else 0)
+                c["status"] = st
+            elif mn == "csrr":
+                name = ("status", "cause", "epc", "tvec", "scratch", "time", "timecmp")[d["imm"]]
+                wr = (self.n & M32) if name == "time" else c[name]
+            else:
+                name = ("status", "cause", "epc", "tvec", "scratch", "time", "timecmp")[d["imm"]]
+                if name == "status": c[name] = R[d["rs1"]] & 15
+                elif name != "time": c[name] = R[d["rs1"]]
         if wr is not None and rd: R[rd] = wr & M32
         for sl in (1, 0):                     # innermost loop first; a loop-back costs no instruction
             lp = self.loops[sl]
@@ -289,7 +332,7 @@ class Core:
                 if lp[0] > 1: lp[0] -= 1; nxt = lp[1]; self.loop_jumps += 1; break
                 self.loops[sl] = None
         self.hist[mn] = self.hist.get(mn, 0) + 1
-        R[0] = 0; self.pc = nxt; self.n += 1
+        R[0] = 0; self.pc = nxt & M32; self.n += 1
 
     def run(self, limit=5_000_000):
         while not self.halted and self.n < limit: self.step()

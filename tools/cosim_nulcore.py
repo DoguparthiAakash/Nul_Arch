@@ -130,6 +130,10 @@ def nulasm_assemble(text):
 
 # ------------------------------------------------------------------ mutants (each must make some test fail)
 MUTANTS = [
+    ("timer ignores IE", "wire irq        = c_status[0] &&", "wire irq        = 1'b1 &&"),
+    ("eret does not restore mode", "c_status <= {1'b0, c_status[3], 1'b1, c_status[1]};", "c_status <= {1'b0, c_status[2], 1'b1, c_status[1]};"),
+    ("syscall saves its own address", "c_epc <= pc + 4; c_cause <= 32'd1;", "c_epc <= pc; c_cause <= 32'd1;"),
+    ("user mode may use control registers", "wire priv_ill   = is_priv_op && (!c_status[2] || csr_bad);", "wire priv_ill   = is_priv_op && (csr_bad);"),
     ("loop count off by one", "if (n_lc1 > 1) begin", "if (n_lc1 > 2) begin"),
     ("outer loop not checked after inner finishes", "if (!jumped && n_lv0", "if (1'b0 && n_lv0"),
     ("clz counts from wrong end", "clz_v = 31 - i;", "clz_v = 30 - i;"),
@@ -176,7 +180,7 @@ def main():
     print(f"  random programs: {good}/{a.random - skipped} identical ({skipped} skipped: reference simulator rejected them)")
     if not a.no_mutants:
         src = RTL.read_text(); caught = 0
-        tests = [(nm, w, d) for nm, w, d in progs if nm in ("loops_nested", "dot_hw", "bits", "calls", "fib", "bsort", "bytesum")] + [(f"r{k}", w, dat) for k, (w, dat) in enumerate(rnd[:25])]
+        tests = [(nm, w, d) for nm, w, d in progs if nm in ("loops_nested", "dot_hw", "bits", "calls", "fib", "bsort", "bytesum", "priv_timer", "priv_illegal")] + [(f"r{k}", w, dat) for k, (w, dat) in enumerate(rnd[:25])]
         for desc, old, new in MUTANTS:
             if src.count(old) != 1: print(f"  mutant '{desc}': pattern not found exactly once"); fails += 1; continue
             mv = build(src.replace(old, new), "mut")

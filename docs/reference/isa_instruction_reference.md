@@ -1425,6 +1425,88 @@ stop the simulator
 
 Simulation only. The privileged architecture will replace it with a defined halt or wait operation.
 
+## Privileged (extension Zpriv, Unratified)
+
+### csrr
+
+Status: **Unratified**  ·  Format: CSR read  ·  Opcode: `0x36`
+
+```
+csrr rd, csr
+```
+
+Encoding: `op rd[25:21] csr[15:0]`
+
+Example: `csrr r1, status` assembles to `0xD8200000`.
+
+Operation:
+
+```
+rd = control register csr
+```
+
+Kernel mode only; in user mode it traps with cause 2. csr is a name or a number 0 to 6. See NUL-PRIV.
+
+### csrw
+
+Status: **Unratified**  ·  Format: CSR write  ·  Opcode: `0x37`
+
+```
+csrw csr, rs
+```
+
+Encoding: `op rs[20:16] csr[15:0]`
+
+Example: `csrw tvec, r1` assembles to `0xDC010003`.
+
+Operation:
+
+```
+control register csr = rs
+```
+
+Kernel mode only. Writes to `time` are ignored; `status` keeps only its four low bits.
+
+### syscall
+
+Status: **Unratified**  ·  Format: SYS  ·  Opcode: `0x38`
+
+```
+syscall
+```
+
+Encoding: `op`
+
+Example: `syscall` assembles to `0xE0000000`.
+
+Operation:
+
+```
+epc = pc + 4; cause = 1; enter kernel mode; pc = tvec
+```
+
+Enters the trap handler. Reserved inside a hardware loop body.
+
+### eret
+
+Status: **Unratified**  ·  Format: SYS  ·  Opcode: `0x39`
+
+```
+eret
+```
+
+Encoding: `op`
+
+Example: `eret` assembles to `0xE4000000`.
+
+Operation:
+
+```
+pc = epc; IE = PIE; PIE = 1; kernel mode = previous mode
+```
+
+Kernel mode only; in user mode it traps with cause 2.
+
 ## Hardware loop semantics (loop0, loop1) — Unratified
 
 `loopN rs, end` runs the code from the next instruction up to, but not including, `end` a number of times given by `rs` at the moment `loopN` executes.

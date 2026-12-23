@@ -24,4 +24,15 @@ $("bench").onclick = () => {
   const t0 = performance.now(); c.run(50e6); const s = (performance.now() - t0) / 1000;
   $("bstats").innerHTML = `<div>Program<b>fib(24) from C</b></div><div>NUL instructions<b>${c.n.toLocaleString()}</b></div><div>Wall time here<b>${(s * 1000).toFixed(0)} ms</b></div><div>Simulated speed<b>${(c.n / s / 1e6).toFixed(1)} million/s</b></div><div>Result r1 (expect 46368)<b>${c.r[1]}</b></div>`;
 };
+$("kern").onclick = async () => {
+  const src = await (await fetch("assets/kernel_rr.nul")).text(), N = window.NUL, a = N.assemble(src), c = new N.Core(a.words, a.data);
+  const t0 = performance.now(); c.run(5e6); const ms = performance.now() - t0, B = N.BASE;
+  const w = x => { const o = x - B; return (c.mem[o] | c.mem[o + 1] << 8 | c.mem[o + 2] << 16 | c.mem[o + 3] << 24) >>> 0; };
+  const end = w(0x80010000 + 12), n = (end - 0x80038000) / 4, out = []; for (let i = 0; i < n; i++) out.push(w(0x80038000 + 4 * i));
+  const rep = out.slice(-7), tasks = rep.slice(0, 3), sum = tasks[0] + tasks[1] + tasks[2], kern = c.n - sum;
+  $("kstats").innerHTML = `<div>Instructions in total<b>${c.n.toLocaleString()}</b></div><div>Context switches<b>${rep[6]}</b></div><div>Timer interrupts and system calls<b>${c.traps}</b></div><div>Kernel share<b>${(100 * kern / c.n).toFixed(1)}%</b></div>`;
+  const names = ["task 0 (sum of 1..1500)", "task 1 (squares, prints)", "task 2 (recurrence, yields)", "kernel"], vals = [...tasks, kern];
+  $("kbars").innerHTML = vals.map((v, i) => `<div style="display:grid;grid-template-columns:14em minmax(0,1fr) 9em;gap:8px;align-items:center;font:12px 'IBM Plex Mono',monospace;margin:2px 0"><span>${names[i]}</span><i style="display:block;height:10px;background:var(--blue,#003AAB);width:${Math.max(1, 100 * v / c.n)}%"></i><span>${v.toLocaleString()} (${(100 * v / c.n).toFixed(1)}%)</span></div>`).join("");
+  $("kout").textContent = "Console: " + out.slice(0, -7).join(", ") + "\nTask results: " + rep.slice(3, 6).join(", ") + "   (expected 1125750, 21413400, 16381)\nSimulated in " + ms.toFixed(0) + " ms on this device.";
+};
 })();

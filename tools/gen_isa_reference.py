@@ -78,15 +78,20 @@ d("Hardware loops (Unratified extension Zlp)", "loop0", "loop0 rs, end_label", "
 d("Hardware loops (Unratified extension Zlp)", "loop1", "loop1 rs, end_label", "loop1 r1, lbl", "see loop semantics below", "Inner loop slot. Checked before slot 0 when both end at the same place.")
 d("System", "hlt", "hlt", "hlt", "stop the simulator", "Simulation only. The privileged architecture will replace it with a defined halt or wait operation.")
 
+P = "Privileged (extension Zpriv, Unratified)"
+d(P, "csrr", "csrr rd, csr", "csrr r1, status", "rd = control register csr", "Kernel mode only; in user mode it traps with cause 2. csr is a name or a number 0 to 6. See NUL-PRIV.")
+d(P, "csrw", "csrw csr, rs", "csrw tvec, r1", "control register csr = rs", "Kernel mode only. Writes to `time` are ignored; `status` keeps only its four low bits.")
+d(P, "syscall", "syscall", "syscall", "epc = pc + 4; cause = 1; enter kernel mode; pc = tvec", "Enters the trap handler. Reserved inside a hardware loop body.")
+d(P, "eret", "eret", "eret", "pc = epc; IE = PIE; PIE = 1; kernel mode = previous mode", "Kernel mode only; in user mode it traps with cause 2.")
 missing = [m for m in N.ISA if m not in D]; extra = [m for m in D if m not in N.ISA]
 assert not missing and not extra, (missing, extra)
-UNR = {"loop0", "loop1", "udiv", "sdiv", "urem", "srem", "beqi", "bnei", "blti", "bgei", "bltui", "bgeui"}
+UNR = {"csrr", "csrw", "syscall", "eret", "loop0", "loop1", "udiv", "sdiv", "urem", "srem", "beqi", "bnei", "blti", "bgei", "bltui", "bgeui"}
 FMT = {"R": "R", "RV": "R (variable shift)", "R4": "R4", "U": "U", "BF": "BF", "I": "I", "MOVHI": "I (rs1 unused)", "LD": "I", "ST": "I (rd is the source)", "LDX": "X", "STX": "X (rd is the source)",
-       "LDP": "I", "STP": "I (rd is the source)", "B": "B", "CB": "CB", "BI": "BI", "J": "J", "JR": "JR", "SYS": "SYS"}
+       "LDP": "I", "STP": "I (rd is the source)", "B": "B", "CB": "CB", "BI": "BI", "J": "J", "JR": "JR", "SYS": "SYS", "CSRR": "CSR read", "CSRW": "CSR write"}
 FIELDS = {"R": "op[31:26] rd[25:21] rs1[20:16] rs2[15:11] st[10:9] sh[8:4] fn[3:0]", "RV": "op rd rs1 rs2 fn[1:0]", "R4": "op rd rs1 rs2 rc[10:6] fn[5:0]",
   "U": "op rd rs1 fn[3:0]", "BF": "op rd rs1 width-1[9:5] lsb[4:0]", "I": "op rd rs1 imm16[15:0]", "MOVHI": "op rd imm16[15:0]", "LD": "op rd rs1 imm16", "ST": "op rd rs1 imm16",
   "LDX": "op rd rs1 rs2 sh[8:4]", "STX": "op rd rs1 rs2 sh[8:4]", "LDP": "op rd rs1 imm16", "STP": "op rd rs1 imm16", "B": "op rA[25:21] rB[20:16] off16[15:0]", "CB": "op rs[25:21] off16[15:0]", "BI": "op rs[25:21] imm8[20:13] off13[12:0]",
-  "J": "op off26[25:0]", "JR": "op rs[20:16]", "SYS": "op"}
+  "J": "op off26[25:0]", "JR": "op rs[20:16]", "SYS": "op", "CSRR": "op rd[25:21] csr[15:0]", "CSRW": "op rs[20:16] csr[15:0]"}
 
 def check(mn, ex):
     """assemble ex with the real assembler and confirm what the manual prints about opcode and function."""

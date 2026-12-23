@@ -1,5 +1,6 @@
 // NUL-N1: first NUL-ISA v0.1 core in RTL. All 59 instructions, two zero-overhead hardware loops (loop0/loop1).
-// Single-cycle, in-order, one instruction per clock, no pipeline, no caches, no interrupts.
+// Single-cycle, in-order, one instruction per clock, no pipeline, no caches. NUL-PRIV level 1 (Zpriv): kernel/user mode, control
+// registers, syscall, eret and one timer interrupt (docs/architecture/NUL_PRIV.md).
 // Memory interface: combinational instruction read and word-aligned combinational data read (as in rtl/nulmini.v),
 // byte strobes on writes. Purpose: be the golden RTL for NUL-ISA (checked against isa/nulisa.py by tools/cosim_nulcore.py).
 // Not a speed or power claim: a one-cycle 32-bit multiply and four-way dot product make this a slow-clock, area-first baseline.
@@ -20,6 +21,10 @@ module nulcore (
     output reg [31:0] loopbacks      // loop-backs taken by the hardware loop controller (no instruction fetched for them)
 );
     parameter RESET_PC = 32'h8000_0000;
+
+    // ---------------------------------------------------------------- NUL-PRIV control registers
+    reg [3:0]  c_status;                       // [0] IE  [1] PIE  [2] kernel mode  [3] previous mode kernel
+    reg [31:0] c_cause, c_epc, c_tvec, c_scratch, c_timecmp;
 
     reg [31:0] pc;
     reg [31:0] rf [0:31];
@@ -168,15 +173,23 @@ module nulcore (
             6'h10, 6'h11, 6'h12, 6'h13, 6'h14, 6'h18, 6'h1A: begin wr_en = 1; wr = ld_v; end
             6'h15, 6'h16, 6'h17, 6'h19, 6'h1B: ;
             6'h20, 6'h21, 6'h22, 6'h23, 6'h24, 6'h25, 6'h26, 6'h27, 6'h28, 6'h2A, 6'h2C, 6'h2D, 6'h3F: ;
+            6'h36: begin wr_en = 1; wr = csr_rd; end          // csrr
+            6'h37, 6'h38, 6'h39: ;                            // csrw, syscall, eret
             6'h30, 6'h31, 6'h32, 6'h33, 6'h34, 6'h35: ;
             6'h29: begin wr_en = 1; wr = pc + 4; end        // bl (written to r30 below)
             6'h2B: begin wr_en = 1; wr = pc + 4; end        // blr
             default: illegal = 1;
         endcase
     end
+    wire is_priv_op = (op == 6'h36) || (op == 6'h37) || (op == 6'h39);
+    wire csr_bad    = (op == 6'h36 || op == 6'h37) && (imm[15:3] != 0 || imm[2:0] == 3'd7);
+    wire priv_ill   = is_priv_op && (!c_status[2] || csr_bad);      // user mode or unknown register: illegal-instruction trap
+    wire is_sysc    = (op == 6'h38);
+    wire irq        = c_status[0] && (retired >= c_timecmp) && !lv0 && !lv1;
+    wire arch_trap  = irq || priv_ill || is_sysc;
     wire is_link = (op == 6'h29) || (op == 6'h2B);
     wire [4:0] waddr = is_link ? 5'd30 : fd;
-    wire we_main = wr_en && (waddr != 0) && !halted && !rst;
+    wire we_main = wr_en && (waddr != 0) && !halted && !rst && !arch_trap;
     // post-increment base update (lwp / swp)
     wire [31:0] base_new = ra + simm;
     wire we_base = (is_lwp | is_swp) && (fs1 != 0) && !halted && !rst;
@@ -213,9 +226,19 @@ module nulcore (
     wire is_loop = (op == 6'h2C) || (op == 6'h2D);
     wire is_cbr  = (op >= 6'h20 && op <= 6'h27);
 
+    reg [31:0] csr_rd;
+    always @* begin
+        case (imm[2:0])
+            3'd0: csr_rd = {28'b0, c_status};  3'd1: csr_rd = c_cause;  3'd2: csr_rd = c_epc;  3'd3: csr_rd = c_tvec;
+            3'd4: csr_rd = c_scratch;          3'd5: csr_rd = retired;  default: csr_rd = c_timecmp;
+        endcase
+    end
     reg [31:0] nxt;
     always @* begin
         nxt = pc + 4;
+        if (priv_ill) nxt = c_tvec;
+        else if (is_sysc) nxt = c_tvec;
+        else if (op == 6'h39) nxt = c_epc;
         if (is_cbr && taken) nxt = pc + boff;
         else if (is_bi && bi_taken) nxt = pc + bioff;
         else if (op == 6'h28 || op == 6'h29) nxt = pc + joff;
@@ -249,10 +272,21 @@ module nulcore (
         if (rst) begin
             pc <= RESET_PC; halted <= 0; trap <= 0; retired <= 0; loopbacks <= 0;
             lv0 <= 0; lv1 <= 0; lc0 <= 0; lc1 <= 0; ls0 <= 0; ls1 <= 0; le0 <= 0; le1 <= 0;
+            c_status <= 4'b0100; c_cause <= 0; c_epc <= 0; c_tvec <= 0; c_scratch <= 0; c_timecmp <= 32'hFFFF_FFFF;
+        end else if (!halted && irq) begin
+            c_epc <= pc; c_cause <= 32'h8000_0001; c_status <= {c_status[2], 1'b1, c_status[0], 1'b0} | 4'b0100;   // PK=K, K=1, PIE=IE, IE=0
+            pc <= c_tvec;
         end else if (!halted) begin
             if (we_base) rf[fs1] <= base_new;
             if (we_main) rf[waddr] <= wr;               // later write wins; lwp requires rd != base, so no overlap
             pc <= nxt2;
+            if (priv_ill) begin c_epc <= pc; c_cause <= 32'd2; c_status <= {c_status[2], 1'b1, c_status[0], 1'b0} | 4'b0100; end
+            else if (is_sysc) begin c_epc <= pc + 4; c_cause <= 32'd1; c_status <= {c_status[2], 1'b1, c_status[0], 1'b0} | 4'b0100; end
+            else if (op == 6'h39) c_status <= {1'b0, c_status[3], 1'b1, c_status[1]};        // K=PK, PK=0, PIE=1, IE=PIE
+            else if (op == 6'h37) case (imm[2:0])
+                3'd0: c_status <= ra[3:0];  3'd1: c_cause <= ra;  3'd2: c_epc <= ra;  3'd3: c_tvec <= ra;
+                3'd4: c_scratch <= ra;      3'd6: c_timecmp <= ra;  default: ;
+            endcase
             retired <= retired + 1;
             if (jumped) loopbacks <= loopbacks + 1;
             lv0 <= n_lv0; lv1 <= n_lv1; lc0 <= n_lc0; lc1 <= n_lc1; ls0 <= n_ls0; ls1 <= n_ls1; le0 <= n_le0; le1 <= n_le1;

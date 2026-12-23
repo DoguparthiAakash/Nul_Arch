@@ -1,0 +1,28 @@
+; NUL-PRIV level 1 test: user mode may not touch control registers or execute eret. Each attempt traps (cause 2); the handler skips it.
+; Result: r3 = illegal-instruction traps (expect 3), r4 = system calls (expect 1), r10 = 55 when the program reached the end in user mode.
+        lal     r1, handler
+        csrw    tvec, r1
+        li      r3, 0
+        li      r4, 0
+        lal     r1, user
+        csrw    epc, r1
+        li      r1, 4            ; kernel now, previous mode user, interrupts off
+        csrw    status, r1
+        eret
+user:   li      r5, 9
+        csrr    r6, status       ; illegal in user mode: skipped by the handler, r6 stays 0
+        csrw    scratch, r5      ; illegal
+        eret                     ; illegal
+        syscall
+        li      r10, 55
+        hlt
+handler:
+        csrr    r7, cause
+        beqi    r7, 2, bad
+        addi    r4, r4, 1        ; system call
+        eret
+bad:    addi    r3, r3, 1
+        csrr    r8, epc
+        addi    r8, r8, 4
+        csrw    epc, r8
+        eret

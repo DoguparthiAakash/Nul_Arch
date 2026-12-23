@@ -1,0 +1,37 @@
+; NUL-PRIV level 1 test: timer interrupt in kernel and user mode, system calls, eret.
+; Result: r3 = timer ticks, r6 = system calls (expect 2), r7 = loop counts proving the main code resumed correctly.
+        lal     r1, handler
+        csrw    tvec, r1
+        li      r2, 100
+        csrw    timecmp, r2
+        li      r3, 0
+        li      r6, 0
+        li      r7, 0
+        li      r1, 5            ; IE | KERNEL
+        csrw    status, r1
+        li      r8, 400
+kloop:  addi    r7, r7, 1
+        blt     r7, r8, kloop
+        lal     r1, user
+        csrw    epc, r1
+        li      r1, 6            ; kernel now, PIE set, previous mode user: eret enters user mode with interrupts on
+        csrw    status, r1
+        eret
+user:   li      r9, 300
+uloop:  addi    r7, r7, 1
+        addi    r9, r9, -1
+        cbnz    r9, uloop
+        syscall
+        syscall
+        li      r10, 77
+        hlt
+handler:
+        csrr    r4, cause
+        beqi    r4, 1, sys
+        addi    r3, r3, 1        ; timer tick
+        csrr    r5, time
+        addi    r5, r5, 100
+        csrw    timecmp, r5
+        eret
+sys:    addi    r6, r6, 1
+        eret

@@ -47,7 +47,7 @@
 <p>Small step before Linux: a tiny kernel of our own, written in C with NULCC, with a timer interrupt, a scheduler and a system call. It exercises items 1 and part of 2 and gives real CPU-usage numbers.</p>
 <h2 id="milestones">Milestones</h2>
 <ul>
-<li><strong>M1 (next): NUL-PRIV level 1.</strong> Registers <code>status, cause, epc, tvec, scratch, time, timecmp</code>. Instructions <code>syscall</code>, <code>eret</code>, <code>csrr</code>, <code>csrw</code>. Timer interrupt. Done when a C program with a timer handler runs identically in both simulators and on the RTL.</li>
+<li><strong>M1 (done): NUL-PRIV level 1</strong> (<code>NUL_PRIV.md</code>, Implemented and co-simulated). Registers <code>status, cause, epc, tvec, scratch, time, timecmp</code>. Instructions <code>syscall</code>, <code>eret</code>, <code>csrr</code>, <code>csrw</code>. Timer interrupt. Done when a C program with a timer handler runs identically in both simulators and on the RTL.</li>
 <li><strong>M2: tiny kernel.</strong> Two user tasks, round-robin scheduler, system calls for print and yield. Browser page shows per-task CPU share and context-switch counts.</li>
 <li><strong>M3: NUL-PRIV level 2.</strong> Paging and TLB, page-fault trap, <code>sfence</code>-style flush, atomic read-modify-write instructions.</li>
 <li><strong>M4: toolchain.</strong> Decide between LLVM and GCC. Needs a 64-bit integer lowering, structs, function pointers.</li>

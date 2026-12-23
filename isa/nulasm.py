@@ -136,7 +136,7 @@ def preprocess(text, filename):
 
 def assemble_source(text, filename="<input>", optimize=False):
     pre = preprocess(text, filename)
-    syms, section, data, dlabels = {"DATA_BASE": DATA_BASE, "STACK_TOP": 0x80030000}, "text", bytearray(), {}
+    syms, section, data, dlabels = {"DATA_BASE": DATA_BASE, "STACK_TOP": 0x80030000, **{"csr_" + k: v for k, v in N.CSR.items()}, **N.CSR}, "text", bytearray(), {}
     out_lines, line_info = [], []           # core assembler text lines and (file, line, src) for each
     dsyms = {}
 
@@ -236,6 +236,11 @@ def assemble_source(text, filename="<input>", optimize=False):
     check_loops(pr)
     if optimize: optimize_program(pr)
     check_loops(pr)
+    for it in pr.items:
+        if "lab" in it:
+            kind, _, name = it["lab"].partition(":")
+            if name not in pr.labels: raise AsmError(f"undefined label {name!r}", *pr.src_of[pr.items.index(it)])
+            a = N.BASE + 4 * pr.labels[name]; it["imm"] = (a >> 16) if kind == "hi" else (a & 0xFFFF)
     try: pr.words = [N.encode(it, 4 * i, pr.labels) for i, it in enumerate(pr.items)]
     except (AssertionError, KeyError) as ex:
         i = next((i for i, it in enumerate(pr.items) if not _try_encode(it, 4 * i, pr.labels)), 0)
@@ -286,6 +291,8 @@ def lower(mn, ops, emit, f, n, raw, ev):
             E("movhi", R(ops[0]), str(v >> 16))
             if v & 0xFFFF: E("ori", R(ops[0]), R(ops[0]), str(v & 0xFFFF))
         return
+    if mn == "lal":                     # load the address of a code label (two words, patched after layout)
+        E("movhi", R(ops[0]), "@hi:" + ops[1]); E("ori", R(ops[0]), R(ops[0]), "@lo:" + ops[1]); return
     if mn == "ret": return E("jr", "r30")
     if mn == "nop": return E("add", "r0", "r0", "r0")
     if mn == "mov": return E("or", R(ops[0]), "r0", R(ops[1]))
@@ -373,6 +380,8 @@ def reads_writes(it):
     elif f == "B": r |= {g("rs1"), g("rs2")}
     elif f in ("CB", "BI"): r.add(g("rs1"))
     elif f == "JR": r.add(g("rs1"))
+    elif f == "CSRR": w.add(g("rd"))
+    elif f == "CSRW": r.add(g("rs1"))
     if mn in ("bl", "blr"): w.add(30)
     r.discard(0); w.discard(0)
     return r, w
@@ -491,6 +500,8 @@ def disasm(w, pc=0):
     if f == "B": return f"{mn} {rn(d['rb1'])}, {rn(d['rs1'])}, {pc + 4 * d['off16']:#x}"
     if f == "CB": return f"{mn} {rn(d['rb1'])}, {pc + 4 * d['off16']:#x}"
     if f == "BI": return f"{mn} {rn(d['rb1'])}, {d['bi_imm'] - 256 if d['bi_imm'] >= 128 and mn not in ('bltui', 'bgeui') else d['bi_imm']}, {pc + 4 * d['bi_off']:#x}"
+    if f == "CSRR": return f"csrr {rn(d['rd'])}, {d['imm']}"
+    if f == "CSRW": return f"csrw {d['imm']}, {rn(d['rs1'])}"
     if f == "J": return f"{mn} {pc + 4 * d['off26']:#x}"
     if f == "JR": return f"{mn} {rn(d['rs1'])}"
     return mn
@@ -517,6 +528,8 @@ def klass(mn):
     if f in ("LDP", "STP"): return "memp"
     if f in ("B", "CB", "BI"): return "loop" if mn.startswith("loop") else "br"
     if f in ("J", "JR"): return "jump"
+    if f in ("CSRR", "CSRW"): return "alu"
+    if mn in ("syscall", "eret"): return "jump"
     return "hlt"
 
 

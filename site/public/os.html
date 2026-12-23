@@ -25,6 +25,10 @@
 <p>This runs a compiled C program on the browser NUL core simulator and reports how many NUL instructions per second your device simulates. It measures the <b>simulator</b> on your device. It says nothing about how fast a NUL chip would be.</p>
 <div class="oc"><button id="bench" class="pri">Run benchmark</button></div><div class="os" id="bstats"></div>
 <p>A real NUL-N1 chip is designed to retire one instruction per cycle. Its speed would then be the clock rate, which depends on synthesis and timing that have not been done for NUL-N1.</p></div></section>
+<section><div class="wrap"><h2>A kernel running on the NUL core</h2>
+<p>This is a small operating-system kernel written in NUL assembly. It uses the new privileged instructions (<a href="docs/architecture/NUL_PRIV.html">NUL-PRIV</a>): a timer interrupt preempts three user-mode tasks, which share the core in round-robin turns and call the kernel with <code>syscall</code> to yield, print and exit. It counts the instructions each task ran. It runs on the NUL core simulator, not on a chip.</p>
+<div class="oc"><button id="kern" class="pri">Run the kernel</button></div><div class="os" id="kstats"></div><div id="kbars"></div><pre id="kout" style="font-size:12px"></pre>
+<p class="note" style="font-size:13px;color:var(--mut,#5b6578)">Source: <a href="assets/kernel_rr.nul">kernel_rr.nul</a>. Time slice 150 instructions. It is far from Linux: no memory protection, no files, three fixed tasks. It is the first rung toward the <a href="docs/architecture/NUL_LINUX_PORT.html">Linux plan</a>.</p></div></section>
 <section><div class="wrap"><h2>Licences</h2><p>v86 is BSD 2-clause. The SeaBIOS and VGA BIOS images are LGPL 2.1 or later. The licence texts are in <code>assets/v86/</code>.</p></div></section>
 <script src="assets/nulcore.js"></script><script src="assets/nulcc.js"></script><script src="assets/v86/libv86.js"></script><script src="assets/os.js"></script>
 
