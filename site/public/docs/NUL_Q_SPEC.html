@@ -1,0 +1,162 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NUL-Q: quantum coprocessor extension (Phase 0 specification + reference simulator): NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../favicon.ico" sizes="any"><link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32"><link rel="icon" href="../icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../index.html">Overview</a><a href="../how-it-works.html">How it works</a><a href="../architecture.html">Architecture</a><a href="../soc.html">SoC</a><a href="../deep-dives.html">Deep dives</a><a href="../isa.html">ISA</a><a href="../assembler.html">Assembler</a><a href="../compiler.html">Compiler</a><a href="../simulator.html">Simulator</a><a href="../chip.html">Chip</a><a href="../quantum.html">Quantum</a><a href="../os.html">OS</a><a href="../resilience.html">Resilience</a><a href="../silicon.html">Silicon</a><a href="../materials.html">Materials</a><a href="../research.html">Research</a><a href="../reference.html">Reference</a><a href="../docs/index.html" aria-current=page>Docs</a><a href="../contribute.html">Contribute</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../docs/index.html">All documents</a></p><h1 id="nul-q-quantum-coprocessor-extension-phase-0-specification-reference-simulator">NUL-Q: quantum coprocessor extension (Phase 0 specification + reference simulator)</h1>
+<p>Status: <strong>specification v0.1 + JavaScript reference implementation</strong>
+(<code>js/nulcpu.js</code>, opcode <code>0x3E</code>). There is no RTL, no RTL simulation, no synthesis
+and no silicon for NUL-Q. Per the repository evidence rules, nothing in this
+document is a claim about physical hardware.</p>
+<h2 id="1-motivation">1. Motivation</h2>
+<p>NUL-X targets a clean-sheet architecture with room for domain extensions. NUL-Q
+adds a small quantum-logical execution unit to the ISA so that quantum circuits
+can be expressed, scheduled and co-simulated in the same instruction stream as
+classical NUL code - the same way a classical CPU drives a quantum processing
+unit (QPU) in real quantum systems (control processor + QPU). This is the
+software-architecture layer of that split.</p>
+<h2 id="2-programming-model">2. Programming model</h2>
+<ul>
+<li>NUL-Q state: a pure statevector of <code>n</code> qubits, <code>1 &lt;= n &lt;= 16</code>
+  (2^16 amplitudes; each amplitude is one complex number).</li>
+<li>The classical GPR file is untouched by gates; only <code>qmeas</code> / <code>qprob</code>
+  write to GPRs.</li>
+<li><code>qinit n</code> re-initializes the state to |0...0&gt; (the qubit count is an
+  immediate operand, not a register, in v0.1).</li>
+<li>Measurement is destructive and collapses the state (Born rule).</li>
+</ul>
+<h2 id="3-instruction-encoding-q-format">3. Instruction encoding (Q format)</h2>
+<p>All NUL-Q instructions use opcode <code>0x3E</code>:</p>
+<pre><code>31        26 25      21 20      16 15        3 2      0
++----------+----------+----------+------------+--------+
+|  0x3E    | qa       | qb       | theta16    |   fn   |
++----------+----------+----------+------------+--------+
+</code></pre>
+<ul>
+<li><code>qa</code> [25:21]: qubit A - or the destination GPR for <code>qmeas</code>/<code>qprob</code></li>
+<li><code>qb</code> [20:16]: qubit B - or the measured qubit for <code>qmeas</code>/<code>qprob</code></li>
+<li><code>theta16</code> [15:0]: 16-bit unsigned fixed-point angle,
+  theta = theta16 / 65536 * 2*pi (used by <code>qrx</code>, <code>qrz</code>)</li>
+<li><code>fn</code> [3:0]: function code</li>
+</ul>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>fn</th>
+<th>mnemonic</th>
+<th>operands</th>
+<th>semantics</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td><code>qinit</code></td>
+<td>n</td>
+<td>reset state to |0..0&gt; with n qubits</td>
+</tr>
+<tr>
+<td>1</td>
+<td><code>qx</code></td>
+<td>a</td>
+<td>Pauli-X on qubit a</td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>qz</code></td>
+<td>a</td>
+<td>Pauli-Z on qubit a</td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>qh</code></td>
+<td>a</td>
+<td>Hadamard on qubit a</td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>qt</code></td>
+<td>a</td>
+<td>T (pi/8) gate on qubit a</td>
+</tr>
+<tr>
+<td>5</td>
+<td><code>qrx</code></td>
+<td>a, theta</td>
+<td>Rx(theta) on qubit a</td>
+</tr>
+<tr>
+<td>6</td>
+<td><code>qrz</code></td>
+<td>a, theta</td>
+<td>Rz(theta) on qubit a</td>
+</tr>
+<tr>
+<td>7</td>
+<td><code>qcx</code></td>
+<td>a, b</td>
+<td>CNOT, control a, target b</td>
+</tr>
+<tr>
+<td>8</td>
+<td><code>qswap</code></td>
+<td>a, b</td>
+<td>SWAP a and b</td>
+</tr>
+<tr>
+<td>9</td>
+<td><code>qmeas</code></td>
+<td>rd, a</td>
+<td>measure qubit a destructively; 0/1 into GPR rd</td>
+</tr>
+<tr>
+<td>10</td>
+<td><code>qprob</code></td>
+<td>rd, a</td>
+<td>P(a=1) scaled by 65536 into GPR rd (non-destructive)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Assembler syntax: gate operands are raw qubit indices
+(<code>qh 0</code>, <code>qcx 0, 1</code>, <code>qrx 0, 32768</code>); <code>qmeas r1, 0</code> writes to GPR r1.</p>
+<h2 id="4-reference-implementation">4. Reference implementation</h2>
+<p><code>js/nulcpu.js</code> implements NUL-Q as a dense statevector simulator
+(<code>QuantumUnit</code>): single-qubit gates are applied as 2x2 complex matrix-vector
+products over the amplitude pairs of qubit a; <code>qcx</code> swaps amplitude pairs;
+<code>qmeas</code> samples the Born rule and renormalizes. Cost per gate is O(2^n) -
+identical asymptotics to qsim/Qiskit Aer's <code>statevector</code> method.</p>
+<p>Verified properties (see <code>test_nulcpu_js.js</code>):</p>
+<ul>
+<li>Bell state: P(q0=1) = 32768/65536 and full q0/q1 correlation after collapse</li>
+<li>X gate: deterministic flip, P(1) = 1</li>
+<li>Z on |+&gt;: no probability change (phase is unobservable in P)</li>
+<li>Rx(pi): P(1) = 1</li>
+<li>8-qubit register: untouched qubit stays at P(1) = 0</li>
+<li>GHZ construction via H + CX chain: only |000&gt; and |111&gt; populated</li>
+<li>Measurement collapse preserves normalization</li>
+</ul>
+<h2 id="5-what-nul-q-is-not-evidence-rules">5. What NUL-Q is not (evidence rules)</h2>
+<ul>
+<li>NUL-Q is <strong>not</strong> a claim of quantum speedup. The JS reference executes
+  quantum circuits <em>by classical simulation</em>, which is exponentially more
+  expensive than a physical QPU would be for wide circuits.</li>
+<li>No power, heat or performance comparison with ARM CPUs or TPU accelerators
+  is claimed or implied. No NUL silicon exists; such numbers cannot exist
+  before fabrication and measurement (see README evidence rules and
+  docs/COMMERCIAL_SOC_SCOPING.md).</li>
+<li>Noise, decoherence and error correction are out of scope for v0.1. The
+  simulator is ideal (noiseless), like textbook statevector simulators.</li>
+</ul>
+<h2 id="6-roadmap">6. Roadmap</h2>
+<ul>
+<li>v0.2: multi-qubit measurement (<code>qmeas</code> on registers), arbitrary Rz-angle
+  from GPR, <code>qcphase</code> (controlled-phase).</li>
+<li>v0.3: bit-packed stabilizer simulator for Clifford circuits (O(n) memory),
+  selected automatically by the core when a circuit stays in the Clifford
+  group.</li>
+<li>RTL: none until the NUL-X RV-lite core itself has RTL; NUL-Q RTL would
+  target a memory-backed coprocessor tile, not a fused pipeline.</li>
+</ul></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../verification.html">verification page</a>.</div>
+<div><a href="../verification.html">Verification</a><br><a href="../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

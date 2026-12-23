@@ -1,0 +1,70 @@
+; NUL-PRIV level 2 test: paging for user mode. The kernel builds a two-level page table, maps data pages on demand in the page-fault
+; handler, and refuses writes to code, reads of unmapped memory and jumps to unmapped memory.
+; Result: r3 = pages mapped on demand (expect 2), r4 = accesses refused (expect 3), r6 = r13 = 123, r10 = 55 at the end.
+        lal     r1, handler
+        csrw    tvec, r1
+        li      r3, 0
+        li      r4, 0
+        ; root table at 0x80020000: entry 512 -> code table, entry 64 -> data table
+        li      r2, 0x80020000
+        li      r1, 0x80021001       ; code table, valid
+        sw      r1, [r2, 2048]
+        li      r1, 0x80023001       ; data table, valid
+        sw      r1, [r2, 256]
+        li      r2, 0x80021000
+        li      r1, 0x8000000B       ; virtual page 0x80000000 -> same physical page, valid, read, execute (no write)
+        sw      r1, [r2, 0]
+        li      r2, 0x80020000
+        csrw    ptbase, r2
+        lal     r1, user
+        csrw    epc, r1
+        li      r1, 4                ; kernel now, previous mode user, interrupts off: eret enters user mode
+        csrw    status, r1
+        eret
+user:   li      r1, 0x10000000
+        li      r5, 123
+        sw      r5, [r1, 0]          ; page fault, mapped by the handler, then retried
+        lw      r6, [r1, 0]
+        li      r2, 0x10001000
+        sw      r5, [r2, 4]          ; second page
+        lw      r13, [r2, 4]
+        li      r14, 0x80000000
+        sw      r5, [r14, 0]         ; write to a read-only code page: refused
+        li      r15, 0x30000000
+        lw      r16, [r15, 0]        ; unmapped: refused
+        li      r17, 0x20000000
+        blr     r17                  ; jump to unmapped memory: refused, handler returns to the caller
+        li      r10, 55
+        syscall
+handler:
+        csrr    r7, cause
+        beqi    r7, 1, done
+        beqi    r7, 3, fetchf
+        csrr    r8, tval
+        or      r11, r0, r8, lsr 16
+        li      r12, 0x1000
+        bne     r11, r12, deny
+        ; map the page: table entry at 0x80023000 + 4 * ((tval >> 12) & 0x3FF), physical page 0x80024000 + 0x1000 * index
+        or      r9, r0, r8, lsr 12
+        andi    r9, r9, 0x3FF
+        li      r12, 4
+        bgeu    r9, r12, deny
+        li      r11, 0x1000
+        mul     r11, r9, r11
+        li      r12, 0x80024007      ; valid, read, write
+        add     r12, r12, r11
+        li      r11, 0x80023000
+        or      r9, r0, r9, lsl 2
+        add     r11, r11, r9
+        sw      r12, [r11, 0]
+        addi    r3, r3, 1
+        eret
+deny:   addi    r4, r4, 1
+        csrr    r8, epc
+        addi    r8, r8, 4
+        csrw    epc, r8
+        eret
+fetchf: addi    r4, r4, 1
+        csrw    epc, r30
+        eret
+done:   hlt

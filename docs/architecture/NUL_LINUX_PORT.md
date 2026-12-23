@@ -19,7 +19,7 @@ Small step before Linux: a tiny kernel of our own, written in C with NULCC, with
 
 - **M1 (done): NUL-PRIV level 1** (`NUL_PRIV.md`, Implemented and co-simulated). Registers `status, cause, epc, tvec, scratch, time, timecmp`. Instructions `syscall`, `eret`, `csrr`, `csrw`. Timer interrupt. Done when a C program with a timer handler runs identically in both simulators and on the RTL.
 - **M2: tiny kernel.** Two user tasks, round-robin scheduler, system calls for print and yield. Browser page shows per-task CPU share and context-switch counts.
-- **M3: NUL-PRIV level 2.** Paging and TLB, page-fault trap, `sfence`-style flush, atomic read-modify-write instructions.
+- **M3 (partly done): NUL-PRIV level 2.** Paging is implemented in the simulators (`NUL_PRIV.md`); still missing: RTL walker and TLB, and atomic compare-and-swap. Paging and TLB, page-fault trap, `sfence`-style flush, atomic read-modify-write instructions.
 - **M4: toolchain.** Decide between LLVM and GCC. Needs a 64-bit integer lowering, structs, function pointers.
 - **M5: Linux.** `nommu` build first (smaller, no paging needed), then with MMU. A browser page boots it on the JS NUL core.
 

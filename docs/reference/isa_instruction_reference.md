@@ -1445,7 +1445,7 @@ Operation:
 rd = control register csr
 ```
 
-Kernel mode only; in user mode it traps with cause 2. csr is a name or a number 0 to 6. See NUL-PRIV.
+Kernel mode only; in user mode it traps with cause 2. csr is a name or a number 0 to 8. See NUL-PRIV.
 
 ### csrw
 

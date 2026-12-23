@@ -79,7 +79,7 @@ d("Hardware loops (Unratified extension Zlp)", "loop1", "loop1 rs, end_label", "
 d("System", "hlt", "hlt", "hlt", "stop the simulator", "Simulation only. The privileged architecture will replace it with a defined halt or wait operation.")
 
 P = "Privileged (extension Zpriv, Unratified)"
-d(P, "csrr", "csrr rd, csr", "csrr r1, status", "rd = control register csr", "Kernel mode only; in user mode it traps with cause 2. csr is a name or a number 0 to 6. See NUL-PRIV.")
+d(P, "csrr", "csrr rd, csr", "csrr r1, status", "rd = control register csr", "Kernel mode only; in user mode it traps with cause 2. csr is a name or a number 0 to 8. See NUL-PRIV.")
 d(P, "csrw", "csrw csr, rs", "csrw tvec, r1", "control register csr = rs", "Kernel mode only. Writes to `time` are ignored; `status` keeps only its four low bits.")
 d(P, "syscall", "syscall", "syscall", "epc = pc + 4; cause = 1; enter kernel mode; pc = tvec", "Enters the trap handler. Reserved inside a hardware loop body.")
 d(P, "eret", "eret", "eret", "pc = epc; IE = PIE; PIE = 1; kernel mode = previous mode", "Kernel mode only; in user mode it traps with cause 2.")

@@ -32,7 +32,10 @@ ISA["loop0"] = ("CB", 0x2C, 0); ISA["loop1"] = ("CB", 0x2D, 0)   # zero-overhead
 ISA["hlt"] = ("SYS", 0x3F, 0)
 # NUL-PRIV level 1 (extension Zpriv): control registers, system call, trap return. See docs/architecture/NUL_PRIV.md
 ISA["csrr"] = ("CSRR", 0x36, 0); ISA["csrw"] = ("CSRW", 0x37, 0); ISA["syscall"] = ("SYS", 0x38, 0); ISA["eret"] = ("SYS", 0x39, 0)
-CSR = {"status": 0, "cause": 1, "epc": 2, "tvec": 3, "scratch": 4, "time": 5, "timecmp": 6}
+CSR = {"status": 0, "cause": 1, "epc": 2, "tvec": 3, "scratch": 4, "time": 5, "timecmp": 6, "ptbase": 7, "tval": 8}
+CSR_NAMES = ("status", "cause", "epc", "tvec", "scratch", "time", "timecmp", "ptbase", "tval")
+CAUSE_IFAULT, CAUSE_LFAULT, CAUSE_SFAULT = 3, 4, 5
+PTE_V, PTE_R, PTE_W, PTE_X = 1, 2, 4, 8
 ST_IE, ST_PIE, ST_K, ST_PK = 1, 2, 4, 8
 CAUSE_TIMER, CAUSE_SYSCALL, CAUSE_ILLEGAL = 0x80000001, 1, 2
 BY_KEY = {(f if f in ("R", "RV", "R4", "U") else None, op, fn if f in ("R", "RV", "R4", "U") else 0): m
@@ -128,7 +131,7 @@ def expand(mn, ops, ln):
 
 def csrnum(t):
     t = t.strip().lower(); v = CSR[t] if t in CSR else num(t)
-    assert 0 <= v < 7, f"unknown control register {t}"; return v
+    assert 0 <= v < 9, f"unknown control register {t}"; return v
 
 
 def chk_imm(mn, v):
@@ -214,6 +217,10 @@ def shifted(v, st, sh):
     return ror(v, sh)
 
 
+class PageFault(Exception):
+    def __init__(self, cause, va): self.cause, self.va = cause, va
+
+
 class Core:
     """Reference ISS. Misaligned or out-of-range accesses raise (reserved in v0.1)."""
     def __init__(self, words, data=b""):
@@ -224,14 +231,32 @@ class Core:
         self.r = [0] * 32; self.pc = BASE; self.n = 0; self.halted = False
         self.hist = {}; self.taken = 0; self.loops = [None, None]; self.loop_jumps = 0
         self.prog_end = BASE + 4 * len(words)
-        self.csr = dict(status=ST_K, cause=0, epc=0, tvec=0, scratch=0, timecmp=M32); self.traps = 0
+        self.csr = dict(status=ST_K, cause=0, epc=0, tvec=0, scratch=0, timecmp=M32, ptbase=0, tval=0); self.traps = 0; self.walks = 0
 
-    def ld(self, a, size, signed):
+    def xlate(self, va, kind):
+        """User-mode address translation: two levels, 10+10+12 bits. Kernel mode and ptbase = 0 use physical addresses."""
+        c = self.csr
+        if (c["status"] & ST_K) or c["ptbase"] == 0: return va
+        cause = {"x": CAUSE_IFAULT, "r": CAUSE_LFAULT, "w": CAUSE_SFAULT}[kind]
+        def phys_word(pa):
+            o = pa - BASE; assert 0 <= o <= RAM_SIZE - 4 and pa % 4 == 0, f"bad page-table address {pa:#x}"
+            return int.from_bytes(self.mem[o:o + 4], "little")
+        self.walks += 1
+        p1 = phys_word(c["ptbase"] + 4 * (va >> 22))
+        if not p1 & PTE_V: raise PageFault(cause, va)
+        p2 = phys_word((p1 & ~0xFFF & M32) + 4 * ((va >> 12) & 0x3FF))
+        need = {"x": PTE_X, "r": PTE_R, "w": PTE_W}[kind]
+        if not (p2 & PTE_V) or not (p2 & need): raise PageFault(cause, va)
+        return ((p2 & ~0xFFF) & M32) | (va & 0xFFF)
+
+    def ld(self, a, size, signed, kind="r"):
+        if a % size == 0: a = self.xlate(a, kind)
         o = a - BASE; assert 0 <= o <= RAM_SIZE - size and a % size == 0, f"bad access {a:#x}"
         v = int.from_bytes(self.mem[o:o + size], "little")
         return (sx(v, 8 * size) & M32) if signed else v
 
     def st(self, a, v, size):
+        if a % size == 0: a = self.xlate(a, "w")
         o = a - BASE; assert 0 <= o <= RAM_SIZE - size and a % size == 0, f"bad access {a:#x}"
         assert not (o < 4 * ((self.prog_end - BASE) // 4)), "store into code"
         self.mem[o:o + size] = (v & ((1 << 8 * size) - 1)).to_bytes(size, "little")
@@ -242,10 +267,15 @@ class Core:
         c["status"] = st; self.pc = c["tvec"]; self.traps += 1
 
     def step(self):
+        try: self.step_inner()
+        except PageFault as f:                       # not retired; the instruction runs again after the handler maps the page
+            self.csr["tval"] = f.va; self.trap(f.cause, self.pc)
+
+    def step_inner(self):
         c = self.csr
         if c["status"] & ST_IE and (self.n & M32) >= c["timecmp"] and self.loops == [None, None]:
             self.trap(CAUSE_TIMER, self.pc); return          # asynchronous: taken between instructions, not retired
-        w = self.ld(self.pc, 4, False); d = decode(w); mn = d["mn"]; R = self.r
+        w = self.ld(self.pc, 4, False, "x"); d = decode(w); mn = d["mn"]; R = self.r
         rd, a, b = d["rd"], R[d["rs1"]], R[d["rs2"]]; nxt = (self.pc + 4) & M32; wr = None
         if mn in ("add", "sub", "and", "or", "xor", "andn", "orn", "slt", "sltu", "mul", "udiv", "sdiv", "urem", "srem"):
             x = shifted(b, d["st"], d["sh"])
@@ -312,17 +342,17 @@ class Core:
             if mn == "syscall":
                 assert self.loops == [None, None], "syscall inside a hardware loop is reserved"
                 self.trap(CAUSE_SYSCALL, nxt); nxt = self.pc
-            elif not k or (mn == "eret" and False) or (mn in ("csrr", "csrw") and d["imm"] > 6):
+            elif not k or (mn == "eret" and False) or (mn in ("csrr", "csrw") and d["imm"] > 8):
                 self.trap(CAUSE_ILLEGAL, self.pc); nxt = self.pc          # user mode or unknown register: illegal instruction
             elif mn == "eret":
                 st = c["status"]; nxt = c["epc"]
                 st = (st & ~(ST_IE | ST_PIE | ST_K | ST_PK)) | (ST_IE if st & ST_PIE else 0) | ST_PIE | (ST_K if st & ST_PK else 0)
                 c["status"] = st
             elif mn == "csrr":
-                name = ("status", "cause", "epc", "tvec", "scratch", "time", "timecmp")[d["imm"]]
+                name = CSR_NAMES[d["imm"]]
                 wr = (self.n & M32) if name == "time" else c[name]
             else:
-                name = ("status", "cause", "epc", "tvec", "scratch", "time", "timecmp")[d["imm"]]
+                name = CSR_NAMES[d["imm"]]
                 if name == "status": c[name] = R[d["rs1"]] & 15
                 elif name != "time": c[name] = R[d["rs1"]]
         if wr is not None and rd: R[rd] = wr & M32

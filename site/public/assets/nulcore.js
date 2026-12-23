@@ -21,7 +21,9 @@ ISA.cbz = ["CB", 0x26, 0]; ISA.cbnz = ["CB", 0x27, 0]; ISA.b = ["J", 0x28, 0]; I
 ISA.jr = ["JR", 0x2A, 0]; ISA.blr = ["JR", 0x2B, 0]; ISA.loop0 = ["CB", 0x2C, 0]; ISA.loop1 = ["CB", 0x2D, 0];
 ISA.hlt = ["SYS", 0x3F, 0];
 ISA.csrr = ["CSRR", 0x36, 0]; ISA.csrw = ["CSRW", 0x37, 0]; ISA.syscall = ["SYS", 0x38, 0]; ISA.eret = ["SYS", 0x39, 0];   // NUL-PRIV level 1 (Zpriv)
-const CSR = { status: 0, cause: 1, epc: 2, tvec: 3, scratch: 4, time: 5, timecmp: 6 }, CSRN = ["status", "cause", "epc", "tvec", "scratch", "time", "timecmp"];
+const CSR = { status: 0, cause: 1, epc: 2, tvec: 3, scratch: 4, time: 5, timecmp: 6, ptbase: 7, tval: 8 }, CSRN = ["status", "cause", "epc", "tvec", "scratch", "time", "timecmp", "ptbase", "tval"];
+const CAUSE_IFAULT = 3, CAUSE_LFAULT = 4, CAUSE_SFAULT = 5, PTE_V = 1, PTE_R = 2, PTE_W = 4, PTE_X = 8;
+class PF { constructor(cause, va) { this.cause = cause; this.va = va; } }
 const ST_IE = 1, ST_PIE = 2, ST_K = 4, ST_PK = 8, CAUSE_TIMER = 0x80000001, CAUSE_SYSCALL = 1, CAUSE_ILLEGAL = 2;
 const ST = { lsl: 0, lsr: 1, asr: 2, ror: 3 };
 const ALIAS = { lr: 30, sp: 31, zero: 0, s8: 29 };
@@ -236,7 +238,7 @@ function parseItem(it) {
   else if (f === "MOVHI" && o.length === 2 && o[1][0] === "@") { d.rd = R(o[0]); d.imm = 0; d.lab = o[1].slice(1); }
   else if (f === "I") { need(3); d.rd = R(o[0]); d.rs1 = R(o[1]); d.imm = num(o[2]); chkImm(mn, d.imm); }
   else if (f === "MOVHI") { need(2); d.rd = R(o[0]); d.imm = num(o[1]) & 0xFFFF; }
-  else if (f === "CSRR" || f === "CSRW") { need(2); const cs = t => { t = t.trim().toLowerCase(); const v = t in CSR ? CSR[t] : num(t); if (!(v >= 0 && v < 7)) throw new Error(`unknown control register ${t}`); return v; };
+  else if (f === "CSRR" || f === "CSRW") { need(2); const cs = t => { t = t.trim().toLowerCase(); const v = t in CSR ? CSR[t] : num(t); if (!(v >= 0 && v < 9)) throw new Error(`unknown control register ${t}`); return v; };
     if (f === "CSRR") { d.rd = R(o[0]); d.imm = cs(o[1]); } else { d.imm = cs(o[0]); d.rs1 = R(o[1]); } }
   else if (f === "LD" || f === "ST") {
     need(2); const m = /^\[\s*(\w+)\s*(?:,\s*#?(.+?))?\s*\]$/.exec(o[1]); if (!m) throw new Error("bad address (use [register, offset])");
@@ -368,15 +370,26 @@ class Core {
     this.r = new Array(32).fill(0); this.pc = BASE; this.n = 0; this.halted = false;
     this.taken = 0; this.loops = [null, null]; this.loopJumps = 0; this.hist = {};
     this.progEnd = BASE + 4 * words.length; this.undo = [];
-    this.error = null; this.csr = { status: ST_K, cause: 0, epc: 0, tvec: 0, scratch: 0, timecmp: 0xFFFFFFFF }; this.traps = 0;
+    this.error = null; this.csr = { status: ST_K, cause: 0, epc: 0, tvec: 0, scratch: 0, timecmp: 0xFFFFFFFF, ptbase: 0, tval: 0 }; this.traps = 0; this.walks = 0;
   }
-  ld(a, size, signed) {
+  xlate(va, kind) {   // user-mode translation, two levels of 10 + 10 + 12 bits; kernel mode and ptbase 0 use physical addresses
+    const c = this.csr; if ((c.status & ST_K) || c.ptbase === 0) return va;
+    const cause = kind === "x" ? CAUSE_IFAULT : kind === "r" ? CAUSE_LFAULT : CAUSE_SFAULT, need = kind === "x" ? PTE_X : kind === "r" ? PTE_R : PTE_W;
+    const word = pa => { const o = pa - BASE; if (!(o >= 0 && o <= RAM_SIZE - 4 && pa % 4 === 0)) throw new Error(`bad page-table address ${hex(pa)}`); return (this.mem[o] | this.mem[o + 1] << 8 | this.mem[o + 2] << 16 | this.mem[o + 3] << 24) >>> 0; };
+    this.walks++;
+    const p1 = word(c.ptbase + 4 * (va >>> 22)); if (!(p1 & PTE_V)) throw new PF(cause, va);
+    const p2 = word(((p1 & ~0xFFF) >>> 0) + 4 * ((va >>> 12) & 0x3FF)); if (!(p2 & PTE_V) || !(p2 & need)) throw new PF(cause, va);
+    return (((p2 & ~0xFFF) >>> 0) | (va & 0xFFF)) >>> 0;
+  }
+  ld(a, size, signed, kind = "r") {
+    if (a % size === 0) a = this.xlate(a, kind);
     const o = a - BASE;
     if (!(o >= 0 && o <= RAM_SIZE - size && a % size === 0)) throw new Error(`bad memory access at ${hex(a)}`);
     let v = 0; for (let k = size - 1; k >= 0; k--) v = v * 256 + this.mem[o + k];
     return signed ? sx(v, 8 * size) >>> 0 : v;
   }
   st(a, v, size, rec) {
+    if (a % size === 0) a = this.xlate(a, "w");
     const o = a - BASE;
     if (!(o >= 0 && o <= RAM_SIZE - size && a % size === 0)) throw new Error(`bad memory access at ${hex(a)}`);
     if (o < 4 * ((this.progEnd - BASE) / 4)) throw new Error(`store into code at ${hex(a)}`);
@@ -389,13 +402,24 @@ class Core {
     st = (st & ~(ST_IE | ST_PIE | ST_PK)) | (st & ST_IE ? ST_PIE : 0) | (st & ST_K ? ST_PK : 0) | ST_K; c.status = st; this.pc = c.tvec >>> 0; this.traps++;
   }
   step() {
+    try { return this.stepInner(); }
+    catch (e) {
+      if (!(e instanceof PF)) throw e;
+      const R = this.r, pc = this.pc, csr = this.csr;   // not retired: the instruction runs again after the handler maps the page
+      const rec = this.fast ? { mem: [] } : { r: R.slice(), pc, n: this.n, halted: this.halted, loops: this.loops.map(l => l && l.slice()), taken: this.taken, lj: this.loopJumps, mem: [], hist: null, csr: { ...csr }, traps: this.traps };
+      csr.tval = e.va >>> 0; this.trap(e.cause, pc); if (!this.fast) this.undo.push(rec);
+      const nm = e.cause === CAUSE_IFAULT ? "instruction" : e.cause === CAUSE_LFAULT ? "load" : "store";
+      return { pc, word: 0, mn: "(page fault)", d: { mn: "(page fault)", fmt: "SYS" }, unit: "sys", reads: [], wreg: null, wval: null, mem: null, branch: { taken: true, target: this.pc }, loopback: false, loopset: null, text: `${nm} page fault at ${hex(e.va)}: jump to the trap vector`, nextpc: this.pc, halted: false, interrupt: true };
+    }
+  }
+  stepInner() {
     const R = this.r, pc = this.pc, csr = this.csr;
     if ((csr.status & ST_IE) && (this.n >>> 0) >= csr.timecmp && !this.loops[0] && !this.loops[1]) {
       const rec = this.fast ? { mem: [] } : { r: R.slice(), pc, n: this.n, halted: this.halted, loops: this.loops.map(l => l && l.slice()), taken: this.taken, lj: this.loopJumps, mem: [], hist: null, csr: { ...csr }, traps: this.traps };
       this.trap(CAUSE_TIMER, pc); if (!this.fast) this.undo.push(rec);
       return { pc, word: 0, mn: "(timer interrupt)", d: { mn: "(timer interrupt)", fmt: "SYS" }, unit: "sys", reads: [], wreg: null, wval: null, mem: null, branch: { taken: true, target: this.pc }, loopback: false, loopset: null, text: "timer interrupt: jump to the trap vector", nextpc: this.pc, halted: false, interrupt: true };
     }
-    const w = this.ld(pc, 4, false); let d = DCACHE.get(w); if (d === undefined) { d = decode(w); DCACHE.set(w, d); } const mn = d.mn, fast = this.fast;
+    const w = this.ld(pc, 4, false, "x"); let d = DCACHE.get(w); if (d === undefined) { d = decode(w); DCACHE.set(w, d); } const mn = d.mn, fast = this.fast;
     const rec = fast ? { mem: [] } : { r: R.slice(), pc, n: this.n, halted: this.halted, loops: this.loops.map(l => l && l.slice()), taken: this.taken, lj: this.loopJumps, mem: [], hist: mn, csr: { ...csr }, traps: this.traps };
     const rd = d.rd, a = R[d.rs1], b = R[d.rs2];
     let nxt = (pc + 4) >>> 0, wr = null; const ev = fast ? { mn, d, wreg: null, wval: null, mem: null, branch: null, loopback: false, loopset: null } : { pc, word: w, mn, d, unit: unitOf(d), reads: readsOf(d), wreg: null, wval: null, mem: null, branch: null, loopback: false, loopset: null, text: disasm(w, pc) };
@@ -452,7 +476,7 @@ class Core {
       } else if (mn === "hlt") this.halted = true;
       else if (mn === "csrr" || mn === "csrw" || mn === "eret" || mn === "syscall") {
         if (mn === "syscall") { if (this.loops[0] || this.loops[1]) throw new Error("syscall inside a hardware loop is reserved"); this.trap(CAUSE_SYSCALL, nxt); nxt = this.pc; }
-        else if (!(csr.status & ST_K) || ((mn === "csrr" || mn === "csrw") && d.imm > 6)) { this.trap(CAUSE_ILLEGAL, pc); nxt = this.pc; }
+        else if (!(csr.status & ST_K) || ((mn === "csrr" || mn === "csrw") && d.imm > 8)) { this.trap(CAUSE_ILLEGAL, pc); nxt = this.pc; }
         else if (mn === "eret") { let st = csr.status; nxt = csr.epc; st = (st & ~(ST_IE | ST_PIE | ST_K | ST_PK)) | (st & ST_PIE ? ST_IE : 0) | ST_PIE | (st & ST_PK ? ST_K : 0); csr.status = st; }
         else if (mn === "csrr") { const nm = CSRN[d.imm]; wr = nm === "time" ? this.n >>> 0 : csr[nm]; }
         else { const nm = CSRN[d.imm]; if (nm === "status") csr.status = R[d.rs1] & 15; else if (nm !== "time") csr[nm] = R[d.rs1] >>> 0; }
@@ -462,7 +486,7 @@ class Core {
         const lp = this.loops[sl];
         if (lp && nxt === lp[2]) { if (lp[0] > 1) { lp[0]--; nxt = lp[1]; this.loopJumps++; ev.loopback = true; ev.loopSlot = sl; break; } this.loops[sl] = null; }
       }
-    } catch (e) { if (!fast) this.restore(rec); this.error = e.message; throw e; }
+    } catch (e) { if (!fast) this.restore(rec); if (!(e instanceof PF)) this.error = e.message; throw e; }
     this.hist[mn] = (this.hist[mn] || 0) + 1;
     R[0] = 0; this.pc = nxt >>> 0; this.n++;
     ev.nextpc = this.pc; ev.halted = this.halted;
@@ -507,6 +531,6 @@ function energy(core) {
   return t + core.taken * E_TAKEN + core.loopJumps * E_LOOPBACK;
 }
 
-const api = { CSR, BASE, RAM_SIZE, DATA_BASE, STACK_TOP, ISA, assemble, AsmError, decode, disasm, Core, energy, klass, hex, unitOf, readsOf, evaluate };
+const api = { CSR, PF, BASE, RAM_SIZE, DATA_BASE, STACK_TOP, ISA, assemble, AsmError, decode, disasm, Core, energy, klass, hex, unitOf, readsOf, evaluate };
 if (typeof module !== "undefined" && module.exports) module.exports = api; else root.NUL = api;
 })(typeof self !== "undefined" ? self : this);

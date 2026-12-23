@@ -1,11 +1,11 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>NUL-PRIV level 1: modes, traps and a timer (extension Zpriv): NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../../favicon.ico" sizes="any"><link rel="icon" href="../../favicon-32.png" type="image/png" sizes="32x32"><link rel="icon" href="../../icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<title>NUL-PRIV: modes, traps, a timer and paging (extension Zpriv): NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../../favicon.ico" sizes="any"><link rel="icon" href="../../favicon-32.png" type="image/png" sizes="32x32"><link rel="icon" href="../../icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="../../apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../../assets/site.css"></head><body>
 <header class="top"><div class="wrap"><a href="../../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../../index.html">Overview</a><a href="../../how-it-works.html">How it works</a><a href="../../architecture.html">Architecture</a><a href="../../soc.html">SoC</a><a href="../../deep-dives.html">Deep dives</a><a href="../../isa.html">ISA</a><a href="../../assembler.html">Assembler</a><a href="../../compiler.html">Compiler</a><a href="../../simulator.html">Simulator</a><a href="../../chip.html">Chip</a><a href="../../quantum.html">Quantum</a><a href="../../os.html">OS</a><a href="../../resilience.html">Resilience</a><a href="../../silicon.html">Silicon</a><a href="../../materials.html">Materials</a><a href="../../research.html">Research</a><a href="../../reference.html">Reference</a><a href="../../docs/index.html" aria-current=page>Docs</a><a href="../../contribute.html">Contribute</a></nav></div></header>
-<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../../docs/index.html">All documents</a></p><h1 id="nul-priv-level-1-modes-traps-and-a-timer-extension-zpriv">NUL-PRIV level 1: modes, traps and a timer (extension Zpriv)</h1>
-<p>Status: <strong>Specified</strong>, <strong>Implemented</strong> in the Python reference simulator, the browser simulator and the NUL-N1 RTL, <strong>Verified</strong> by co-simulation (<code>tools/cosim_nulcore.py</code>, programs <code>priv_timer</code> and <code>priv_illegal</code>). Unratified. No paging yet: user mode is not memory-protected until level 2 (see <code>NUL_LINUX_PORT.md</code>).</p>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../../docs/index.html">All documents</a></p><h1 id="nul-priv-modes-traps-a-timer-and-paging-extension-zpriv">NUL-PRIV: modes, traps, a timer and paging (extension Zpriv)</h1>
+<p>Status: <strong>Specified</strong>. Level 1 (modes, traps, timer) is <strong>Implemented</strong> in the Python simulator, the browser simulator and the NUL-N1 RTL, and <strong>Verified</strong> by co-simulation (<code>tools/cosim_nulcore.py</code>, programs <code>priv_timer</code> and <code>priv_illegal</code>). Level 2 (paging, below) is Implemented in the two simulators only and checked by <code>priv_paging</code> (both simulators agree); it is <strong>not in the RTL</strong>, which would need a multi-cycle page walker. Unratified.</p>
 <h2 id="modes">Modes</h2>
 <p>The core is in <strong>kernel</strong> mode or <strong>user</strong> mode. It resets in kernel mode with interrupts off.</p>
 <h2 id="control-registers">Control registers</h2>
@@ -53,6 +53,16 @@
 <td><code>timecmp</code></td>
 <td>timer fires when <code>time</code> is at least this value. Reset value 0xFFFFFFFF (never in practice).</td>
 </tr>
+<tr>
+<td>7</td>
+<td><code>ptbase</code></td>
+<td>level 2: physical address of the root page table, 4 KiB aligned. 0 means paging is off.</td>
+</tr>
+<tr>
+<td>8</td>
+<td><code>tval</code></td>
+<td>level 2: the virtual address that caused a page fault</td>
+</tr>
 </tbody>
 </table></div>
 <h2 id="instructions">Instructions</h2>
@@ -91,11 +101,21 @@
 <h2 id="trap-entry">Trap entry</h2>
 <p>For a system call, an illegal instruction or a timer interrupt: <code>epc</code> and <code>cause</code> are written, then <code>PIE = IE</code>, <code>IE = 0</code>, <code>PK = K</code>, <code>K = 1</code>, and the next instruction is at <code>tvec</code>.
 - <code>epc</code> is the address of the instruction that trapped for an illegal instruction and a timer interrupt (so it runs again after <code>eret</code> unless the handler moves <code>epc</code>), and the address after the <code>syscall</code> for a system call.
-- Illegal instruction here means: <code>csrr</code>, <code>csrw</code> or <code>eret</code> in user mode, or a control register number above 6. (Reserved encodings elsewhere still stop the core, as before.)</p>
+- Illegal instruction here means: <code>csrr</code>, <code>csrw</code> or <code>eret</code> in user mode, or a control register number above 8. (Reserved encodings elsewhere still stop the core, as before.)</p>
 <h2 id="return">Return</h2>
 <p><code>eret</code> (kernel mode only): next instruction is at <code>epc</code>, then <code>IE = PIE</code>, <code>PIE = 1</code>, <code>K = PK</code>, <code>PK = 0</code>.</p>
 <h2 id="timer-interrupt">Timer interrupt</h2>
 <p>Taken between two instructions when <code>IE = 1</code> and <code>time &gt;= timecmp</code>. It is level-triggered, so the handler must raise <code>timecmp</code> before returning. The interrupted instruction has not executed and the interrupt itself is not counted as a retired instruction.</p>
+<h2 id="level-2-paging-for-user-mode">Level 2: paging for user mode</h2>
+<p>Applies when <code>ptbase</code> is not 0 and the core is in <strong>user</strong> mode. Kernel mode always uses physical addresses, which keeps the kernel simple and lets it edit page tables directly.</p>
+<ul>
+<li>Virtual address: 10 bits root index, 10 bits second-level index, 12 bits page offset (4 KiB pages).</li>
+<li>Root entry: bit 0 V (valid), bits 31:12 physical address of a second-level table. Second-level entry: bit 0 V, bit 1 R (read), bit 2 W (write), bit 3 X (execute), bits 31:12 physical page.</li>
+<li>A page fault happens if an entry is not valid or the access is not permitted. The fault is <strong>not retired</strong>; <code>tval</code> gets the virtual address, <code>epc</code> the faulting instruction, and <code>cause</code> is 3 (instruction fetch), 4 (load) or 5 (store). After the handler fixes the table and executes <code>eret</code>, the instruction runs again. A store-pair that faults on its second store may already have done the first; the repeat writes the same value.</li>
+<li>There is no TLB in the reference simulators, so there is nothing to flush. A hardware TLB will need an invalidate instruction, to be added with the RTL.</li>
+<li>Misaligned addresses are still simulator errors, not faults.</li>
+</ul>
+<p>Test <code>priv_paging</code>: the kernel maps pages on demand from the fault handler, then refuses a write to a read-only code page, a read of unmapped memory and a jump to unmapped memory. A simulator counts one walk per user-mode access (27 in that test).</p>
 <h2 id="hardware-loops">Hardware loops</h2>
 <p>An interrupt is held off while a hardware loop is active, because the loop registers are not saved by the trap. <code>syscall</code> inside a loop body is reserved (the reference simulator rejects it).</p>
 <h2 id="evidence">Evidence</h2>
@@ -116,8 +136,8 @@
 <td>Verified for four deliberate faults in the privileged logic</td>
 </tr>
 <tr>
-<td>Memory protection between user and kernel</td>
-<td>Not provided yet</td>
+<td>Paging and protection of user mode</td>
+<td>Verified in the two simulators (<code>priv_paging</code>); not in the RTL</td>
 </tr>
 </tbody>
 </table></div></div></section>
