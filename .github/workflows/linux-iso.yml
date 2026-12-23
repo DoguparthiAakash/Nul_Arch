@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 150
     env:
-      BR_TAG: "2024.02.9"
+      BR_SERIES: "2025.02"
     steps:
       - uses: actions/checkout@v4
       - name: Host packages
@@ -21,10 +21,13 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ~/dl
-          key: br-dl-${{ env.BR_TAG }}-${{ hashFiles('linux/buildroot/*') }}
-          restore-keys: br-dl-${{ env.BR_TAG }}-
+          key: br-dl-${{ env.BR_SERIES }}-${{ hashFiles('linux/buildroot/*') }}
+          restore-keys: br-dl-${{ env.BR_SERIES }}-
       - name: Get Buildroot
-        run: git clone --depth 1 --branch "$BR_TAG" https://gitlab.com/buildroot.org/buildroot.git ~/buildroot
+        run: |
+          TAG=$(git ls-remote --tags --refs https://gitlab.com/buildroot.org/buildroot.git "refs/tags/${BR_SERIES}*" | sed 's|.*refs/tags/||' | grep -E '^[0-9.]+$' | sort -V | tail -n 1)
+          echo "Using Buildroot $TAG"
+          git clone --depth 1 --branch "$TAG" https://gitlab.com/buildroot.org/buildroot.git ~/buildroot
       - name: Configure
         run: |
           cd ~/buildroot
