@@ -187,3 +187,9 @@ Fabricated, Measured. Nothing here is Fabricated or Measured.
 - Test ISO `iso/nul-os-0.1.iso` (ISO 9660), runs on the Python and browser simulators with identical results (`tools/test_nul_os.py`). Browser page `/nulos`.
 - `.github/workflows/nul-ci.yml` runs the test suites and builds the ISO as an artifact. Not yet run on GitHub.
 - `docs/architecture/NUL_PACKAGING.md`: what a distribution package manager needs from a new architecture. Debian packages do not run on NUL; the toolchain and libc are the blocker.
+
+## 2026-12-23 Real Linux ISO workflow, ABI draft, docs-site fix
+
+- `.github/workflows/linux-iso.yml` builds a real 32-bit x86 Linux live ISO with Buildroot (`linux/buildroot/`), boot-tests it in QEMU, uploads it as an artifact and to the `test-isos` release. x86 reference image, **not NUL**. Not yet run when written.
+- `docs/architecture/NUL_ABI.md`: ABI v0.1 written from what NULCC does, with open items for an LLVM/GCC back end.
+- `docs-site` workflow was failing (the build needs Playwright for PDFs); it now builds with `--no-pdf`.
