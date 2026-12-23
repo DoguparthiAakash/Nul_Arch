@@ -134,7 +134,9 @@ def preprocess(text, filename):
     return expand(lines)
 
 
-def assemble_source(text, filename="<input>", optimize=False):
+def assemble_source(text, filename="<input>", optimize=False, base=None, data_base=None):
+    """base: address the code will be loaded at (only matters for `lal`); data_base: where .data will be (default: the standard window)."""
+    base = N.BASE if base is None else base; DATA_BASE = N.DATA_BASE if data_base is None else data_base
     pre = preprocess(text, filename)
     syms, section, data, dlabels = {"DATA_BASE": DATA_BASE, "STACK_TOP": 0x80030000, **{"csr_" + k: v for k, v in N.CSR.items()}, **N.CSR}, "text", bytearray(), {}
     out_lines, line_info = [], []           # core assembler text lines and (file, line, src) for each
@@ -240,7 +242,7 @@ def assemble_source(text, filename="<input>", optimize=False):
         if "lab" in it:
             kind, _, name = it["lab"].partition(":")
             if name not in pr.labels: raise AsmError(f"undefined label {name!r}", *pr.src_of[pr.items.index(it)])
-            a = N.BASE + 4 * pr.labels[name]; it["imm"] = (a >> 16) if kind == "hi" else (a & 0xFFFF)
+            a = base + 4 * pr.labels[name]; it["imm"] = (a >> 16) if kind == "hi" else (a & 0xFFFF)
     try: pr.words = [N.encode(it, 4 * i, pr.labels) for i, it in enumerate(pr.items)]
     except (AssertionError, KeyError) as ex:
         i = next((i for i, it in enumerate(pr.items) if not _try_encode(it, 4 * i, pr.labels)), 0)
@@ -555,9 +557,9 @@ def listing(pr):
     return "\n".join(out)
 
 
-def assemble(text, filename="<input>", optimize=False):
+def assemble(text, filename="<input>", optimize=False, base=None, data_base=None):
     """-> Program"""
-    return assemble_source(text, filename, optimize)
+    return assemble_source(text, filename, optimize, base, data_base)
 
 
 def main(argv=None):

@@ -1,0 +1,88 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Packaging plan: from `nupkg` to a distribution package manager: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../../favicon.ico" sizes="any"><link rel="icon" href="../../favicon-32.png" type="image/png" sizes="32x32"><link rel="icon" href="../../icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../../index.html">Overview</a><a href="../../how-it-works.html">How it works</a><a href="../../architecture.html">Architecture</a><a href="../../soc.html">SoC</a><a href="../../deep-dives.html">Deep dives</a><a href="../../isa.html">ISA</a><a href="../../assembler.html">Assembler</a><a href="../../compiler.html">Compiler</a><a href="../../simulator.html">Simulator</a><a href="../../chip.html">Chip</a><a href="../../quantum.html">Quantum</a><a href="../../os.html">OS</a><a href="../../nulos.html">NUL-OS</a><a href="../../resilience.html">Resilience</a><a href="../../silicon.html">Silicon</a><a href="../../materials.html">Materials</a><a href="../../research.html">Research</a><a href="../../reference.html">Reference</a><a href="../../docs/index.html" aria-current=page>Docs</a><a href="../../contribute.html">Contribute</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../../docs/index.html">All documents</a></p><h1 id="packaging-plan-from-nupkg-to-a-distribution-package-manager">Packaging plan: from <code>nupkg</code> to a distribution package manager</h1>
+<p>Status: <strong>Specified</strong> (plan). The only thing built is <code>nupkg</code>, the small package manager in NUL-OS. The comparison below is from general knowledge of these projects and should be checked against each project's current documentation before work starts.</p>
+<h2 id="the-real-blocker-is-the-toolchain-not-the-package-manager">The real blocker is the toolchain, not the package manager</h2>
+<p>Every distribution package manager installs programs that were <strong>compiled for one CPU architecture</strong>. A new architecture can only join one after four things exist:</p>
+<ol>
+<li>an <strong>ABI</strong>: calling convention, ELF relocations, data layout (NUL has none written down yet; NULCC has an informal one)</li>
+<li>an <strong>assembler, linker and compiler</strong> that produce ELF for NUL (a GCC or LLVM back end, with binutils or LLVM's own tools)</li>
+<li>a <strong>C library</strong> (musl is much smaller to port than glibc) and a dynamic loader</li>
+<li>a <strong>kernel port</strong> (<code>arch/nul</code>; see <code>NUL_LINUX_PORT.md</code>)</li>
+</ol>
+<p>Until 1 to 3 exist, no package manager can be made to work, and after they exist the choice is mostly about effort.</p>
+<h2 id="where-each-ecosystem-stands-for-a-new-architecture">Where each ecosystem stands for a new architecture</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>System</th>
+<th>How a new architecture joins</th>
+<th>Effort once a toolchain exists</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Buildroot, Yocto/OpenEmbedded</td>
+<td>Cross-compile a whole root file system from source on a normal PC; add a toolchain definition and an architecture entry</td>
+<td>Lowest. Best for the first Linux root file system. No native package manager is needed at first.</td>
+</tr>
+<tr>
+<td>Alpine (apk, musl)</td>
+<td>Small distribution built on musl; new architectures have been added by porting musl and bootstrapping with its build tool</td>
+<td>Low to medium</td>
+</tr>
+<tr>
+<td>Gentoo (Portage)</td>
+<td>Source based; a new architecture gets a keyword and a profile, and a cross toolchain is built with its tools</td>
+<td>Medium. Self-hosting is natural because everything is built from source.</td>
+</tr>
+<tr>
+<td>Nix / nixpkgs</td>
+<td>Source based; a new platform is added to its system definitions and bootstrapped from a first-stage toolchain</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>Debian (dpkg, apt)</td>
+<td>The architecture is added to dpkg's tables, then bootstrapped as an unofficial "port" with Debian's cross-bootstrap tools; later it can be promoted</td>
+<td>Highest: needs glibc and tens of thousands of packages to build</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="recommended-order-for-nul">Recommended order for NUL</h2>
+<ol>
+<li><strong>Write the NUL ABI</strong> from what NULCC does today: registers, argument passing, stack frame, ELF relocation types. Small, and everything below depends on it.</li>
+<li><strong>LLVM back end</strong> (assembler, compiler through clang, linker through lld). One back end gives all three tools. A binutils port is the alternative and is also needed if GCC is chosen.</li>
+<li><strong>musl port</strong> and a <strong>no-MMU Linux</strong> build, with a <strong>Buildroot</strong> root file system. First real Linux program on NUL, tested on the simulator.</li>
+<li><strong>Alpine or Gentoo</strong> for a native, self-hosting system with a real package manager. <strong>Debian ports</strong> last, because of its size.</li>
+</ol>
+<h2 id="how-nupkg-relates">How <code>nupkg</code> relates</h2>
+<p><code>nupkg</code> is a teaching-sized stand-in: its repository entries have the same fields as a Debian control file (<code>Package</code>, <code>Version</code>, <code>Depends</code>, <code>Description</code>) and <code>INDEX.TXT</code> on the ISO uses that layout. Its limits are deliberate and honest: packages are linked at fixed addresses, there is no relocation, no signatures, one program runs at a time. None of it carries over to a real distribution, which will use ELF files and the distribution's own tools.</p>
+<h2 id="evidence">Evidence</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Claim</th>
+<th>Label</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>nupkg</code> installs, removes and enforces one dependency</td>
+<td>Verified, <code>tools/test_nul_os.py</code> (both simulators agree)</td>
+</tr>
+<tr>
+<td>Everything about distributions above</td>
+<td>General knowledge, to be checked against current documentation</td>
+</tr>
+<tr>
+<td>Any distribution package running on NUL</td>
+<td>not done</td>
+</tr>
+</tbody>
+</table></div></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../verification.html">verification page</a>.</div>
+<div><a href="../../verification.html">Verification</a><br><a href="../../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

@@ -1,0 +1,22 @@
+<style>
+#term{background:#0b1020;color:#d7e3ff;font:14px/1.35 "IBM Plex Mono",monospace;padding:12px;border-radius:6px;height:420px;overflow:auto;white-space:pre-wrap;word-break:break-all;outline:none;cursor:text}
+#term:focus{box-shadow:0 0 0 3px #ffb703}
+.tc{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}.tc input,.tc button,.tc select{font:600 14px "IBM Plex Sans",sans-serif;padding:8px 12px;border-radius:4px;border:1px solid var(--line,#c9d3e6);background:#fff;color:var(--ink,#14213d)}
+.tc button{cursor:pointer}.tc button.pri{background:var(--blue,#003AAB);color:#fff;border-color:var(--blue,#003AAB)}.tc button:focus-visible,.tc input:focus-visible{outline:3px solid #ffb703;outline-offset:2px}
+.ts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}.ts div{border:1px solid var(--line,#c9d3e6);border-radius:4px;padding:6px 8px;font-size:12px;color:var(--mut,#5b6578)}.ts b{display:block;font:600 15px "IBM Plex Mono",monospace;color:var(--ink,#14213d)}
+@media(max-width:600px){.ts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<div class="hero"><div class="wrap"><h1 style="max-width:22ch">NUL-OS: a shell and a package manager on the NUL core</h1>
+<p class="lede">Load a NUL-OS test ISO and type commands. Install programs with <code>nupkg</code>, run them, and watch how many instructions the core retires.</p></div></div>
+<section><div class="wrap">
+<div class="callout" style="margin-bottom:18px"><b>What this is, exactly.</b> A small operating system for the NUL instruction set: a shell (<code>nush</code>) and a package manager (<code>nupkg</code>) written in C and built with our own compiler. It runs on the <b>NUL core simulator in your browser</b>, not on a chip. It is <b>not Linux</b> and it does not run Debian packages: those are built for other CPUs. The packages here are programs compiled for NUL. The ISO is read in your browser and never uploaded.</div>
+<div class="tc"><button id="bundled" class="pri">Boot the bundled test ISO</button><label for="isof">or your own ISO</label><input id="isof" type="file" accept=".iso"><label for="mhz">Assumed clock (MHz)</label><input id="mhz" type="number" min="1" max="5000" value="100" style="width:5.5em"><button id="reset">Power off</button></div>
+<div class="tc"><span class="cn" style="font-size:13px;color:var(--mut,#5b6578)">Try:</span><button data-cmd="help">help</button><button data-cmd="nupkg list">nupkg list</button><button data-cmd="nupkg install hello">install hello</button><button data-cmd="hello">hello</button><button data-cmd="nupkg install primes">install primes</button><button data-cmd="primes 100">primes 100</button><button data-cmd="uptime">uptime</button></div>
+<div id="term" tabindex="0" role="textbox" aria-label="NUL-OS terminal" aria-multiline="true">Press "Boot the bundled test ISO", then click here and type.</div>
+<div class="ts"><div>Instructions retired<b id="s_n">-</b></div><div>Busy now (assumed clock)<b id="s_busy">-</b></div><div>Simulator speed on this device<b id="s_sim">-</b></div><div>State<b id="s_state">off</b></div></div>
+<p style="font-size:13px;color:var(--mut,#5b6578)">"Busy" is instructions per second divided by the clock you assume, over the last second. The shell tells the host when it is waiting for a key, so an idle machine retires nothing. Nothing here is measured on a NUL chip.</p>
+</div></section>
+<section><div class="wrap"><h2>What is on the ISO</h2>
+<p><code>BOOT/NUL.IMG</code> is the shell as NUL machine code. <code>PKGS/REPO.BIN</code> is the package repository and <code>PKGS/INDEX.TXT</code> lists it in Debian control-file style. The ISO is a standard ISO 9660 file, so ordinary tools can list it. Build it yourself with <code>python3 tools/build_nul_os.py</code>; the GitHub workflow in <code>.github/workflows/nul-ci.yml</code> builds and tests it on every push.</p>
+<p>Packages are linked at fixed addresses, so there is no relocation yet, one program runs at a time, and there are no files. See <a href="docs/architecture/NUL_PACKAGING.html">the packaging plan</a> for the road to a real distribution package manager.</p></div></section>
+<script src="assets/nulcore.js"></script><script src="assets/nulos.js"></script><script src="assets/nulospage.js"></script>
