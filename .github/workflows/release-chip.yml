@@ -2,7 +2,8 @@ name: Release chip design
 on:
   workflow_dispatch:
   push:
-    tags: ['chip-*']
+    branches: [main]
+    paths: ['rtl/nulcore.v', '.github/workflows/release-chip.yml']
 permissions:
   contents: write
 jobs:
