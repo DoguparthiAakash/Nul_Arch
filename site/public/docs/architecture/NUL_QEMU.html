@@ -1,0 +1,45 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Running NUL images: `emu`, `nul-qemu` and a real QEMU target: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../../favicon.ico" sizes="any"><link rel="icon" href="../../favicon-32.png" type="image/png" sizes="32x32"><link rel="icon" href="../../icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../../index.html">Overview</a><a href="../../how-it-works.html">How it works</a><a href="../../architecture.html">Architecture</a><a href="../../soc.html">SoC</a><a href="../../deep-dives.html">Deep dives</a><a href="../../isa.html">ISA</a><a href="../../assembler.html">Assembler</a><a href="../../compiler.html">Compiler</a><a href="../../simulator.html">Simulator</a><a href="../../chip.html">Chip</a><a href="../../quantum.html">Quantum</a><a href="../../os.html">OS</a><a href="../../nulos.html">NUL-OS</a><a href="../../resilience.html">Resilience</a><a href="../../silicon.html">Silicon</a><a href="../../materials.html">Materials</a><a href="../../research.html">Research</a><a href="../../reference.html">Reference</a><a href="../../docs/index.html" aria-current=page>Docs</a><a href="../../contribute.html">Contribute</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../../docs/index.html">All documents</a></p><h1 id="running-nul-images-emu-nul-qemu-and-a-real-qemu-target">Running NUL images: <code>emu</code>, <code>nul-qemu</code> and a real QEMU target</h1>
+<p>Status: <strong>Specified</strong> (plan) plus two <strong>Implemented</strong> front ends over the NUL-N1 reference simulator.</p>
+<h2 id="what-exists">What exists</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>./emu fetch / run / probe</code></td>
+<td>Downloads test ISOs from GitHub releases, runs C or assembly programs and NUL-OS ISOs, and says why a foreign ISO cannot run.</td>
+</tr>
+<tr>
+<td><code>tools/nul-qemu -cdrom X.iso -nographic -icount</code></td>
+<td>The same simulator with QEMU's option names (<code>-machine nul-virt -cpu nul-n1 -cdrom -kernel -nographic -icount -d</code>).</td>
+</tr>
+</tbody>
+</table></div>
+<p>Both run <strong>NUL-ISA only</strong>. Linux, Windows, BSD and other systems built for x86, ARM or RISC-V cannot run on them, in QEMU or anywhere else, until they are recompiled for NUL.</p>
+<h2 id="the-nul-virt-machine-what-a-qemu-target-must-model">The <code>nul-virt</code> machine (what a QEMU target must model)</h2>
+<ul>
+<li>CPU: NUL-ISA v0.1 with Zlp, Zdiv, Zbi and Zpriv (<code>NUL_PRIV.md</code>), 32 registers.</li>
+<li>RAM: 256 KiB at 0x80000000 (a QEMU machine would make this larger once paging exists in hardware).</li>
+<li>Console: two ring buffers in RAM (output at 0x80039000, input at 0x8003A000, 512 slots each); no interrupts.</li>
+<li>Timer: <code>time</code> and <code>timecmp</code> control registers.</li>
+<li>Boot: NUL-OS image (<code>NULI</code> format) copied to RAM; repository blob at 0x8003B000.</li>
+</ul>
+<h2 id="a-real-qemu-target-not-started">A real QEMU target (not started)</h2>
+<p>QEMU runs a new CPU by translating its instructions to host code (TCG). A target needs about:
+1. <code>target/nul/</code>: CPU state, a decoder for the 73 instructions, translation to TCG ops, exception and CSR handling, MMU walk for NUL-PRIV level 2.
+2. <code>hw/nul/virt.c</code>: the <code>nul-virt</code> machine, with a UART in place of the ring buffers.
+3. A Linux <code>arch/nul</code> and a device tree (see <code>NUL_LINUX_PORT.md</code>).
+4. Regression: the same programs must give identical results to the Python and JavaScript simulators and the RTL.</p>
+<p>That would give fast execution (the browser simulator runs about 6M instructions per second) and make GDB and a booting kernel practical. It needs the toolchain from <code>NUL_PACKAGING.md</code> before it is useful for Linux.</p></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../verification.html">verification page</a>.</div>
+<div><a href="../../verification.html">Verification</a><br><a href="../../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

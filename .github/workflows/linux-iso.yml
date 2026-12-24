@@ -53,7 +53,8 @@ jobs:
         run: |
           timeout 240 qemu-system-i386 -m 256 -cdrom out/linux-x86-test.iso -boot d -display none -serial file:boot.log -no-reboot || true
           touch boot.log
-          echo "::notice title=boot log tail::$(tail -n 25 boot.log | tr -d '\r' | cut -c1-200 | tr '\n' '|')"
+          echo "::warning title=boot log tail::$(tail -n 25 boot.log | tr -cd '[:print:]\n' | cut -c1-200 | tr '\n' '|')"
+          echo "::warning title=boot log size::$(wc -c < boot.log) bytes, qemu: $(qemu-system-i386 --version | head -n 1)"
           grep -q "login:" boot.log
       - uses: actions/upload-artifact@v4
         if: always()
@@ -67,5 +68,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view test-isos >/dev/null 2>&1 || gh release create test-isos --prerelease --title "Test ISOs" --notes "ISOs built by GitHub Actions for testing. linux-x86-test.iso is a real x86 Linux reference image, not NUL."
-          gh release upload test-isos out/linux-x86-test.iso boot.log --clobber
+          if ! { gh release view test-isos || gh release create test-isos --prerelease --title "Test ISOs" --notes "ISOs built by GitHub Actions for testing. linux-x86-test.iso is a real x86 Linux reference image, not NUL."; gh release upload test-isos out/linux-x86-test.iso boot.log --clobber; } > rel.log 2>&1; then
+            echo "::error title=release step failed::$(tail -n 6 rel.log | tr -cd '[:print:]\n' | cut -c1-300 | tr '\n' '|')"
+            exit 1
+          fi

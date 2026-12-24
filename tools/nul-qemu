@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""nul-qemu: run NUL images with a QEMU-style command line on the NUL-N1 reference simulator.
+
+  tools/nul-qemu -machine nul-virt -cpu nul-n1 -cdrom iso/nul-os-0.1.iso -nographic
+  tools/nul-qemu -kernel isa/programs_ext/kernel_rr.nul -nographic
+  echo "uname" | tools/nul-qemu -cdrom iso/nul-os-0.1.iso -nographic
+
+This is NOT QEMU. It is a small front end with QEMU's option names over our own simulator
+(docs/architecture/NUL_QEMU.md says what a real QEMU target would add). It runs only NUL-ISA
+images; x86, ARM and RISC-V operating systems cannot run on it."""
+import argparse, os, sys
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT + "/tools"); sys.path.insert(0, ROOT + "/isa")
+import nulisa as N
+import run_nul_os as R
+
+ap = argparse.ArgumentParser(prog="nul-qemu", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+ap.add_argument("-machine", default="nul-virt", help="only nul-virt (256 KiB RAM at 0x80000000, ring-buffer console)")
+ap.add_argument("-cpu", default="nul-n1", help="nul-n1 (reference simulator, same results as the RTL)")
+ap.add_argument("-m", default="256K", help="fixed at 256K in this version")
+ap.add_argument("-cdrom", help="NUL-OS ISO (ISO 9660 with /BOOT/NUL.IMG)")
+ap.add_argument("-kernel", help="a NUL assembly file (.nul/.s) to assemble and run bare")
+ap.add_argument("-nographic", action="store_true", help="console on stdio (the only mode)")
+ap.add_argument("-serial", default="stdio")
+ap.add_argument("-icount", action="store_true", help="print instructions retired at exit")
+ap.add_argument("-d", dest="trace", action="store_true", help="trace every instruction to stderr")
+ap.add_argument("-limit", type=int, default=50_000_000, help="stop after this many instructions")
+a = ap.parse_args()
+if a.machine != "nul-virt" or a.cpu not in ("nul-n1", "nul-n1-sim"): sys.exit("nul-qemu: supported: -machine nul-virt -cpu nul-n1")
+if bool(a.cdrom) == bool(a.kernel): sys.exit("nul-qemu: give exactly one of -cdrom or -kernel")
+
+def report(c):
+    if a.icount: print(f"\n[icount: {c.n} instructions retired{', halted' if c.halted else ''}]", file=sys.stderr)
+
+if a.kernel:
+    import nulasm
+    src = open(a.kernel).read(); pr = nulasm.assemble(src, a.kernel)
+    c = N.Core(pr.words, pr.data)
+    while not c.halted and c.n < a.limit:
+        if a.trace: print(f"{c.pc:08x}", file=sys.stderr)
+        c.step()
+    print(f"[halted after {c.n} instructions]"); report(c); sys.exit(0)
+
+c = R.boot(R.read_iso(a.cdrom)); t = R.Terminal(c)
+def pump():
+    while not c.halted and not t.idle() and c.n < a.limit:
+        if a.trace: print(f"{c.pc:08x}", file=sys.stderr)
+        c.step()
+    sys.stdout.write(t.read()); sys.stdout.flush()
+pump()
+try:
+    while not c.halted and c.n < a.limit:
+        line = sys.stdin.readline()
+        if not line: break
+        t.type(line.rstrip("\n") + "\r"); pump()
+except KeyboardInterrupt: pass
+print(); report(c)

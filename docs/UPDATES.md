@@ -198,3 +198,8 @@ Fabricated, Measured. Nothing here is Fabricated or Measured.
 
 - `emu` (repo root, one Python file): `emu fetch` (test ISOs from the `test-isos` release), `emu run prog.c|prog.nul` (compile/assemble and run on the reference simulator), `emu run nul-os.iso` (interactive NUL-OS shell), `emu probe any.iso` (says what an ISO is and, for x86/UEFI images, that it cannot run on NUL until ported and what is missing), `emu update`. Outside a checkout it downloads the sources from GitHub into `~/.nul-emu`. Install: `curl -fsSLO https://raw.githubusercontent.com/DoguparthiAakash/Nul_Arch/main/emu && python3 emu help`.
 - Tested here: C program, NUL-OS session over a pipe, probe of a NUL-OS ISO and of a synthetic x86 El Torito image. `fetch` and `update` untested (need the network from your machine).
+
+## 2026-12-24 nul-qemu and the QEMU target plan
+
+- `tools/nul-qemu`: QEMU-style options over the NUL-N1 simulator (alongside `emu`). `docs/architecture/NUL_QEMU.md` lists what a real QEMU target would need. Runs NUL-ISA images only.
+- Linux x86 ISO workflow: Buildroot build now succeeds on GitHub Actions; the boot test and release upload still fail and the workflow now reports why in annotations.

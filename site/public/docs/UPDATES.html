@@ -216,6 +216,11 @@ Fabricated, Measured. Nothing here is Fabricated or Measured.</p>
 <li><code>.github/workflows/linux-iso.yml</code> builds a real 32-bit x86 Linux live ISO with Buildroot (<code>linux/buildroot/</code>), boot-tests it in QEMU, uploads it as an artifact and to the <code>test-isos</code> release. x86 reference image, <strong>not NUL</strong>. Not yet run when written.</li>
 <li><code>docs/architecture/NUL_ABI.md</code>: ABI v0.1 written from what NULCC does, with open items for an LLVM/GCC back end.</li>
 <li><code>docs-site</code> workflow was failing (the build needs Playwright for PDFs); it now builds with <code>--no-pdf</code>.</li>
+</ul>
+<h2 id="2026-12-23-emu-command">2026-12-23 <code>emu</code> command</h2>
+<ul>
+<li><code>emu</code> (repo root, one Python file): <code>emu fetch</code> (test ISOs from the <code>test-isos</code> release), <code>emu run prog.c|prog.nul</code> (compile/assemble and run on the reference simulator), <code>emu run nul-os.iso</code> (interactive NUL-OS shell), <code>emu probe any.iso</code> (says what an ISO is and, for x86/UEFI images, that it cannot run on NUL until ported and what is missing), <code>emu update</code>. Outside a checkout it downloads the sources from GitHub into <code>~/.nul-emu</code>. Install: <code>curl -fsSLO https://raw.githubusercontent.com/DoguparthiAakash/Nul_Arch/main/emu &amp;&amp; python3 emu help</code>.</li>
+<li>Tested here: C program, NUL-OS session over a pipe, probe of a NUL-OS ISO and of a synthetic x86 El Torito image. <code>fetch</code> and <code>update</code> untested (need the network from your machine).</li>
 </ul></div></section>
 <footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../verification.html">verification page</a>.</div>
 <div><a href="../verification.html">Verification</a><br><a href="../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../docs/UPDATES.html">Update log</a></div></div></footer></body></html>
