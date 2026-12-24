@@ -17,7 +17,7 @@ jobs:
       - name: Host packages
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential libncurses-dev unzip bc cpio rsync file wget qemu-system-x86 xorriso genisoimage libelf-dev bison flex
+          sudo apt-get install -y grub-pc-bin grub-common mtools tesseract-ocr imagemagick socat build-essential libncurses-dev unzip bc cpio rsync file wget qemu-system-x86 xorriso genisoimage libelf-dev bison flex
       - uses: actions/cache@v4
         with:
           path: ~/dl
@@ -34,6 +34,7 @@ jobs:
         with:
           path: ~/buildroot/output
           key: br-out-${{ env.BR_SERIES }}-${{ hashFiles('linux/buildroot/x86_iso_defconfig', 'linux/buildroot/linux.fragment', 'linux/buildroot/post_build.sh') }}
+          restore-keys: br-out-${{ env.BR_SERIES }}-
       - name: Configure
         run: |
           cd ~/buildroot
@@ -55,11 +56,14 @@ jobs:
         with:
           path: ~/buildroot/output
           key: br-out-${{ env.BR_SERIES }}-${{ hashFiles('linux/buildroot/x86_iso_defconfig', 'linux/buildroot/linux.fragment', 'linux/buildroot/post_build.sh') }}
-      - name: Collect ISO
+      - name: Make the ISO with the host's GRUB (grub-mkrescue)
         run: |
-          mkdir -p out
-          ls -l ~/buildroot/output/images
-          cp ~/buildroot/output/images/rootfs.iso9660 out/linux-x86-test.iso
+          I=~/buildroot/output/images; ls -l $I
+          rm -rf iso && mkdir -p iso/boot/grub out
+          cp $I/bzImage iso/boot/vmlinuz
+          cp $I/rootfs.cpio.gz iso/boot/initrd.img
+          cp linux/buildroot/grub.cfg iso/boot/grub/grub.cfg
+          grub-mkrescue -o out/linux-x86-test.iso iso -- -volid NUL_LINUX_X86 2>&1 | tail -n 5
           ls -l out
       - name: Inspect the ISO
         continue-on-error: true
@@ -82,6 +86,16 @@ jobs:
           touch boot.log
           echo "::warning title=iso boot::$(wc -c < boot.log) bytes|$(tail -n 20 boot.log | tr -cd '[:print:]\n' | cut -c1-160 | tr '\n' '|')"
           grep -q "login:" boot.log
+      - name: Screen capture of the ISO boot (text read back with OCR)
+        continue-on-error: true
+        run: |
+          qemu-system-i386 -m 256 -cdrom out/linux-x86-test.iso -boot d -vga std -display none -monitor unix:/tmp/mon,server,nowait -no-reboot &
+          sleep 40
+          echo "screendump /tmp/s.ppm" | socat - UNIX-CONNECT:/tmp/mon; sleep 2
+          echo quit | socat - UNIX-CONNECT:/tmp/mon || true
+          convert /tmp/s.ppm -resize 200% /tmp/s.png
+          tesseract /tmp/s.png screen 2>/dev/null || true
+          echo "::warning title=screen text::$(tr -cd '[:print:]\n' < screen.txt | grep -v '^ *$' | cut -c1-120 | tr '\n' '|')"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
