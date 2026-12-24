@@ -203,3 +203,8 @@ Fabricated, Measured. Nothing here is Fabricated or Measured.
 
 - `tools/nul-qemu`: QEMU-style options over the NUL-N1 simulator (alongside `emu`). `docs/architecture/NUL_QEMU.md` lists what a real QEMU target would need. Runs NUL-ISA images only.
 - Linux x86 ISO workflow: Buildroot build now succeeds on GitHub Actions; the boot test and release upload still fail and the workflow now reports why in annotations.
+
+## 2026-12-25 Real Linux ISO boots
+
+- `linux-x86-test.iso` (Buildroot 2025.02 root file system and kernel, GRUB from `grub-mkrescue`) is built by `.github/workflows/linux-iso.yml`, boots to a login prompt in QEMU on both the serial console and the screen (checked on GitHub Actions), and is published at the `test-isos` release. Earlier failures: Buildroot's own ISO step produced an image that printed nothing, so the ISO is now made with the host's GRUB; `/dev` was not mounted for the getty.
+- It is 32-bit **x86** Linux, a reference image. It is not Linux on NUL.
