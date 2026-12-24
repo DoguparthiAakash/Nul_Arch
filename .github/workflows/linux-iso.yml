@@ -28,6 +28,12 @@ jobs:
           TAG=$(git ls-remote --tags --refs https://gitlab.com/buildroot.org/buildroot.git "refs/tags/${BR_SERIES}*" | sed 's|.*refs/tags/||' | grep -E '^[0-9.]+$' | sort -V | tail -n 1)
           echo "Using Buildroot $TAG"
           git clone --depth 1 --branch "$TAG" https://gitlab.com/buildroot.org/buildroot.git ~/buildroot
+      - name: Restore Buildroot output
+        id: outcache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/buildroot/output
+          key: br-out-${{ env.BR_SERIES }}-${{ hashFiles('linux/buildroot/x86_iso_defconfig', 'linux/buildroot/linux.fragment', 'linux/buildroot/post_build.sh') }}
       - name: Configure
         run: |
           cd ~/buildroot
@@ -43,18 +49,38 @@ jobs:
             echo "::error title=buildroot tail::$(tail -n 15 "$HOME/build.log" | cut -c1-300 | tr '\n' '|')"
             exit 1
           fi
+      - name: Save Buildroot output
+        if: success()
+        uses: actions/cache/save@v4
+        with:
+          path: ~/buildroot/output
+          key: br-out-${{ env.BR_SERIES }}-${{ hashFiles('linux/buildroot/x86_iso_defconfig', 'linux/buildroot/linux.fragment', 'linux/buildroot/post_build.sh') }}
       - name: Collect ISO
         run: |
           mkdir -p out
           ls -l ~/buildroot/output/images
           cp ~/buildroot/output/images/rootfs.iso9660 out/linux-x86-test.iso
           ls -l out
-      - name: Boot test in QEMU (waits for the login prompt)
+      - name: Inspect the ISO
+        continue-on-error: true
         run: |
-          timeout 240 qemu-system-i386 -m 256 -cdrom out/linux-x86-test.iso -boot d -display none -serial file:boot.log -no-reboot || true
+          {
+            xorriso -indev out/linux-x86-test.iso -report_el_torito plain -find / -maxdepth 3 2>&1 | tail -n 40
+          } > iso.txt
+          echo "::warning title=iso layout::$(tr -cd '[:print:]\n' < iso.txt | cut -c1-160 | tr '\n' '|')"
+      - name: Boot test A - kernel and root file system directly (no ISO)
+        continue-on-error: true
+        run: |
+          I=~/buildroot/output/images; ls -l $I
+          timeout 120 qemu-system-i386 -m 256 -kernel $I/bzImage -initrd $I/rootfs.cpio.gz -append "console=ttyS0 rdinit=/sbin/init" -display none -serial file:bootA.log -no-reboot || true
+          touch bootA.log
+          echo "::warning title=kernel direct boot::$(wc -c < bootA.log) bytes|$(tail -n 12 bootA.log | tr -cd '[:print:]\n' | cut -c1-160 | tr '\n' '|')"
+          grep -q "login:" bootA.log
+      - name: Boot test B - the ISO (waits for the login prompt)
+        run: |
+          timeout 150 qemu-system-i386 -m 256 -cdrom out/linux-x86-test.iso -boot d -display none -serial file:boot.log -no-reboot || true
           touch boot.log
-          echo "::warning title=boot log tail::$(tail -n 25 boot.log | tr -cd '[:print:]\n' | cut -c1-200 | tr '\n' '|')"
-          echo "::warning title=boot log size::$(wc -c < boot.log) bytes, qemu: $(qemu-system-i386 --version | head -n 1)"
+          echo "::warning title=iso boot::$(wc -c < boot.log) bytes|$(tail -n 20 boot.log | tr -cd '[:print:]\n' | cut -c1-160 | tr '\n' '|')"
           grep -q "login:" boot.log
       - uses: actions/upload-artifact@v4
         if: always()
@@ -63,12 +89,14 @@ jobs:
           path: |
             out/linux-x86-test.iso
             boot.log
+            bootA.log
+            iso.txt
       - name: Publish to the test-isos release
         if: always() && github.ref == 'refs/heads/main' && hashFiles('out/linux-x86-test.iso') != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! { gh release view test-isos || gh release create test-isos --prerelease --title "Test ISOs" --notes "ISOs built by GitHub Actions for testing. linux-x86-test.iso is a real x86 Linux reference image, not NUL."; gh release upload test-isos out/linux-x86-test.iso boot.log --clobber; } > rel.log 2>&1; then
+          if ! { gh release view test-isos || gh release create test-isos --prerelease --title "Test ISOs" --notes "ISOs built by GitHub Actions for testing. linux-x86-test.iso is a real x86 Linux reference image, not NUL."; gh release upload test-isos out/linux-x86-test.iso --clobber; for f in boot.log bootA.log iso.txt; do [ -s $f ] && gh release upload test-isos $f --clobber; done; true; } > rel.log 2>&1; then
             echo "::error title=release step failed::$(tail -n 6 rel.log | tr -cd '[:print:]\n' | cut -c1-300 | tr '\n' '|')"
             exit 1
           fi
