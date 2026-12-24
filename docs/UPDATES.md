@@ -208,3 +208,8 @@ Fabricated, Measured. Nothing here is Fabricated or Measured.
 
 - `linux-x86-test.iso` (Buildroot 2025.02 root file system and kernel, GRUB from `grub-mkrescue`) is built by `.github/workflows/linux-iso.yml`, boots to a login prompt in QEMU on both the serial console and the screen (checked on GitHub Actions), and is published at the `test-isos` release. Earlier failures: Buildroot's own ISO step produced an image that printed nothing, so the ISO is now made with the host's GRUB; `/dev` was not mounted for the getty.
 - It is 32-bit **x86** Linux, a reference image. It is not Linux on NUL.
+
+## 2026-12-25 Chip release workflow and CPU on the OS page
+
+- `.github/workflows/release-chip.yml`: runs the tests and co-simulation, then publishes the NUL-N1 RTL, tools, simulators and NUL-OS ISO as a GitHub release with checksums. It states that NUL-N1 is not synthesized: no speed, power or area numbers.
+- `/os` page: says which CPU it runs (NUL-N1), links NUL-OS, explains that the chip page is NXD-0 (NUL-mini, the only synthesized core), and adds a button that loads the Linux test ISO from the release.

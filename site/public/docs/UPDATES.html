@@ -221,6 +221,16 @@ Fabricated, Measured. Nothing here is Fabricated or Measured.</p>
 <ul>
 <li><code>emu</code> (repo root, one Python file): <code>emu fetch</code> (test ISOs from the <code>test-isos</code> release), <code>emu run prog.c|prog.nul</code> (compile/assemble and run on the reference simulator), <code>emu run nul-os.iso</code> (interactive NUL-OS shell), <code>emu probe any.iso</code> (says what an ISO is and, for x86/UEFI images, that it cannot run on NUL until ported and what is missing), <code>emu update</code>. Outside a checkout it downloads the sources from GitHub into <code>~/.nul-emu</code>. Install: <code>curl -fsSLO https://raw.githubusercontent.com/DoguparthiAakash/Nul_Arch/main/emu &amp;&amp; python3 emu help</code>.</li>
 <li>Tested here: C program, NUL-OS session over a pipe, probe of a NUL-OS ISO and of a synthetic x86 El Torito image. <code>fetch</code> and <code>update</code> untested (need the network from your machine).</li>
+</ul>
+<h2 id="2026-12-24-nul-qemu-and-the-qemu-target-plan">2026-12-24 nul-qemu and the QEMU target plan</h2>
+<ul>
+<li><code>tools/nul-qemu</code>: QEMU-style options over the NUL-N1 simulator (alongside <code>emu</code>). <code>docs/architecture/NUL_QEMU.md</code> lists what a real QEMU target would need. Runs NUL-ISA images only.</li>
+<li>Linux x86 ISO workflow: Buildroot build now succeeds on GitHub Actions; the boot test and release upload still fail and the workflow now reports why in annotations.</li>
+</ul>
+<h2 id="2026-12-25-real-linux-iso-boots">2026-12-25 Real Linux ISO boots</h2>
+<ul>
+<li><code>linux-x86-test.iso</code> (Buildroot 2025.02 root file system and kernel, GRUB from <code>grub-mkrescue</code>) is built by <code>.github/workflows/linux-iso.yml</code>, boots to a login prompt in QEMU on both the serial console and the screen (checked on GitHub Actions), and is published at the <code>test-isos</code> release. Earlier failures: Buildroot's own ISO step produced an image that printed nothing, so the ISO is now made with the host's GRUB; <code>/dev</code> was not mounted for the getty.</li>
+<li>It is 32-bit <strong>x86</strong> Linux, a reference image. It is not Linux on NUL.</li>
 </ul></div></section>
 <footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../verification.html">verification page</a>.</div>
 <div><a href="../verification.html">Verification</a><br><a href="../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

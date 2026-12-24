@@ -7,8 +7,15 @@ function stats() {
   if (!emu) return; try { const s = emu.get_statistics ? emu.get_statistics() : null; const n = s && s.cpu ? s.cpu.instruction_counter : (emu.v86 && emu.v86.cpu ? emu.v86.cpu.instruction_counter[0] : null);
     if (n != null) { const t = performance.now(); if (last) $("ips").textContent = (((n - last) >>> 0) / ((t - lastT) / 1000) / 1e6).toFixed(1) + " million"; last = n; lastT = t; $("icnt").textContent = (n / 1e6).toFixed(0) + " million"; } } catch (_) {}
 }
+let relFile = null;
+$("relbtn").onclick = async () => {
+  const u = "https://github.com/DoguparthiAakash/Nul_Arch/releases/download/test-isos/linux-x86-test.iso";
+  status("Downloading the Linux test ISO (about 25 MB)...");
+  try { const r = await fetch(u); if (!r.ok) throw new Error("HTTP " + r.status); relFile = new File([await r.blob()], "linux-x86-test.iso"); status("Downloaded. Press Boot."); }
+  catch (e) { relFile = null; status("The browser could not fetch it directly (" + e.message + "). Download linux-x86-test.iso from the releases page, then choose it with the file box."); }
+};
 $("boot").onclick = () => {
-  stop(); const f = $("iso").files[0]; const mem = (+$("mem").value) * 1024 * 1024;
+  stop(); const f = $("iso").files[0] || relFile; const mem = (+$("mem").value) * 1024 * 1024;
   const A = "assets/v86/", cfg = { wasm_path: A + "v86.wasm", memory_size: mem, vga_memory_size: 8 * 1024 * 1024, screen_container: $("scr"), bios: { url: A + "seabios.bin" }, vga_bios: { url: A + "vgabios.bin" }, autostart: true };
   if (f) cfg.cdrom = { buffer: f }; else status("No ISO chosen: the emulated PC will start and report that it has nothing to boot.");
   try { emu = new V86(cfg); } catch (e) { status("Could not start: " + e.message); return; }

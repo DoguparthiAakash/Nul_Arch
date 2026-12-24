@@ -1,0 +1,55 @@
+name: Release chip design
+on:
+  workflow_dispatch:
+  push:
+    tags: ['chip-*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - name: Tools
+        run: |
+          sudo apt-get update && sudo apt-get install -y iverilog
+          python3 -m pip install pycdlib
+      - name: Verify the design before releasing it
+        run: |
+          python3 isa/test_nulasm.py
+          python3 site/test_nulcore.py
+          python3 tools/test_kernel.py
+          python3 tools/cosim_nulcore.py --random 40 --no-mutants | tee cosim.log
+      - name: Bundle
+        id: b
+        run: |
+          D=$(date -u +%Y%m%d); S=$(git rev-parse --short HEAD); N="nul-n1-rtl-$D-$S"
+          mkdir -p "$N"
+          cp -r rtl isa docs/architecture/NUL_ISA.md docs/architecture/NUL_PRIV.md docs/architecture/NUL_ABI.md "$N"/ 2>/dev/null || true
+          mkdir -p "$N/tools" "$N/os" "$N/iso" "$N/sim"
+          cp tools/cosim_nulcore.py tools/test_kernel.py tools/build_nul_os.py tools/run_nul_os.py "$N/tools/"
+          cp -r os/*.c os/*.h os/pkgs "$N/os/"
+          cp iso/nul-os-0.1.iso "$N/iso/"
+          cp site/public/assets/nulcore.js site/public/assets/nulcc.js "$N/sim/"
+          cp cosim.log "$N/cosim.log"
+          cat > "$N/MANIFEST.md" <<M
+          # NUL-N1 RTL release $D ($S)
+          Contents: RTL (rtl/, main core rtl/nulcore.v), assembler and ISA tools (isa/), simulators (sim/), NUL-OS sources and test ISO, co-simulation log.
+          Evidence: RTL simulated against the Python reference simulator in iverilog (cosim.log). Simulators agree with each other.
+          NOT done: logic synthesis, place and route, GDS, timing, power, fabrication. No speed, power or area numbers exist for NUL-N1.
+          Previous synthesized design: NXD-0 (NUL-mini), see the gds-* releases.
+          M
+          sed -i 's/^          //' "$N/MANIFEST.md"
+          tar czf "$N.tar.gz" "$N" && zip -qr "$N.zip" "$N"
+          sha256sum "$N.tar.gz" "$N.zip" > SHA256SUMS
+          echo "name=$N" >> "$GITHUB_OUTPUT"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          N=${{ steps.b.outputs.name }}
+          gh release create "chip-$N" --prerelease --title "NUL-N1 RTL $N" --notes-file "$N/MANIFEST.md" "$N.tar.gz" "$N.zip" SHA256SUMS
