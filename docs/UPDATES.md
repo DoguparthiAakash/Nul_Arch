@@ -213,3 +213,8 @@ Fabricated, Measured. Nothing here is Fabricated or Measured.
 
 - `.github/workflows/release-chip.yml`: runs the tests and co-simulation, then publishes the NUL-N1 RTL, tools, simulators and NUL-OS ISO as a GitHub release with checksums. It states that NUL-N1 is not synthesized: no speed, power or area numbers.
 - `/os` page: says which CPU it runs (NUL-N1), links NUL-OS, explains that the chip page is NXD-0 (NUL-mini, the only synthesized core), and adds a button that loads the Linux test ISO from the release.
+
+## 2026-12-25 First toolchain step: ELF
+
+- Decision recorded: NUL is RISC-style with its own encoding; all supporting software is ours (`DECISIONS.md`).
+- `tools/nulelf.py`: writes NUL programs as ELF32 executables (code and data segments, symbol table) and loads them back; `tools/test_nulelf.py` checks the round trip on three programs against direct assembly and the file against GNU `readelf`. Added to CI. Relocations and a linker are not done yet.

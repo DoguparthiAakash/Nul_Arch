@@ -1,0 +1,8 @@
+main:
+    li   r1, 5
+    la   r2, d
+    lw   r3, [r2, 0]
+    add  r1, r1, r3
+    hlt
+.data
+d:  .word 7

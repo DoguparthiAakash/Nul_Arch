@@ -540,3 +540,7 @@ Decided by the project owner. NUL-ISA remains the instruction set of all NUL cor
 ## 2026-12-22: NUL-N1 and NUL-ISA are the primary core; NUL-mini is frozen
 
 Decided by the project owner ("modify the architecture for our own, like ARM does"). NUL-mini (RV-lite, 8 registers, 8 bits) stays as the frozen bring-up core that produced the real NXD-0 netlist and the gate-level viewer. New work goes into NUL-N1 (NUL-ISA in RTL), the compiler and extensions. New instructions are chosen from mined instruction-pair statistics of compiled programs (`tools/mine_pairs.js`), then specified, put in the simulators and the RTL, and co-simulated.
+
+## 2026-12-25: NUL is a RISC design with its own encoding; we build all supporting software ourselves
+
+Decided by the project owner ("like ARM, let's use only the RISC [style], let us design all the other supports for NUL"). NUL-ISA keeps its own encoding and extensions; it does not become RISC-V plus custom instructions. The cost is accepted: NUL needs its own ABI, object format, assembler, linker, compiler back end, C library and kernel port before any Linux distribution can run (see `NUL_ABI.md`, `NUL_PACKAGING.md`, `NUL_LINUX_PORT.md`). First step: an ELF32 object format (`tools/nulelf.py`, machine number 0x4E55 private until assigned).
