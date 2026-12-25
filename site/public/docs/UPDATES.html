@@ -231,6 +231,16 @@ Fabricated, Measured. Nothing here is Fabricated or Measured.</p>
 <ul>
 <li><code>linux-x86-test.iso</code> (Buildroot 2025.02 root file system and kernel, GRUB from <code>grub-mkrescue</code>) is built by <code>.github/workflows/linux-iso.yml</code>, boots to a login prompt in QEMU on both the serial console and the screen (checked on GitHub Actions), and is published at the <code>test-isos</code> release. Earlier failures: Buildroot's own ISO step produced an image that printed nothing, so the ISO is now made with the host's GRUB; <code>/dev</code> was not mounted for the getty.</li>
 <li>It is 32-bit <strong>x86</strong> Linux, a reference image. It is not Linux on NUL.</li>
+</ul>
+<h2 id="2026-12-25-chip-release-workflow-and-cpu-on-the-os-page">2026-12-25 Chip release workflow and CPU on the OS page</h2>
+<ul>
+<li><code>.github/workflows/release-chip.yml</code>: runs the tests and co-simulation, then publishes the NUL-N1 RTL, tools, simulators and NUL-OS ISO as a GitHub release with checksums. It states that NUL-N1 is not synthesized: no speed, power or area numbers.</li>
+<li><code>/os</code> page: says which CPU it runs (NUL-N1), links NUL-OS, explains that the chip page is NXD-0 (NUL-mini, the only synthesized core), and adds a button that loads the Linux test ISO from the release.</li>
+</ul>
+<h2 id="2026-12-25-first-toolchain-step-elf">2026-12-25 First toolchain step: ELF</h2>
+<ul>
+<li>Decision recorded: NUL is RISC-style with its own encoding; all supporting software is ours (<code>DECISIONS.md</code>).</li>
+<li><code>tools/nulelf.py</code>: writes NUL programs as ELF32 executables (code and data segments, symbol table) and loads them back; <code>tools/test_nulelf.py</code> checks the round trip on three programs against direct assembly and the file against GNU <code>readelf</code>. Added to CI. Relocations and a linker are not done yet.</li>
 </ul></div></section>
 <footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../verification.html">verification page</a>.</div>
 <div><a href="../verification.html">Verification</a><br><a href="../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

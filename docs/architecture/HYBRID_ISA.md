@@ -2,6 +2,8 @@
 
 Revision 1.0, 2026-12-02.
 
+> **Note (2026-12-25):** the RISC-V control environment (NUL-R) in this document is superseded by the decision that NUL keeps its own ISA (`DECISIONS.md`). The heterogeneous-engine interface (NUL-XE) still applies as an idea. See `NUL_HYBRID_PLAN.md`.
+
 NUL-X has two software-visible execution interfaces:
 
 1. **NUL-R**, a ratified RISC-V RV64 environment.

@@ -1,0 +1,141 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NUL as a hybrid: what each ancestor contributes, and where it lands: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../../favicon.ico" sizes="any"><link rel="icon" href="../../favicon-32.png" type="image/png" sizes="32x32"><link rel="icon" href="../../icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../../index.html">Overview</a><a href="../../how-it-works.html">How it works</a><a href="../../architecture.html">Architecture</a><a href="../../soc.html">SoC</a><a href="../../deep-dives.html">Deep dives</a><a href="../../isa.html">ISA</a><a href="../../assembler.html">Assembler</a><a href="../../compiler.html">Compiler</a><a href="../../simulator.html">Simulator</a><a href="../../chip.html">Chip</a><a href="../../quantum.html">Quantum</a><a href="../../os.html">OS</a><a href="../../nulos.html">NUL-OS</a><a href="../../resilience.html">Resilience</a><a href="../../silicon.html">Silicon</a><a href="../../materials.html">Materials</a><a href="../../research.html">Research</a><a href="../../reference.html">Reference</a><a href="../../docs/index.html" aria-current=page>Docs</a><a href="../../contribute.html">Contribute</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../../docs/index.html">All documents</a></p><h1 id="nul-as-a-hybrid-what-each-ancestor-contributes-and-where-it-lands">NUL as a hybrid: what each ancestor contributes, and where it lands</h1>
+<p>Status: <strong>Specified</strong> (plan). It extends <code>ARCH_SURVEY.md</code>, which lists the ideas; this page says where each idea goes in NUL, how far along it is, and what the next step is.</p>
+<h2 id="what-hybrid-means-here">What "hybrid" means here</h2>
+<p>Some Linux distributions mix parts of Linux and BSD. NUL does the same at the design level: it takes ideas from many architectures and rebuilds them as NUL's own parts. It does <strong>not</strong> mean running their software. A NUL core does not execute x86, ARM or RISC-V code, and a GPU or quantum program does not run on it. The instruction set stays NUL-ISA, RISC style, with its own encoding (<code>DECISIONS.md</code>, 2026-12-25).</p>
+<p>Rule from the survey: an idea becomes an instruction or block only with measured evidence (instruction mining, simulator, RTL, co-simulation). Until then it stays in this table.</p>
+<p>Status labels: <strong>Implemented</strong> (in simulators and RTL, tested), <strong>Specified</strong> (written, not built), <strong>Planned</strong>, <strong>Not adopted</strong>.</p>
+<h2 id="map">Map</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Ancestor</th>
+<th>What NUL takes</th>
+<th>NUL part</th>
+<th>Status</th>
+<th>Next step</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ARM (AArch64)</td>
+<td>Fixed width, load-store, conditional select, post-increment, load/store pairs</td>
+<td>NUL-ISA core set, <code>csel</code>, indexed addressing</td>
+<td>Implemented (core set); pairs Planned</td>
+<td>Mine load/store-pair frequency in compiled code</td>
+</tr>
+<tr>
+<td>RISC (MIPS, SPARC lessons)</td>
+<td>Simple pipeline, no delay slots, no register windows</td>
+<td>NUL-N1 single-cycle, NUL-P1 5-stage</td>
+<td>Implemented</td>
+<td>Pipelined NUL-N1</td>
+</tr>
+<tr>
+<td>RISC-V</td>
+<td>Small base plus optional extensions</td>
+<td>NUL's extension scheme (Zlp, Zdiv, Zbi, Zpriv)</td>
+<td>Implemented (scheme only; not its encoding)</td>
+<td>Keep extension numbering stable in the ABI</td>
+</tr>
+<tr>
+<td>x86</td>
+<td>Rich addressing cuts instruction count</td>
+<td>Indexed addressing</td>
+<td>Implemented</td>
+<td>None</td>
+</tr>
+<tr>
+<td>DSP</td>
+<td>Zero-overhead loops, saturating arithmetic, dot products</td>
+<td>Zlp hardware loops, <code>sdot4</code></td>
+<td>Implemented; saturating ops Planned</td>
+<td>Mine saturating patterns</td>
+</tr>
+<tr>
+<td>6502, AVR, small MCUs</td>
+<td>Few gates, memory-mapped I/O, deterministic timing</td>
+<td>NUL-mini, NXD-0, memory-mapped console</td>
+<td>Implemented</td>
+<td>None (NUL-mini frozen)</td>
+</tr>
+<tr>
+<td>ARC, Xtensa</td>
+<td>Configurable instruction set per product</td>
+<td>Extensions chosen per chip; mined pairs</td>
+<td>Specified</td>
+<td>Extension profile table in the ABI</td>
+</tr>
+<tr>
+<td>Privileged architectures (ARM, RISC-V, x86)</td>
+<td>Modes, traps, timer, system call, paging</td>
+<td>NUL-PRIV</td>
+<td>Level 1 Implemented; level 2 paging in simulators only</td>
+<td>Paging RTL and TLB</td>
+</tr>
+<tr>
+<td>GPU</td>
+<td>Many small cores fed from a work queue</td>
+<td>NUL-CLUSTER</td>
+<td>Specified, simulated</td>
+<td>Multicore NUL-N1 cluster model</td>
+</tr>
+<tr>
+<td>AI accelerators</td>
+<td>Reuse each operand; low-precision integer math</td>
+<td><code>sdot4</code>, planned matrix tile</td>
+<td><code>sdot4</code> Implemented; tile Planned</td>
+<td>Prove an instruction-count benefit on a small network first</td>
+</tr>
+<tr>
+<td>Dataflow, spatial chips</td>
+<td>Remove caches, move data in tiles</td>
+<td>Dataflow notes</td>
+<td>Specified</td>
+<td>None until a memory system exists</td>
+</tr>
+<tr>
+<td>DPU, SmartNIC</td>
+<td>Small cores near the data</td>
+<td>NXS-1 SoC plan</td>
+<td>Specified</td>
+<td>Not started</td>
+</tr>
+<tr>
+<td>FPGA</td>
+<td>Prototype cores before silicon</td>
+<td>NUL-N1 on an FPGA board</td>
+<td>Planned</td>
+<td>Pick a board, synthesize NUL-N1</td>
+</tr>
+<tr>
+<td>Neuromorphic</td>
+<td>Event-driven, sparse work saves energy</td>
+<td>Not part of NUL-ISA</td>
+<td>Not adopted</td>
+<td>Revisit with a measured sparse workload</td>
+</tr>
+<tr>
+<td>Quantum processors</td>
+<td>Different physics</td>
+<td>NUL-Q (classical support), NUL-IM (annealing-style engine)</td>
+<td>Specified; simulator built; NUL-IM not started</td>
+<td>NUL-IM bit-exact model and test</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="order-of-work">Order of work</h2>
+<ol>
+<li><strong>Software ecosystem</strong> (the user's priority): ELF, linker, LLVM back end, musl, kernel port. Without it nothing above is usable.</li>
+<li><strong>Hardware of the core</strong>: pipelined NUL-N1, paging RTL, atomics (compare-and-swap), synthesis, FPGA.</li>
+<li><strong>Accelerators</strong>, one at a time, each with the measurement that justifies it.</li>
+</ol>
+<h2 id="correction-to-an-older-document">Correction to an older document</h2>
+<p><code>HYBRID_ISA.md</code> (2026-12-02) describes NUL-X as a ratified RISC-V RV64 environment plus a descriptor interface for engines. That was written before the decision that NUL keeps its own ISA. Its second half (the descriptor and queue interface for heterogeneous engines, NUL-XE) still applies as an idea; its RISC-V control-environment half is <strong>superseded</strong> by NUL-ISA.</p></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../verification.html">verification page</a>.</div>
+<div><a href="../../verification.html">Verification</a><br><a href="../../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>
