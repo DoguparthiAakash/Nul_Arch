@@ -129,6 +129,58 @@
 </tr>
 </tbody>
 </table></div>
+<h2 id="risc-with-cisc-style-instructions-decided-2026-12-25">RISC with CISC-style instructions (decided 2026-12-25)</h2>
+<p>The project owner wants NUL to mix methods: a RISC core plus CISC-style complex instructions, and ideas from other families. This has precedent: x86 chips run simple internal operations behind complex instructions, and ARM added multi-register load and store and compressed code to a RISC base.</p>
+<p>How NUL does it: the base stays RISC (fixed 32-bit, load-store, simple decode). Complex operations are added as <strong>extensions</strong>, each one a single instruction that the hardware runs as several steps (micro-operations or a small sequencer). Each needs measured evidence first, like every other instruction.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Candidate (CISC style)</th>
+<th>Replaces</th>
+<th>Evidence so far</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pushm</code> / <code>popm</code> (save and restore several registers)</td>
+<td>32 stores or loads per context switch and in function prologues</td>
+<td>Measured: the kernel spends about 110 instructions per task switch, about 60% of all instructions at a 150-instruction slice (<code>tools/test_kernel.py</code>)</td>
+<td>Planned: first candidate</td>
+</tr>
+<tr>
+<td>Memory-operand ALU (<code>add rd, [rs+off]</code>)</td>
+<td>load then add</td>
+<td>Not measured</td>
+<td>Planned: mine pairs with <code>tools/mine_pairs.js</code></td>
+</tr>
+<tr>
+<td>Block copy and fill (<code>memcpy</code>/<code>memset</code> style, repeat)</td>
+<td>loops over <code>lw</code>/<code>sw</code></td>
+<td>Not measured</td>
+<td>Planned</td>
+</tr>
+<tr>
+<td>Call and return that use the stack (<code>call</code>, <code>ret</code> with push of the return address)</td>
+<td><code>bl</code> plus manual saves</td>
+<td>Not measured</td>
+<td>Planned</td>
+</tr>
+<tr>
+<td>String compare and search</td>
+<td>byte loops</td>
+<td>Not measured</td>
+<td>Planned</td>
+</tr>
+<tr>
+<td>Variable-length compressed encoding (16-bit forms)</td>
+<td>code size</td>
+<td>Not measured; breaks the fixed-width decode</td>
+<td>Not adopted for now</td>
+</tr>
+</tbody>
+</table></div>
+<p>Costs to watch, from the architectures that went this way: multi-step instructions complicate interrupts (a trap must be able to stop in the middle and restart), they make the pipeline harder, and each one adds work to the compiler and the ABI. Interrupt restart rules go in <code>NUL_PRIV.md</code> before the first one is built.</p>
 <h2 id="order-of-work">Order of work</h2>
 <ol>
 <li><strong>Software ecosystem</strong> (the user's priority): ELF, linker, LLVM back end, musl, kernel port. Without it nothing above is usable.</li>

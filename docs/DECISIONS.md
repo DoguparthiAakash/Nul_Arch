@@ -544,3 +544,7 @@ Decided by the project owner ("modify the architecture for our own, like ARM doe
 ## 2026-12-25: NUL is a RISC design with its own encoding; we build all supporting software ourselves
 
 Decided by the project owner ("like ARM, let's use only the RISC [style], let us design all the other supports for NUL"). NUL-ISA keeps its own encoding and extensions; it does not become RISC-V plus custom instructions. The cost is accepted: NUL needs its own ABI, object format, assembler, linker, compiler back end, C library and kernel port before any Linux distribution can run (see `NUL_ABI.md`, `NUL_PACKAGING.md`, `NUL_LINUX_PORT.md`). First step: an ELF32 object format (`tools/nulelf.py`, machine number 0x4E55 private until assigned).
+
+## 2026-12-25: NUL mixes RISC with CISC-style extensions
+
+Decided by the project owner: the hybrid is not only RISC. NUL keeps a RISC base (fixed 32-bit, load-store) and adds CISC-style complex instructions as measured extensions (multi-register push/pop first), plus ideas from other families (`NUL_HYBRID_PLAN.md`). Rule unchanged: no instruction without evidence from compiled programs, simulators, RTL and co-simulation.

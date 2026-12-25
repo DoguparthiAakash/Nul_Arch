@@ -222,3 +222,7 @@ Fabricated, Measured. Nothing here is Fabricated or Measured.
 ## 2026-12-25 Hybrid plan
 
 - `docs/architecture/NUL_HYBRID_PLAN.md`: maps each architecture family (ARM, RISC, RISC-V, x86, DSP, MCUs, GPU, AI, dataflow, DPU, FPGA, neuromorphic, quantum) to the NUL part that uses its ideas, with status and next step. `HYBRID_ISA.md` now notes that its RISC-V half is superseded.
+
+## 2026-12-25 CISC-style extensions decided
+
+- `NUL_HYBRID_PLAN.md` and `DECISIONS.md`: RISC base plus CISC-style extension candidates (`pushm`/`popm` first, backed by the kernel measurement). Nothing implemented yet.

@@ -30,6 +30,23 @@ Status labels: **Implemented** (in simulators and RTL, tested), **Specified** (w
 | Neuromorphic | Event-driven, sparse work saves energy | Not part of NUL-ISA | Not adopted | Revisit with a measured sparse workload |
 | Quantum processors | Different physics | NUL-Q (classical support), NUL-IM (annealing-style engine) | Specified; simulator built; NUL-IM not started | NUL-IM bit-exact model and test |
 
+## RISC with CISC-style instructions (decided 2026-12-25)
+
+The project owner wants NUL to mix methods: a RISC core plus CISC-style complex instructions, and ideas from other families. This has precedent: x86 chips run simple internal operations behind complex instructions, and ARM added multi-register load and store and compressed code to a RISC base.
+
+How NUL does it: the base stays RISC (fixed 32-bit, load-store, simple decode). Complex operations are added as **extensions**, each one a single instruction that the hardware runs as several steps (micro-operations or a small sequencer). Each needs measured evidence first, like every other instruction.
+
+| Candidate (CISC style) | Replaces | Evidence so far | Status |
+|---|---|---|---|
+| `pushm` / `popm` (save and restore several registers) | 32 stores or loads per context switch and in function prologues | Measured: the kernel spends about 110 instructions per task switch, about 60% of all instructions at a 150-instruction slice (`tools/test_kernel.py`) | Planned: first candidate |
+| Memory-operand ALU (`add rd, [rs+off]`) | load then add | Not measured | Planned: mine pairs with `tools/mine_pairs.js` |
+| Block copy and fill (`memcpy`/`memset` style, repeat) | loops over `lw`/`sw` | Not measured | Planned |
+| Call and return that use the stack (`call`, `ret` with push of the return address) | `bl` plus manual saves | Not measured | Planned |
+| String compare and search | byte loops | Not measured | Planned |
+| Variable-length compressed encoding (16-bit forms) | code size | Not measured; breaks the fixed-width decode | Not adopted for now |
+
+Costs to watch, from the architectures that went this way: multi-step instructions complicate interrupts (a trap must be able to stop in the middle and restart), they make the pipeline harder, and each one adds work to the compiler and the ABI. Interrupt restart rules go in `NUL_PRIV.md` before the first one is built.
+
 ## Order of work
 
 1. **Software ecosystem** (the user's priority): ELF, linker, LLVM back end, musl, kernel port. Without it nothing above is usable.
