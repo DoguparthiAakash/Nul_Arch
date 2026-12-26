@@ -1,0 +1,140 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NXS-2: reference floorplan and the matrix-engine interface: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../../favicon.ico" sizes="any"><link rel="icon" href="../../favicon-32.png" type="image/png" sizes="32x32"><link rel="icon" href="../../icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../../index.html">Overview</a><a href="../../how-it-works.html">How it works</a><a href="../../architecture.html">Architecture</a><a href="../../soc.html">SoC</a><a href="../../deep-dives.html">Deep dives</a><a href="../../isa.html">ISA</a><a href="../../assembler.html">Assembler</a><a href="../../compiler.html">Compiler</a><a href="../../simulator.html">Simulator</a><a href="../../chip.html">Chip</a><a href="../../quantum.html">Quantum</a><a href="../../os.html">OS</a><a href="../../nulos.html">NUL-OS</a><a href="../../resilience.html">Resilience</a><a href="../../silicon.html">Silicon</a><a href="../../materials.html">Materials</a><a href="../../research.html">Research</a><a href="../../reference.html">Reference</a><a href="../../docs/index.html" aria-current=page>Docs</a><a href="../../contribute.html">Contribute</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../../docs/index.html">All documents</a></p><h1 id="nxs-2-reference-floorplan-and-the-matrix-engine-interface">NXS-2: reference floorplan and the matrix-engine interface</h1>
+<p>Status: <strong>Specified</strong> (floorplan) and <strong>Modeled</strong> (engine interface, in <code>tools/nulsoc.py</code>). Nothing here is synthesized or fabricated. Only the NUL-N1 core's instruction set exists as RTL.</p>
+<p>The floorplan follows a block diagram the project owner supplied as a reference for a phone/laptop-class system chip: four CPU cores each with an L2 cache, four graphics clusters, a system level cache, an interconnect, two LPDDR5 controllers, display, PCIe-class I/O, and two matrix engines. NXS-2 is the NUL version of that arrangement. It extends the older <a href="../../docs/architecture/NUL_SOC.html">NXS-1 plan</a>; where the two differ, this page is the newer idea.</p>
+<p><img alt="NXS-2 floorplan" src="../../assets/img/nxs2_floorplan.svg" /></p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Block (reference name)</th>
+<th>NUL block</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CPU 0-3</td>
+<td>NUL-P1 cores (NUL-ISA, privileged mode, Zmm, Zp)</td>
+<td>ISA in RTL (<code>rtl/nulcore.v</code>, single core); cluster, coherence not started</td>
+</tr>
+<tr>
+<td>L2 cache 0-3</td>
+<td>per-core L2, ECC</td>
+<td>not started</td>
+</tr>
+<tr>
+<td>8 MB system level cache</td>
+<td>shared cache, way-gated, ECC (target size only)</td>
+<td>not started</td>
+</tr>
+<tr>
+<td>High-speed AXI crossbar</td>
+<td>NUL-XB (NoC, see <a href="../../docs/architecture/NOC_ARCHITECTURE.html">NoC</a>); an open, documented bus is chosen later</td>
+<td>not started</td>
+</tr>
+<tr>
+<td>GPU clusters 0-3</td>
+<td>NUL-G</td>
+<td>not started</td>
+</tr>
+<tr>
+<td>TPU systolic array + memory</td>
+<td>NUL-T</td>
+<td>interface and latency modeled here</td>
+</tr>
+<tr>
+<td>NPU MAC engine + SRAM</td>
+<td>NUL-U</td>
+<td>same interface, a different array size</td>
+</tr>
+<tr>
+<td>LPDDR5 x2, display, PCIe</td>
+<td>memory, display, I/O</td>
+<td>not started; licensed PHY IP likely needed</td>
+</tr>
+</tbody>
+</table></div>
+<p>Honest limits: no frequency, power, area, cache size or bandwidth number is claimed for any block. "Target 8 MiB" is the reference's figure, not ours.</p>
+<h2 id="address-map-physical">Address map (physical)</h2>
+<p>Core RAM stays at <code>0x80000000</code> as in NUL-ISA v0.1. Checked for overlap and page alignment by <code>tools/nulsoc.py</code>.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Region</th>
+<th>Base</th>
+<th>Size</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>boot ROM</td>
+<td>0x00001000</td>
+<td>64 KiB</td>
+</tr>
+<tr>
+<td>NUL-T engine registers</td>
+<td>0x40000000</td>
+<td>4 KiB</td>
+</tr>
+<tr>
+<td>NUL-U engine registers</td>
+<td>0x40001000</td>
+<td>4 KiB</td>
+</tr>
+<tr>
+<td>display registers</td>
+<td>0x40002000</td>
+<td>4 KiB</td>
+</tr>
+<tr>
+<td>PCIe config and windows</td>
+<td>0x50000000</td>
+<td>256 MiB</td>
+</tr>
+<tr>
+<td>DRAM</td>
+<td>0x80000000</td>
+<td>1 GiB</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="engine-interface-nul-t-and-nul-u">Engine interface (NUL-T and NUL-U)</h2>
+<p>No new CPU instruction. The core builds a descriptor in memory and stores its address to the doorbell (<code>0x40000000</code> for NUL-T), then polls the status word.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Word</th>
+<th>Field</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>op: 1 = int8 matrix multiply, <code>C = A x B</code>, int32 accumulate, A and B row-major int8, C row-major int32</td>
+</tr>
+<tr>
+<td>1, 2, 3</td>
+<td>addresses of A, B, C (C word aligned)</td>
+</tr>
+<tr>
+<td>4, 5, 6</td>
+<td>M, N, K (each 1..256)</td>
+</tr>
+<tr>
+<td>7</td>
+<td>status, written by the engine: 1 done, <code>0xE0000001</code> bad op, <code>0xE0000002</code> bad size, <code>0xE0000003</code> bad address</td>
+</tr>
+</tbody>
+</table></div>
+<p>Latency model: the array works one <code>dim x dim</code> output tile at a time, each tile taking <code>K + 2*dim - 2</code> cycles (fill, accumulate, drain). Modeled only.</p>
+<p>Result in the model (<code>python3 tools/nulsoc.py</code>), 8x8x8 int8 matmul, checked against an independent computation: scalar NUL-ISA loops take 7,775 instructions; the engine path takes 6 instructions plus 56 modeled engine cycles on a 4x4 array. This shows why the engine exists; it is not a measurement of hardware.</p>
+<p>Not decided yet: interrupts on completion (poll only for now), engine DMA coherence with the caches, scatter-gather descriptors, bf16/fp16 and int4 modes, how NUL-U differs from NUL-T beyond array size.</p>
+<h2 id="next">Next</h2>
+<p>Cluster of four NUL-P1 cores with a coherence protocol model; interrupt controller; boot ROM; then the engine in RTL once the interface above stops changing.</p></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../verification.html">verification page</a>.</div>
+<div><a href="../../verification.html">Verification</a><br><a href="../../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>
