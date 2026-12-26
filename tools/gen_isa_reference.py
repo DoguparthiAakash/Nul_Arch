@@ -83,15 +83,18 @@ d(P, "csrr", "csrr rd, csr", "csrr r1, status", "rd = control register csr", "Ke
 d(P, "csrw", "csrw csr, rs", "csrw tvec, r1", "control register csr = rs", "Kernel mode only. Writes to `time` are ignored; `status` keeps only its four low bits.")
 d(P, "syscall", "syscall", "syscall", "epc = pc + 4; cause = 1; enter kernel mode; pc = tvec", "Enters the trap handler. Reserved inside a hardware loop body.")
 d(P, "eret", "eret", "eret", "pc = epc; IE = PIE; PIE = 1; kernel mode = previous mode", "Kernel mode only; in user mode it traps with cause 2.")
+M = "Multi-register (extension Zmm, Unratified)"
+d(M, "stm", "stm rb[!], first, last", "stm r9, r1, r4", "store registers first..last to consecutive words from rb", "One instruction, one word per cycle. first must not be above last. With ! the base is lowered by 4 x count first (a push) and written back. A base inside the list with ! is reserved. Base must be word aligned. `pushm first, last` is `stm sp!, first, last`. See NUL-ZMM.")
+d(M, "ldm", "ldm rb[!], first, last", "ldm r9!, r10, r13", "load registers first..last from consecutive words from rb", "With ! the base is raised by 4 x count after the loads (a pop). A page fault anywhere leaves registers and memory untouched. `popm first, last` is `ldm sp!, first, last`. See NUL-ZMM.")
 missing = [m for m in N.ISA if m not in D]; extra = [m for m in D if m not in N.ISA]
 assert not missing and not extra, (missing, extra)
-UNR = {"csrr", "csrw", "syscall", "eret", "loop0", "loop1", "udiv", "sdiv", "urem", "srem", "beqi", "bnei", "blti", "bgei", "bltui", "bgeui"}
+UNR = {"stm", "ldm", "csrr", "csrw", "syscall", "eret", "loop0", "loop1", "udiv", "sdiv", "urem", "srem", "beqi", "bnei", "blti", "bgei", "bltui", "bgeui"}
 FMT = {"R": "R", "RV": "R (variable shift)", "R4": "R4", "U": "U", "BF": "BF", "I": "I", "MOVHI": "I (rs1 unused)", "LD": "I", "ST": "I (rd is the source)", "LDX": "X", "STX": "X (rd is the source)",
-       "LDP": "I", "STP": "I (rd is the source)", "B": "B", "CB": "CB", "BI": "BI", "J": "J", "JR": "JR", "SYS": "SYS", "CSRR": "CSR read", "CSRW": "CSR write"}
+       "LDP": "I", "STP": "I (rd is the source)", "B": "B", "CB": "CB", "BI": "BI", "J": "J", "JR": "JR", "SYS": "SYS", "CSRR": "CSR read", "CSRW": "CSR write", "MM": "MM"}
 FIELDS = {"R": "op[31:26] rd[25:21] rs1[20:16] rs2[15:11] st[10:9] sh[8:4] fn[3:0]", "RV": "op rd rs1 rs2 fn[1:0]", "R4": "op rd rs1 rs2 rc[10:6] fn[5:0]",
   "U": "op rd rs1 fn[3:0]", "BF": "op rd rs1 width-1[9:5] lsb[4:0]", "I": "op rd rs1 imm16[15:0]", "MOVHI": "op rd imm16[15:0]", "LD": "op rd rs1 imm16", "ST": "op rd rs1 imm16",
   "LDX": "op rd rs1 rs2 sh[8:4]", "STX": "op rd rs1 rs2 sh[8:4]", "LDP": "op rd rs1 imm16", "STP": "op rd rs1 imm16", "B": "op rA[25:21] rB[20:16] off16[15:0]", "CB": "op rs[25:21] off16[15:0]", "BI": "op rs[25:21] imm8[20:13] off13[12:0]",
-  "J": "op off26[25:0]", "JR": "op rs[20:16]", "SYS": "op", "CSRR": "op rd[25:21] csr[15:0]", "CSRW": "op rs[20:16] csr[15:0]"}
+  "J": "op off26[25:0]", "JR": "op rs[20:16]", "SYS": "op", "CSRR": "op rd[25:21] csr[15:0]", "CSRW": "op rs[20:16] csr[15:0]", "MM": "op first[25:21] rb[20:16] last[15:11] reserved[10:1]=0 wb[0]"}
 
 def check(mn, ex):
     """assemble ex with the real assembler and confirm what the manual prints about opcode and function."""

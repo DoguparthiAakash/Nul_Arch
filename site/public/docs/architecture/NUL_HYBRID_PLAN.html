@@ -143,10 +143,10 @@
 </thead>
 <tbody>
 <tr>
-<td><code>pushm</code> / <code>popm</code> (save and restore several registers)</td>
-<td>32 stores or loads per context switch and in function prologues</td>
-<td>Measured: the kernel spends about 110 instructions per task switch, about 60% of all instructions at a 150-instruction slice (<code>tools/test_kernel.py</code>)</td>
-<td>Planned: first candidate</td>
+<td><code>stm</code> / <code>ldm</code> / <code>pushm</code> / <code>popm</code> (save and restore several registers)</td>
+<td>30 stores or loads per context switch and in function prologues</td>
+<td>The kernel spent about 110 instructions per task switch, about 60% of all instructions at a 150-instruction slice</td>
+<td><strong>Implemented</strong> (<code>NUL_ZMM.md</code>): kernel -31% instructions, -23% code, -7% cycles (modeled)</td>
 </tr>
 <tr>
 <td>Memory-operand ALU (<code>add rd, [rs+off]</code>)</td>

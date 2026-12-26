@@ -1,0 +1,128 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zmm: multi-register load and store (NUL's first CISC-style instruction): NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../../favicon.ico" sizes="any"><link rel="icon" href="../../favicon-32.png" type="image/png" sizes="32x32"><link rel="icon" href="../../icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../../index.html">Overview</a><a href="../../how-it-works.html">How it works</a><a href="../../architecture.html">Architecture</a><a href="../../soc.html">SoC</a><a href="../../deep-dives.html">Deep dives</a><a href="../../isa.html">ISA</a><a href="../../assembler.html">Assembler</a><a href="../../compiler.html">Compiler</a><a href="../../simulator.html">Simulator</a><a href="../../chip.html">Chip</a><a href="../../quantum.html">Quantum</a><a href="../../os.html">OS</a><a href="../../nulos.html">NUL-OS</a><a href="../../resilience.html">Resilience</a><a href="../../silicon.html">Silicon</a><a href="../../materials.html">Materials</a><a href="../../research.html">Research</a><a href="../../reference.html">Reference</a><a href="../../docs/index.html" aria-current=page>Docs</a><a href="../../contribute.html">Contribute</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../../docs/index.html">All documents</a></p><h1 id="zmm-multi-register-load-and-store-nuls-first-cisc-style-instruction">Zmm: multi-register load and store (NUL's first CISC-style instruction)</h1>
+<p>Status: <strong>Implemented</strong> in the Python and JavaScript simulators and in the NUL-N1 RTL; verified by simulator-to-simulator comparison and RTL co-simulation (below). Unratified extension.</p>
+<h2 id="why">Why</h2>
+<p>NUL is a RISC base with CISC-style extensions (<code>NUL_HYBRID_PLAN.md</code>). The evidence came first: the tiny kernel spends about 110 instructions per task switch, almost all of them 30 stores and 30 loads of the register file. One instruction that moves a register range replaces them.</p>
+<h2 id="instructions">Instructions</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Syntax</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>stm rb, first, last</code></td>
+<td>store registers <code>first..last</code> to words at <code>rb</code>, <code>rb+4</code>, ... (lowest register at the lowest address)</td>
+</tr>
+<tr>
+<td><code>ldm rb, first, last</code></td>
+<td>load them from the same layout</td>
+</tr>
+<tr>
+<td><code>stm rb!, first, last</code></td>
+<td>first lower <code>rb</code> by 4 x count, then store (a push); <code>rb</code> keeps the lowered value</td>
+</tr>
+<tr>
+<td><code>ldm rb!, first, last</code></td>
+<td>load, then raise <code>rb</code> by 4 x count (a pop)</td>
+</tr>
+<tr>
+<td><code>pushm first, last</code></td>
+<td>pseudo for <code>stm sp!, first, last</code></td>
+</tr>
+<tr>
+<td><code>popm first, last</code></td>
+<td>pseudo for <code>ldm sp!, first, last</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Encoding (format MM): <code>op[31:26] first[25:21] rb[20:16] last[15:11] reserved[10:1]=0 wb[0]</code>. <code>stm</code> is opcode 0x3A, <code>ldm</code> is 0x3B. At most 32 registers per instruction; <code>ldm</code> into <code>r0</code> discards that word.</p>
+<p>Reserved (the reference simulator stops, the RTL halts like any reserved encoding): <code>first</code> above <code>last</code>, non-zero reserved bits, a base inside the list together with <code>!</code>, a base address that is not word aligned.</p>
+<h2 id="rules-that-matter-for-software-and-the-kernel">Rules that matter for software and the kernel</h2>
+<ul>
+<li><strong>One instruction, one retirement.</strong> It counts once in the <code>time</code> register and in the instruction counter, however many words it moves.</li>
+<li><strong>Not interrupted.</strong> A timer interrupt is taken before the instruction starts or after it ends, never in the middle. Worst-case interrupt delay grows by up to 31 cycles. (The timer compares the retired count, which cannot change inside the instruction, so a fault injection that allowed mid-instruction interrupts would not change behavior; the guard is kept for a future cycle-based timer.)</li>
+<li><strong>Page faults leave no trace.</strong> In user mode with paging, every address is translated first. If any word faults, no register and no memory word has changed, <code>epc</code> points at the instruction and <code>tval</code> holds the first faulting address, so the kernel can map the page and return to the same instruction. (Checked in <code>tools/test_zmm.py</code>.)</li>
+<li><strong>Cost model.</strong> The RTL moves one word per cycle (one memory port), so an N-register instruction takes N cycles and retires once. Zmm saves instruction fetches, code size and decode work; it does not save memory cycles.</li>
+</ul>
+<h2 id="measurement-modeled-not-measured">Measurement (Modeled, not Measured)</h2>
+<p><code>python3 tools/test_zmm.py</code> runs the round-robin kernel twice on the reference simulator: once as written, once with the 30 stores and 30 loads replaced by one <code>stm</code> and one <code>ldm</code> (generated by <code>tools/make_kernel_zmm.py</code>). Both give identical task results and identical kernel-reported per-task instruction counts.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th></th>
+<th>plain kernel</th>
+<th>with Zmm</th>
+<th>change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>instructions retired</td>
+<td>17,521</td>
+<td>12,101</td>
+<td>-31%</td>
+</tr>
+<tr>
+<td>code size (words)</td>
+<td>236</td>
+<td>182</td>
+<td>-23%</td>
+</tr>
+<tr>
+<td>cycles (one word per cycle)</td>
+<td>17,521</td>
+<td>16,277</td>
+<td>-7%</td>
+</tr>
+<tr>
+<td>energy, model units</td>
+<td>38,863</td>
+<td>31,359</td>
+<td>-19%</td>
+</tr>
+</tbody>
+</table></div>
+<p>The energy figure comes from the project's own instruction-class model (a moved word costs the same as a <code>lw</code>/<code>sw</code>, the instruction pays one fetch); it is not a measurement of hardware. Cycles assume single-cycle memory. The number of context switches in the run changes (79 to 67) because the time slice counts retired instructions and a block move counts as one; the work done is the same.</p>
+<h2 id="verification">Verification</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Check</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>JavaScript simulator against Python simulator, including <code>zmm_basic</code> and both kernels</td>
+<td>identical (<code>site/test_nulcore.py</code>)</td>
+</tr>
+<tr>
+<td>RTL against the reference simulator on <code>zmm_basic</code>, <code>kernel_rr_zmm</code> and 130 random programs containing <code>ldm</code>/<code>stm</code></td>
+<td>identical (<code>tools/cosim_nulcore.py</code>)</td>
+</tr>
+<tr>
+<td>Fault injection in the RTL: wrong write-back base for <code>stm!</code>, write-back one word too far for <code>ldm!</code></td>
+<td>both caught</td>
+</tr>
+<tr>
+<td>Reserved encodings and page-fault atomicity</td>
+<td><code>tools/test_zmm.py</code></td>
+</tr>
+<tr>
+<td>Synthesis, area, timing, power</td>
+<td><strong>not done</strong></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="not-done">Not done</h2>
+<p>Compiler use (NULCC does not emit <code>pushm</code>/<code>popm</code> in prologues yet), a write-back variant with an offset, descending or strided forms, interrupt restart inside the instruction, and a second memory port. Each would need its own measurement first.</p></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../verification.html">verification page</a>.</div>
+<div><a href="../../verification.html">Verification</a><br><a href="../../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

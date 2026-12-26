@@ -1,4 +1,4 @@
-// NUL-N1: first NUL-ISA v0.1 core in RTL. All 59 instructions, two zero-overhead hardware loops (loop0/loop1).
+// NUL-N1: first NUL-ISA v0.1 core in RTL. All 75 instructions (incl. Zmm ldm/stm, which take one cycle per register), two zero-overhead hardware loops (loop0/loop1).
 // Single-cycle, in-order, one instruction per clock, no pipeline, no caches. NUL-PRIV level 1 (Zpriv): kernel/user mode, control
 // registers, syscall, eret and one timer interrupt (docs/architecture/NUL_PRIV.md).
 // Memory interface: combinational instruction read and word-aligned combinational data read (as in rtl/nulmini.v),
@@ -28,6 +28,10 @@ module nulcore (
 
     reg [31:0] pc;
     reg [31:0] rf [0:31];
+    // Zmm (ldm/stm): one word per cycle; the instruction retires on its last cycle. mb holds the start address after cycle 0.
+    reg        mbusy;
+    reg [5:0]  m_idx;
+    reg [31:0] mb;
     assign imem_addr = pc;
 
     // ---------------------------------------------------------------- decode
@@ -106,7 +110,17 @@ module nulcore (
     wire is_ldx = (op == 6'h18), is_stx = (op == 6'h19), is_lwp = (op == 6'h1A), is_swp = (op == 6'h1B);
     wire is_ld = (op >= 6'h10 && op <= 6'h14);
     wire is_st = (op >= 6'h15 && op <= 6'h17);
-    wire [31:0] ea = (is_ldx | is_stx) ? ea_x : (is_lwp | is_swp) ? ra : ea_imm;
+    // Zmm: fields first = fd, base = fs1, last = fs2, write-back = inst[0]
+    wire is_stm = (op == 6'h3A), is_ldm = (op == 6'h3B), is_mm = is_stm | is_ldm;
+    wire        m_wb   = inst[0];
+    wire [5:0]  m_n    = {1'b0, fs2} - {1'b0, fd} + 6'd1;
+    wire [31:0] m_a0   = (m_wb && is_stm) ? ra - {24'b0, m_n, 2'b00} : ra;
+    wire [31:0] m_base = mbusy ? mb : m_a0;
+    wire [4:0]  m_reg  = fd + m_idx[4:0];
+    wire        m_last = (m_idx + 6'd1 == m_n);
+    wire        mm_bad = is_mm && ((fd > fs2) || (inst[10:1] != 10'b0) || (m_wb && fs1 >= fd && fs1 <= fs2) || (m_a0[1:0] != 2'b00));
+    wire [31:0] m_addr = m_base + {24'b0, m_idx, 2'b00};
+    wire [31:0] ea = is_mm ? m_addr : (is_ldx | is_stx) ? ea_x : (is_lwp | is_swp) ? ra : ea_imm;
     assign dmem_addr = ea;
     wire [1:0] lane = ea[1:0];
     wire [31:0] rsh = dmem_rdata >> {lane, 3'b000};
@@ -120,10 +134,11 @@ module nulcore (
             default: ld_v = dmem_rdata;                   // lw, lwx, lwp
         endcase
     end
-    wire do_store = is_st | is_stx | is_swp;
+    wire do_store = is_st | is_stx | is_swp | (is_stm & !mm_bad);
     wire [3:0] strobe_base = (op == 6'h17) ? 4'b0001 : (op == 6'h16) ? 4'b0011 : 4'b1111;   // sb, sh, word
     assign dmem_we = (do_store && !halted && !rst) ? (strobe_base << lane) : 4'b0000;
-    assign dmem_wdata = rd_v << {lane, 3'b000};
+    wire [31:0] m_st_v = (m_reg == 0) ? 32'b0 : rf[m_reg];
+    assign dmem_wdata = (is_mm ? m_st_v : rd_v) << {lane, 3'b000};
 
     // main result mux
     reg [31:0] wr; reg wr_en; reg illegal;
@@ -172,6 +187,7 @@ module nulcore (
             6'h0E: begin wr_en = 1; wr = {imm, 16'b0}; end
             6'h10, 6'h11, 6'h12, 6'h13, 6'h14, 6'h18, 6'h1A: begin wr_en = 1; wr = ld_v; end
             6'h15, 6'h16, 6'h17, 6'h19, 6'h1B: ;
+            6'h3A, 6'h3B: begin if (mm_bad) illegal = 1; end   // stm, ldm: registers are written in the state update
             6'h20, 6'h21, 6'h22, 6'h23, 6'h24, 6'h25, 6'h26, 6'h27, 6'h28, 6'h2A, 6'h2C, 6'h2D, 6'h3F: ;
             6'h36: begin wr_en = 1; wr = csr_rd; end          // csrr
             6'h37, 6'h38, 6'h39: ;                            // csrw, syscall, eret
@@ -185,7 +201,7 @@ module nulcore (
     wire csr_bad    = (op == 6'h36 || op == 6'h37) && (imm[15:3] != 0 || imm[2:0] == 3'd7);
     wire priv_ill   = is_priv_op && (!c_status[2] || csr_bad);      // user mode or unknown register: illegal-instruction trap
     wire is_sysc    = (op == 6'h38);
-    wire irq        = c_status[0] && (retired >= c_timecmp) && !lv0 && !lv1;
+    wire irq        = c_status[0] && (retired >= c_timecmp) && !lv0 && !lv1 && !mbusy;   // a multi-register instruction is not interrupted
     wire arch_trap  = irq || priv_ill || is_sysc;
     wire is_link = (op == 6'h29) || (op == 6'h2B);
     wire [4:0] waddr = is_link ? 5'd30 : fd;
@@ -270,13 +286,22 @@ module nulcore (
     // ---------------------------------------------------------------- state update
     always @(posedge clk) begin
         if (rst) begin
+            mbusy <= 0; m_idx <= 0; mb <= 0;
             pc <= RESET_PC; halted <= 0; trap <= 0; retired <= 0; loopbacks <= 0;
             lv0 <= 0; lv1 <= 0; lc0 <= 0; lc1 <= 0; ls0 <= 0; ls1 <= 0; le0 <= 0; le1 <= 0;
             c_status <= 4'b0100; c_cause <= 0; c_epc <= 0; c_tvec <= 0; c_scratch <= 0; c_timecmp <= 32'hFFFF_FFFF;
         end else if (!halted && irq) begin
             c_epc <= pc; c_cause <= 32'h8000_0001; c_status <= {c_status[2], 1'b1, c_status[0], 1'b0} | 4'b0100;   // PK=K, K=1, PIE=IE, IE=0
             pc <= c_tvec;
+        end else if (!halted && is_mm && !mm_bad && !m_last) begin   // middle of ldm/stm: move one word, stay on this instruction
+            mbusy <= 1; mb <= m_base; m_idx <= m_idx + 6'd1;
+            if (is_ldm && m_reg != 0) rf[m_reg] <= dmem_rdata;
         end else if (!halted) begin
+            mbusy <= 0; m_idx <= 0;
+            if (is_mm && !mm_bad) begin
+                if (is_ldm && m_reg != 0) rf[m_reg] <= dmem_rdata;
+                if (m_wb && fs1 != 0) rf[fs1] <= is_stm ? m_base : m_base + {24'b0, m_n, 2'b00};
+            end
             if (we_base) rf[fs1] <= base_new;
             if (we_main) rf[waddr] <= wr;               // later write wins; lwp requires rd != base, so no overlap
             pc <= nxt2;

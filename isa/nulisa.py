@@ -29,6 +29,7 @@ ISA["b"] = ("J", 0x28, 0); ISA["bl"] = ("J", 0x29, 0)
 ISA["jr"] = ("JR", 0x2A, 0); ISA["blr"] = ("JR", 0x2B, 0)
 for i, m in enumerate("beqi bnei blti bgei bltui bgeui".split()): ISA[m] = ("BI", 0x30 + i, 0)   # extension Zbi: compare with an 8-bit immediate and branch
 ISA["loop0"] = ("CB", 0x2C, 0); ISA["loop1"] = ("CB", 0x2D, 0)   # zero-overhead hardware loops (outer, inner)
+ISA["stm"] = ("MM", 0x3A, 0); ISA["ldm"] = ("MM", 0x3B, 0)   # extension Zmm: store / load several registers in one instruction (docs/architecture/NUL_ZMM.md)
 ISA["hlt"] = ("SYS", 0x3F, 0)
 # NUL-PRIV level 1 (extension Zpriv): control registers, system call, trap return. See docs/architecture/NUL_PRIV.md
 ISA["csrr"] = ("CSRR", 0x36, 0); ISA["csrw"] = ("CSRW", 0x37, 0); ISA["syscall"] = ("SYS", 0x38, 0); ISA["eret"] = ("SYS", 0x39, 0)
@@ -81,6 +82,9 @@ def expand(mn, ops, ln):
     if mn == "nop": return [I("add", rd=0, rs1=0, rs2=0, st=0, sh=0)]
     if mn == "mov": return [I("or", rd=reg(ops[0]), rs1=0, rs2=reg(ops[1]), st=0, sh=0)]
     if mn == "ret": return [I("jr", rs1=30)]
+    if mn in ("pushm", "popm"):                               # pseudo: stm sp!, first, last / ldm sp!, first, last
+        a, b = reg(ops[0]), reg(ops[1]); assert a <= b, "first register must not be above the last"
+        return [I("stm" if mn == "pushm" else "ldm", rd=a, rs1=31, rs2=b, wb=1)]
     if mn == "li":
         rd, v = reg(ops[0]), num(ops[1]) & M32
         sv = v - (1 << 32) if v >> 31 else v
@@ -125,6 +129,10 @@ def expand(mn, ops, ln):
     if f == "J": return [I(mn, target=ops[0])]
     if f == "JR": return [I(mn, rs1=reg(ops[0]))]
     if f == "SYS": return [I(mn)]
+    if f == "MM":                                               # stm rb[!], first, last   (rb! = write the base back)
+        wb = ops[0].strip().endswith("!"); b = reg(ops[0].strip().rstrip("!")); a, z = reg(ops[1]), reg(ops[2])
+        assert a <= z, "first register must not be above the last"; assert not (wb and a <= b <= z), "base register inside the list with write-back is reserved"
+        return [I(mn, rd=a, rs1=b, rs2=z, wb=int(wb))]
     if f == "CSRR": return [I(mn, rd=reg(ops[0]), imm=csrnum(ops[1]))]
     if f == "CSRW": return [I(mn, rs1=reg(ops[1]), imm=csrnum(ops[0]))]
 
@@ -162,6 +170,7 @@ def encode(it, pc, labels):
     elif f == "BI": w |= it["rs1"] << 21 | (it["imm"] & 0xFF) << 13 | off(13)
     elif f == "J": w |= off(26)
     elif f == "JR": w |= it["rs1"] << 16
+    elif f == "MM": w |= it["rd"] << 21 | it["rs1"] << 16 | it["rs2"] << 11 | it["wb"]
     return w
 
 
@@ -193,7 +202,7 @@ def decode(w):
     d.update(st=w >> 9 & 3, sh=w >> 4 & 31, rc=w >> 6 & 31, imm=w & 0xFFFF, lsb=w & 31, w_=(w >> 5 & 31) + 1)
     d["rb1"] = w >> 21 & 31     # B/CB first source
     d["off16"] = sx(w & 0xFFFF, 16); d["off26"] = sx(w & 0x3FFFFFF, 26)
-    d["bi_imm"] = w >> 13 & 0xFF; d["bi_off"] = sx(w & 0x1FFF, 13)
+    d["wb"] = w & 1; d["bi_imm"] = w >> 13 & 0xFF; d["bi_off"] = sx(w & 0x1FFF, 13)
     return d
 
 
@@ -231,7 +240,7 @@ class Core:
         self.r = [0] * 32; self.pc = BASE; self.n = 0; self.halted = False
         self.hist = {}; self.taken = 0; self.loops = [None, None]; self.loop_jumps = 0
         self.prog_end = BASE + 4 * len(words)
-        self.csr = dict(status=ST_K, cause=0, epc=0, tvec=0, scratch=0, timecmp=M32, ptbase=0, tval=0); self.traps = 0; self.walks = 0
+        self.csr = dict(status=ST_K, cause=0, epc=0, tvec=0, scratch=0, timecmp=M32, ptbase=0, tval=0); self.traps = 0; self.walks = 0; self.extra_cycles = 0; self.mm_words = 0
 
     def xlate(self, va, kind):
         """User-mode address translation: two levels, 10+10+12 bits. Kernel mode and ptbase = 0 use physical addresses."""
@@ -313,6 +322,20 @@ class Core:
             v = self.ld(a, 4, False); R[d["rs1"]] = (a + sx(d["imm"], 16)) & M32; wr = v
         elif mn == "swp":
             self.st(a, R[rd], 4); R[d["rs1"]] = (a + sx(d["imm"], 16)) & M32
+        elif mn in ("stm", "ldm"):
+            first, last, base, wbit = rd, d["rs2"], d["rs1"], w & 1
+            assert (w >> 1 & 0x3FF) == 0 and first <= last and not (wbit and first <= base <= last), f"reserved {mn} encoding"
+            n = last - first + 1; a0 = (R[base] - 4 * n) & M32 if (wbit and mn == "stm") else R[base]
+            assert a0 % 4 == 0, "misaligned multi-register access is reserved"
+            for i in range(n): self.xlate(a0 + 4 * i, "w" if mn == "stm" else "r")        # page faults first: no partial effect
+            if mn == "stm":
+                for i in range(n): self.st(a0 + 4 * i, R[first + i], 4)
+            else:
+                vals = [self.ld(a0 + 4 * i, 4, False) for i in range(n)]
+                for i in range(n):
+                    if first + i: R[first + i] = vals[i]
+            if wbit and base: R[base] = a0 if mn == "stm" else (a0 + 4 * n) & M32
+            self.extra_cycles += n - 1; self.mm_words += n
         elif mn in ("beq", "bne", "blt", "bge", "bltu", "bgeu", "cbz", "cbnz"):
             x, y = R[d["rb1"]], R[d["rs1"]] if mn not in ("cbz", "cbnz") else 0
             x, y = R[d["rb1"]], (R[d["rs1"]] if mn not in ("cbz", "cbnz") else 0)

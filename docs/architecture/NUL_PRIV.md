@@ -68,3 +68,8 @@ An interrupt is held off while a hardware loop is active, because the loop regis
 | Python simulator, browser simulator and RTL agree on the tests | Verified: `site/test_nulcore.py`, `tools/cosim_nulcore.py` (same instruction counts, registers, memory) |
 | Wrong RTL is caught | Verified for four deliberate faults in the privileged logic |
 | Paging and protection of user mode | Verified in the two simulators (`priv_paging`); not in the RTL |
+
+
+## Multi-register instructions and traps (Zmm)
+
+`stm` and `ldm` (`NUL_ZMM.md`) are not interrupted: a timer interrupt is taken before they start or after they end. A page fault on any word is taken before any register or memory word changes, with `epc` at the instruction and `tval` at the first faulting address, so the instruction restarts cleanly.

@@ -86,6 +86,14 @@ def rnd_text(rng, with_loops=True):
             return f"{m} {dst()}, {src()}, {v}"
         if k < .78: return f"movhi {dst()}, {rng.randrange(65536)}"
         # memory (aligned, inside the 8 KiB data window)
+        if rng.random() < .15:                    # Zmm: several registers at once (range inside r1..r24, base r29 or a balanced r27 push/pop pair)
+            f0 = rng.randrange(1, 24); l0 = min(24, f0 + rng.randrange(0, 8)); f1 = rng.randrange(1, 24); l1 = f1 + (l0 - f0)
+            if l1 > 24: f1, l1 = 1, 1 + (l0 - f0)
+            k = rng.random()
+            if k < .35: return f"stm r29, r{f0}, r{l0}"
+            if k < .6: return f"ldm r29, r{f0}, r{l0}"
+            if k < .8: return f"stm r27!, r{f0}, r{l0}\n    ldm r27!, r{f1}, r{l1}"
+            return f"ldm r29, r{f0}, r{l0}"
         m = rng.choice(["lw", "lh", "lhu", "lb", "lbu", "sw", "sh", "sb", "lwx", "swx", "lwp", "swp"])
         sz = {"lw": 4, "sw": 4, "lh": 2, "lhu": 2, "sh": 2}.get(m, 1)
         if m in ("lwx", "swx"): return f"{m} {dst()}, [r29, r28, lsl {rng.randrange(0, 2)}]"
@@ -131,6 +139,8 @@ def nulasm_assemble(text):
 # ------------------------------------------------------------------ mutants (each must make some test fail)
 RTL_SKIP = {"priv_paging.nul"}      # paging needs a multi-cycle page walker; the single-cycle NUL-N1 core has none
 MUTANTS = [
+    ("stm write-back stores the wrong base", "rf[fs1] <= is_stm ? m_base : m_base + {24'b0, m_n, 2'b00};", "rf[fs1] <= is_stm ? ra : m_base + {24'b0, m_n, 2'b00};"),
+    ("ldm write-back one word too far", "rf[fs1] <= is_stm ? m_base : m_base + {24'b0, m_n, 2'b00};", "rf[fs1] <= is_stm ? m_base : m_base + {24'b0, m_n, 2'b00} + 32'd4;"),
     ("timer ignores IE", "wire irq        = c_status[0] &&", "wire irq        = 1'b1 &&"),
     ("eret does not restore mode", "c_status <= {1'b0, c_status[3], 1'b1, c_status[1]};", "c_status <= {1'b0, c_status[2], 1'b1, c_status[1]};"),
     ("syscall saves its own address", "c_epc <= pc + 4; c_cause <= 32'd1;", "c_epc <= pc; c_cause <= 32'd1;"),
@@ -156,7 +166,7 @@ MUTANTS = [
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--random", type=int, default=120); ap.add_argument("--seed", type=int, default=20261221)
-    ap.add_argument("--no-mutants", action="store_true"); a = ap.parse_args()
+    ap.add_argument("--no-mutants", action="store_true"); ap.add_argument("--only", help="run only mutants whose name contains this text"); a = ap.parse_args()
     fails = 0
     vvp = build()
     progs = []
@@ -182,8 +192,8 @@ def main():
     print(f"  random programs: {good}/{a.random - skipped} identical ({skipped} skipped: reference simulator rejected them)")
     if not a.no_mutants:
         src = RTL.read_text(); caught = 0
-        tests = [(nm, w, d) for nm, w, d in progs if nm in ("loops_nested", "dot_hw", "bits", "calls", "fib", "bsort", "bytesum", "priv_timer", "priv_illegal")] + [(f"r{k}", w, dat) for k, (w, dat) in enumerate(rnd[:25])]
-        for desc, old, new in MUTANTS:
+        tests = [(nm, w, d) for nm, w, d in progs if nm in ("loops_nested", "dot_hw", "bits", "calls", "fib", "bsort", "bytesum", "priv_timer", "priv_illegal", "zmm_basic", "kernel_rr_zmm")] + [(f"r{k}", w, dat) for k, (w, dat) in enumerate(rnd[:25])]
+        for desc, old, new in [m for m in MUTANTS if not a.only or a.only in m[0]]:
             if src.count(old) != 1: print(f"  mutant '{desc}': pattern not found exactly once"); fails += 1; continue
             mv = build(src.replace(old, new), "mut")
             hit = False

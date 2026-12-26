@@ -30,8 +30,11 @@ jobs:
         run: python3 tools/test_nulcc.py --random 20
       - name: ELF writer and loader (checked with GNU readelf)
         run: python3 tools/test_nulelf.py
-      - name: Kernel (timer, system calls, scheduler)
-        run: python3 tools/test_kernel.py
+      - name: Kernel (timer, system calls, scheduler), plain and with Zmm
+        run: |
+          python3 tools/test_kernel.py
+          python3 tools/test_kernel.py kernel_rr_zmm.nul
+          python3 tools/test_zmm.py
       - name: NUL-OS (shell, packages, both simulators agree)
         run: python3 tools/test_nul_os.py
       - name: RTL co-simulation (no fault injection)

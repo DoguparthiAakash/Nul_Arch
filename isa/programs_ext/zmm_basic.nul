@@ -1,0 +1,22 @@
+; Zmm: stm / ldm / pushm / popm. Expected: r1 = 110, r10..r13 = 11 22 33 44, sp back at its start, r9 = buf + 16.
+main:
+    li   sp, 0x80030000
+    li   r5, 11
+    li   r6, 22
+    li   r7, 33
+    li   r8, 44
+    pushm r5, r8
+    li   r5, 0
+    li   r6, 0
+    li   r7, 0
+    li   r8, 0
+    popm r5, r8
+    add  r1, r5, r6
+    add  r1, r1, r7
+    add  r1, r1, r8
+    la   r9, buf
+    stm  r9, r5, r8
+    ldm  r9!, r10, r13
+    hlt
+.data
+buf: .space 16

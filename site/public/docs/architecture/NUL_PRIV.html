@@ -140,6 +140,8 @@
 <td>Verified in the two simulators (<code>priv_paging</code>); not in the RTL</td>
 </tr>
 </tbody>
-</table></div></div></section>
+</table></div>
+<h2 id="multi-register-instructions-and-traps-zmm">Multi-register instructions and traps (Zmm)</h2>
+<p><code>stm</code> and <code>ldm</code> (<code>NUL_ZMM.md</code>) are not interrupted: a timer interrupt is taken before they start or after they end. A page fault on any word is taken before any register or memory word changes, with <code>epc</code> at the instruction and <code>tval</code> at the first faulting address, so the instruction restarts cleanly.</p></div></section>
 <footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../verification.html">verification page</a>.</div>
 <div><a href="../../verification.html">Verification</a><br><a href="../../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

@@ -3,7 +3,8 @@ equal the true counts taken from a trace of the reference simulator. Also runs t
 import sys, subprocess, json, os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, ROOT + "/isa")
 import nulasm, nulisa as N
-src = open(ROOT + "/isa/programs_ext/kernel_rr.nul").read(); pr = nulasm.assemble(src, "k", False)
+KFILE = sys.argv[1] if len(sys.argv) > 1 else "kernel_rr.nul"      # kernel_rr_zmm.nul is the Zmm variant
+src = open(ROOT + "/isa/programs_ext/" + KFILE).read(); pr = nulasm.assemble(src, "k", False)
 lab = {k: N.BASE + 4 * v for k, v in pr.labels.items()}
 erets = {N.BASE + 4 * i for i, w in enumerate(pr.words) if w >> 26 == 0x39}
 c = N.Core(pr.words, pr.data); true = [0, 0, 0]; cur = 0; start = None; slice_start = None
@@ -32,7 +33,7 @@ ok(rep[6] > 10, "context switches")
 print(f"kernel ok={not bad}: results {rep[3:6]}, task instructions {rep[0:3]}, context switches {rep[6]}, timer interrupts+syscalls {c.traps}, total instructions {c.n}")
 # browser simulator
 js = f"""const N=require("{ROOT}/site/public/assets/nulcore.js"),fs=require("fs");
-const a=N.assemble(fs.readFileSync("{ROOT}/isa/programs_ext/kernel_rr.nul","utf8"));const c=new N.Core(a.words,a.data);c.run(2e6);
+const a=N.assemble(fs.readFileSync("{ROOT}/isa/programs_ext/{KFILE}","utf8"));const c=new N.Core(a.words,a.data);c.run(2e6);
 const w=x=>{{const o=x-N.BASE;return (c.mem[o]|c.mem[o+1]<<8|c.mem[o+2]<<16|c.mem[o+3]<<24)>>>0}};
 const e=w(0x80010000+12),n=(e-0x80038000)/4,o=[];for(let i=0;i<n;i++)o.push(w(0x80038000+4*i));console.log(JSON.stringify({{n:c.n,traps:c.traps,out:o}}));"""
 r = json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout)

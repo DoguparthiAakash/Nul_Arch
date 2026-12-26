@@ -38,7 +38,7 @@ How NUL does it: the base stays RISC (fixed 32-bit, load-store, simple decode). 
 
 | Candidate (CISC style) | Replaces | Evidence so far | Status |
 |---|---|---|---|
-| `pushm` / `popm` (save and restore several registers) | 32 stores or loads per context switch and in function prologues | Measured: the kernel spends about 110 instructions per task switch, about 60% of all instructions at a 150-instruction slice (`tools/test_kernel.py`) | Planned: first candidate |
+| `stm` / `ldm` / `pushm` / `popm` (save and restore several registers) | 30 stores or loads per context switch and in function prologues | The kernel spent about 110 instructions per task switch, about 60% of all instructions at a 150-instruction slice | **Implemented** (`NUL_ZMM.md`): kernel -31% instructions, -23% code, -7% cycles (modeled) |
 | Memory-operand ALU (`add rd, [rs+off]`) | load then add | Not measured | Planned: mine pairs with `tools/mine_pairs.js` |
 | Block copy and fill (`memcpy`/`memset` style, repeat) | loops over `lw`/`sw` | Not measured | Planned |
 | Call and return that use the stack (`call`, `ret` with push of the return address) | `bl` plus manual saves | Not measured | Planned |

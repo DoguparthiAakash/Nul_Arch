@@ -1403,6 +1403,48 @@ see loop semantics below
 
 Inner loop slot. Checked before slot 0 when both end at the same place.
 
+## Multi-register (extension Zmm, Unratified)
+
+### stm
+
+Status: **Unratified**  ·  Format: MM  ·  Opcode: `0x3A`
+
+```
+stm rb[!], first, last
+```
+
+Encoding: `op first[25:21] rb[20:16] last[15:11] reserved[10:1]=0 wb[0]`
+
+Example: `stm r9, r1, r4` assembles to `0xE8292000`.
+
+Operation:
+
+```
+store registers first..last to consecutive words from rb
+```
+
+One instruction, one word per cycle. first must not be above last. With ! the base is lowered by 4 x count first (a push) and written back. A base inside the list with ! is reserved. Base must be word aligned. `pushm first, last` is `stm sp!, first, last`. See NUL-ZMM.
+
+### ldm
+
+Status: **Unratified**  ·  Format: MM  ·  Opcode: `0x3B`
+
+```
+ldm rb[!], first, last
+```
+
+Encoding: `op first[25:21] rb[20:16] last[15:11] reserved[10:1]=0 wb[0]`
+
+Example: `ldm r9!, r10, r13` assembles to `0xED496801`.
+
+Operation:
+
+```
+load registers first..last from consecutive words from rb
+```
+
+With ! the base is raised by 4 x count after the loads (a pop). A page fault anywhere leaves registers and memory untouched. `popm first, last` is `ldm sp!, first, last`. See NUL-ZMM.
+
 ## System
 
 ### hlt

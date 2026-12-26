@@ -277,7 +277,7 @@ def check_loops(pr):
 
 
 # ----------------------------------------------------------------------------- pseudo instructions
-PSEUDO = {"ret", "nop", "mov", "li", "la", "clr", "neg", "not", "inc", "dec", "push", "pop", "call", "beqz", "bnez", "bgt", "ble", "bgtu", "bleu", "min", "max", "ld", "st"} | SHIFTS
+PSEUDO = {"ret", "nop", "mov", "li", "la", "clr", "neg", "not", "inc", "dec", "push", "pop", "call", "beqz", "bnez", "bgt", "ble", "bgtu", "bleu", "min", "max", "ld", "st", "pushm", "popm"} | SHIFTS
 
 
 def lower(mn, ops, emit, f, n, raw, ev):
@@ -312,6 +312,10 @@ def lower(mn, ops, emit, f, n, raw, ev):
         regs = [R(o) for o in ops]
         for k, r in enumerate(regs): E("lw", r, f"[r31, {4 * k}]")
         return E("addi", "r31", "r31", str(4 * len(regs)))
+    if mn in ("pushm", "popm"):          # one instruction, writes sp back: stm sp!, first, last / ldm sp!, first, last
+        return E("stm" if mn == "pushm" else "ldm", "r31!", R(ops[0]), R(ops[1]))
+    if mn in ("stm", "ldm"):
+        wb = ops[0].strip().endswith("!"); return E(mn, R(ops[0].strip().rstrip("!")) + ("!" if wb else ""), R(ops[1]), R(ops[2]))
     if mn == "call": return E("bl", ops[0])
     if mn == "beqz": return E("cbz", R(ops[0]), ops[1])
     if mn == "bnez": return E("cbnz", R(ops[0]), ops[1])
@@ -379,6 +383,11 @@ def reads_writes(it):
     elif f == "STX": r |= {g("rs1"), g("rs2"), g("rd")}
     elif f == "LDP": r.add(g("rs1")); w |= {g("rd"), g("rs1")}
     elif f == "STP": r |= {g("rs1"), g("rd")}; w.add(g("rs1"))
+    elif f == "MM":
+        rng = set(range(g("rd"), g("rs2") + 1)); r.add(g("rs1"))
+        if mn == "stm": r |= rng
+        else: w |= rng
+        if g("wb"): w.add(g("rs1"))
     elif f == "B": r |= {g("rs1"), g("rs2")}
     elif f in ("CB", "BI"): r.add(g("rs1"))
     elif f == "JR": r.add(g("rs1"))
@@ -499,6 +508,7 @@ def disasm(w, pc=0):
     if f in ("LD", "ST"): return f"{mn} {rn(d['rd'])}, [{rn(d['rs1'])}, {N.sx(d['imm'], 16)}]"
     if f in ("LDX", "STX"): return f"{mn} {rn(d['rd'])}, [{rn(d['rs1'])}, {rn(d['rs2'])}, lsl {d['sh']}]"
     if f in ("LDP", "STP"): return f"{mn} {rn(d['rd'])}, [{rn(d['rs1'])}], {N.sx(d['imm'], 16)}"
+    if f == "MM": return f"{mn} {rn(d['rs1'])}{'!' if d['wb'] else ''}, {rn(d['rd'])}, {rn(d['rs2'])}"
     if f == "B": return f"{mn} {rn(d['rb1'])}, {rn(d['rs1'])}, {pc + 4 * d['off16']:#x}"
     if f == "CB": return f"{mn} {rn(d['rb1'])}, {pc + 4 * d['off16']:#x}"
     if f == "BI": return f"{mn} {rn(d['rb1'])}, {d['bi_imm'] - 256 if d['bi_imm'] >= 128 and mn not in ('bltui', 'bgeui') else d['bi_imm']}, {pc + 4 * d['bi_off']:#x}"
@@ -513,8 +523,9 @@ def disasm(w, pc=0):
 # replace with gate-level activity numbers when available (docs/architecture/NUL_ASSEMBLER.md).
 E_FETCH = 1.0            # fetch + decode + issue of one instruction
 E_CLASS = {"alu": 0.6, "alush": 0.8, "div": 6.0, "mul": 2.0, "sdot4": 3.0, "bit": 0.8, "csel": 0.8, "mem": 2.0, "memx": 2.2, "memp": 2.4,
-           "br": 0.5, "jump": 0.8, "loop": 0.6, "hlt": 0.0}
+           "memm": 0.0, "br": 0.5, "jump": 0.8, "loop": 0.6, "hlt": 0.0}
 E_TAKEN, E_LOOPBACK = 0.5, 0.05
+E_MM_WORD = 2.0          # one word moved by ldm/stm costs the same as a lw/sw access; the instruction itself pays one fetch only
 
 
 def klass(mn):
@@ -528,6 +539,7 @@ def klass(mn):
     if f in ("LD", "ST"): return "mem"
     if f in ("LDX", "STX"): return "memx"
     if f in ("LDP", "STP"): return "memp"
+    if f == "MM": return "memm"
     if f in ("B", "CB", "BI"): return "loop" if mn.startswith("loop") else "br"
     if f in ("J", "JR"): return "jump"
     if f in ("CSRR", "CSRW"): return "alu"
@@ -540,6 +552,7 @@ def energy(core):
     tot = 0.0
     for mn, c in core.hist.items():
         tot += c * (E_FETCH + E_CLASS[klass(mn)])
+    tot += core.mm_words * E_MM_WORD
     tot += core.taken * E_TAKEN
     tot -= core.loop_jumps * 0.0
     tot += core.loop_jumps * E_LOOPBACK

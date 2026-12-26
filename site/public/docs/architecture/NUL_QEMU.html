@@ -36,7 +36,7 @@
 </ul>
 <h2 id="a-real-qemu-target-not-started">A real QEMU target (not started)</h2>
 <p>QEMU runs a new CPU by translating its instructions to host code (TCG). A target needs about:
-1. <code>target/nul/</code>: CPU state, a decoder for the 73 instructions, translation to TCG ops, exception and CSR handling, MMU walk for NUL-PRIV level 2.
+1. <code>target/nul/</code>: CPU state, a decoder for the 75 instructions (73 plus Zmm <code>stm</code>/<code>ldm</code>), translation to TCG ops, exception and CSR handling, MMU walk for NUL-PRIV level 2.
 2. <code>hw/nul/virt.c</code>: the <code>nul-virt</code> machine, with a UART in place of the ring buffers.
 3. A Linux <code>arch/nul</code> and a device tree (see <code>NUL_LINUX_PORT.md</code>).
 4. Regression: the same programs must give identical results to the Python and JavaScript simulators and the RTL.</p>

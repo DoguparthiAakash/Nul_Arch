@@ -13,7 +13,7 @@
 <div class="meta"><span><span class="badge Ratified">Ratified</span></span><span>ID NUL-ISA-REF</span><span>Version 0.1</span><span>Edition 2026-12-20</span></div>
 <div class="dl"><a class="btn" href="pdf/NUL-ISA-Instruction-Reference.pdf" download>Download PDF</a><a class="btn alt" href="https://github.com/DoguparthiAakash/Nul_Arch/blob/main/docs/reference/isa_instruction_reference.md">Source on GitHub</a></div>
 <p class="side">The PDF has the same content as this page. This page is generated from the instruction table in the code.</p>
-<details style="margin:0 0 18px"><summary><b>Contents</b></summary><ol><li><a href="#conventions">Conventions</a></li><li><a href="#arithmetic-and-logic-shifted-second-operand">Arithmetic and logic (shifted second operand)</a></li><li><a href="#division-extension-zdiv-unratified">Division (extension Zdiv, Unratified)</a></li><li><a href="#variable-shifts">Variable shifts</a></li><li><a href="#select-and-multiply-accumulate">Select and multiply-accumulate</a></li><li><a href="#bit-operations">Bit operations</a></li><li><a href="#immediate">Immediate</a></li><li><a href="#memory">Memory</a></li><li><a href="#control-transfer">Control transfer</a></li><li><a href="#compare-immediate-branches-extension-zbi-unratified">Compare-immediate branches (extension Zbi, Unratified)</a></li><li><a href="#hardware-loops-unratified-extension-zlp">Hardware loops (Unratified extension Zlp)</a></li><li><a href="#system">System</a></li><li><a href="#privileged-extension-zpriv-unratified">Privileged (extension Zpriv, Unratified)</a></li><li><a href="#hardware-loop-semantics-loop0-loop1-unratified">Hardware loop semantics (loop0, loop1) — Unratified</a></li><li><a href="#pseudo-instructions-assembler-only">Pseudo-instructions (assembler only)</a></li></ol></details>
+<details style="margin:0 0 18px"><summary><b>Contents</b></summary><ol><li><a href="#conventions">Conventions</a></li><li><a href="#arithmetic-and-logic-shifted-second-operand">Arithmetic and logic (shifted second operand)</a></li><li><a href="#division-extension-zdiv-unratified">Division (extension Zdiv, Unratified)</a></li><li><a href="#variable-shifts">Variable shifts</a></li><li><a href="#select-and-multiply-accumulate">Select and multiply-accumulate</a></li><li><a href="#bit-operations">Bit operations</a></li><li><a href="#immediate">Immediate</a></li><li><a href="#memory">Memory</a></li><li><a href="#control-transfer">Control transfer</a></li><li><a href="#compare-immediate-branches-extension-zbi-unratified">Compare-immediate branches (extension Zbi, Unratified)</a></li><li><a href="#hardware-loops-unratified-extension-zlp">Hardware loops (Unratified extension Zlp)</a></li><li><a href="#multi-register-extension-zmm-unratified">Multi-register (extension Zmm, Unratified)</a></li><li><a href="#system">System</a></li><li><a href="#privileged-extension-zpriv-unratified">Privileged (extension Zpriv, Unratified)</a></li><li><a href="#hardware-loop-semantics-loop0-loop1-unratified">Hardware loop semantics (loop0, loop1) — Unratified</a></li><li><a href="#pseudo-instructions-assembler-only">Pseudo-instructions (assembler only)</a></li></ol></details>
 <p>Every NUL-ISA v0.1 instruction, one entry each, in the style of an instruction-set reference manual: syntax, encoding, operation, notes and status. This page is generated from the instruction table in <code>isa/nulisa.py</code> by <code>tools/gen_isa_reference.py</code>; each example line is assembled with the real assembler and the opcode and function fields printed here are read back from the machine word, so the page cannot drift from the code without the generator failing.</p>
 <p>Status of every entry is <strong>Ratified</strong> (frozen in version 0.1, covered by the conformance suite) except <code>loop0</code> and <code>loop1</code>, which are <strong>Unratified</strong> (extension Zlp).</p>
 <h2 id="conventions">Conventions</h2>
@@ -735,6 +735,27 @@ pc = t
 <pre><code>see loop semantics below
 </code></pre>
 <p>Inner loop slot. Checked before slot 0 when both end at the same place.</p>
+<h2 id="multi-register-extension-zmm-unratified">Multi-register (extension Zmm, Unratified)</h2>
+<h3 id="stm">stm</h3>
+<p>Status: <strong>Unratified</strong>  ·  Format: MM  ·  Opcode: <code>0x3A</code></p>
+<pre><code>stm rb[!], first, last
+</code></pre>
+<p>Encoding: <code>op first[25:21] rb[20:16] last[15:11] reserved[10:1]=0 wb[0]</code></p>
+<p>Example: <code>stm r9, r1, r4</code> assembles to <code>0xE8292000</code>.</p>
+<p>Operation:</p>
+<pre><code>store registers first..last to consecutive words from rb
+</code></pre>
+<p>One instruction, one word per cycle. first must not be above last. With ! the base is lowered by 4 x count first (a push) and written back. A base inside the list with ! is reserved. Base must be word aligned. <code>pushm first, last</code> is <code>stm sp!, first, last</code>. See NUL-ZMM.</p>
+<h3 id="ldm">ldm</h3>
+<p>Status: <strong>Unratified</strong>  ·  Format: MM  ·  Opcode: <code>0x3B</code></p>
+<pre><code>ldm rb[!], first, last
+</code></pre>
+<p>Encoding: <code>op first[25:21] rb[20:16] last[15:11] reserved[10:1]=0 wb[0]</code></p>
+<p>Example: <code>ldm r9!, r10, r13</code> assembles to <code>0xED496801</code>.</p>
+<p>Operation:</p>
+<pre><code>load registers first..last from consecutive words from rb
+</code></pre>
+<p>With ! the base is raised by 4 x count after the loads (a pop). A page fault anywhere leaves registers and memory untouched. <code>popm first, last</code> is <code>ldm sp!, first, last</code>. See NUL-ZMM.</p>
 <h2 id="system">System</h2>
 <h3 id="hlt">hlt</h3>
 <p>Status: <strong>Ratified</strong>  ·  Format: SYS  ·  Opcode: <code>0x3F</code></p>

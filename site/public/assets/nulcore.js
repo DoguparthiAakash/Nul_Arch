@@ -19,6 +19,7 @@ ISA.lwx = ["LDX", 0x18, 0]; ISA.swx = ["STX", 0x19, 0]; ISA.lwp = ["LDP", 0x1A, 
 "beqi bnei blti bgei bltui bgeui".split(" ").forEach((m, i) => ISA[m] = ["BI", 0x30 + i, 0]);   // extension Zbi
 ISA.cbz = ["CB", 0x26, 0]; ISA.cbnz = ["CB", 0x27, 0]; ISA.b = ["J", 0x28, 0]; ISA.bl = ["J", 0x29, 0];
 ISA.jr = ["JR", 0x2A, 0]; ISA.blr = ["JR", 0x2B, 0]; ISA.loop0 = ["CB", 0x2C, 0]; ISA.loop1 = ["CB", 0x2D, 0];
+ISA.stm = ["MM", 0x3A, 0]; ISA.ldm = ["MM", 0x3B, 0];   // extension Zmm: several registers in one instruction
 ISA.hlt = ["SYS", 0x3F, 0];
 ISA.csrr = ["CSRR", 0x36, 0]; ISA.csrw = ["CSRW", 0x37, 0]; ISA.syscall = ["SYS", 0x38, 0]; ISA.eret = ["SYS", 0x39, 0];   // NUL-PRIV level 1 (Zpriv)
 const CSR = { status: 0, cause: 1, epc: 2, tvec: 3, scratch: 4, time: 5, timecmp: 6, ptbase: 7, tval: 8 }, CSRN = ["status", "cause", "epc", "tvec", "scratch", "time", "timecmp", "ptbase", "tval"];
@@ -190,6 +191,8 @@ function lower(mn, ops, E, imm) {
   if (mn === "inc" || mn === "dec") { const k = ops.length > 1 ? imm(ops[1]) : 1; return E("addi", R(ops[0]), R(ops[0]), String(mn === "inc" ? k : -k)); }
   if (mn === "push") { const rs = ops.map(R); E("addi", "r31", "r31", String(-4 * rs.length)); rs.forEach((r, k) => E("sw", r, `[r31, ${4 * k}]`)); return; }
   if (mn === "pop") { const rs = ops.map(R); rs.forEach((r, k) => E("lw", r, `[r31, ${4 * k}]`)); return E("addi", "r31", "r31", String(4 * rs.length)); }
+  if (mn === "pushm" || mn === "popm") return E(mn === "pushm" ? "stm" : "ldm", "r31!", R(ops[0]), R(ops[1]));
+  if (mn === "stm" || mn === "ldm") { const wb = ops[0].trim().endsWith("!"); return E(mn, R(ops[0].trim().replace(/!$/, "")) + (wb ? "!" : ""), R(ops[1]), R(ops[2])); }
   if (mn === "call") return E("bl", ops[0]);
   if (mn === "beqz") return E("cbz", R(ops[0]), ops[1]);
   if (mn === "bnez") return E("cbnz", R(ops[0]), ops[1]);
@@ -252,6 +255,8 @@ function parseItem(it) {
   } else if (f === "B") { need(3); d.rs1 = R(o[0]); d.rs2 = R(o[1]); d.target = o[2]; }
   else if (f === "CB") { need(2); d.rs1 = R(o[0]); d.target = o[1]; }
   else if (f === "BI") { need(3); d.rs1 = R(o[0]); d.imm = num(o[1]); const lo = /ui$/.test(mn) ? 0 : -128, hi = /ui$/.test(mn) ? 255 : 127; if (d.imm < lo || d.imm > hi) throw new Error(`${mn}: immediate ${d.imm} out of range ${lo}..${hi}`); d.target = o[2]; }
+  else if (f === "MM") { need(3); d.wb = /!$/.test(o[0].trim()) ? 1 : 0; d.rs1 = R(o[0].trim().replace(/!$/, "")); d.rd = R(o[1]); d.rs2 = R(o[2]);
+    if (d.rd > d.rs2) throw new Error("first register must not be above the last"); if (d.wb && d.rd <= d.rs1 && d.rs1 <= d.rs2) throw new Error("base register inside the list with write-back is reserved"); }
   else if (f === "J") { need(1); d.target = o[0]; }
   else if (f === "JR") { need(1); d.rs1 = R(o[0]); }
   else if (f === "SYS") need(0);
@@ -287,6 +292,7 @@ function encode(it, pc, labels) {
   else if (f === "BI") { or(d.rs1, 21); or(d.imm & 0xFF, 13); or(off(13), 0); }
   else if (f === "J") or(off(26), 0);
   else if (f === "JR") or(d.rs1, 16);
+  else if (f === "MM") { or(d.rd, 21); or(d.rs1, 16); or(d.rs2, 11); or(d.wb, 0); }
   return w >>> 0;
 }
 
@@ -305,7 +311,7 @@ function decode(w) {
   if (!found) throw new Error(`illegal instruction ${hex(w)}`);
   return { mn: found, fmt: ISA[found][0], rd: (w >>> 21) & 31, rs1: (w >>> 16) & 31, rs2: (w >>> 11) & 31, rb1: (w >>> 21) & 31,
     st: (w >>> 9) & 3, sh: (w >>> 4) & 31, rc: (w >>> 6) & 31, imm: w & 0xFFFF, lsb: w & 31, wd: ((w >>> 5) & 31) + 1,
-    off16: sx(w & 0xFFFF, 16), off26: sx(w & 0x3FFFFFF, 26), biImm: (w >>> 13) & 255, biOff: sx(w & 0x1FFF, 13) };
+    off16: sx(w & 0xFFFF, 16), off26: sx(w & 0x3FFFFFF, 26), wb: w & 1, biImm: (w >>> 13) & 255, biOff: sx(w & 0x1FFF, 13) };
 }
 function disasm(w, pc) {
   const d = decode(w), r = n => "r" + n, m = d.mn, T = off => hex((pc + 4 * off) >>> 0);
@@ -320,6 +326,7 @@ function disasm(w, pc) {
     case "LD": case "ST": return `${m} ${r(d.rd)}, [${r(d.rs1)}, ${sx(d.imm, 16)}]`;
     case "LDX": case "STX": return `${m} ${r(d.rd)}, [${r(d.rs1)}, ${r(d.rs2)}, lsl ${d.sh}]`;
     case "LDP": case "STP": return `${m} ${r(d.rd)}, [${r(d.rs1)}], ${sx(d.imm, 16)}`;
+    case "MM": return `${m} ${r(d.rs1)}${d.wb ? "!" : ""}, ${r(d.rd)}, ${r(d.rs2)}`;
     case "B": return `${m} ${r(d.rb1)}, ${r(d.rs1)}, ${T(d.off16)}`;
     case "CB": return `${m} ${r(d.rb1)}, ${T(d.off16)}`;
     case "BI": return `${m} ${r(d.rb1)}, ${/ui$/.test(m) || d.biImm < 128 ? d.biImm : d.biImm - 256}, ${T(d.biOff)}`;
@@ -341,7 +348,7 @@ function unitOf(d) {
   const f = d.fmt;
   if (["lslv", "lsrv", "asrv", "rorv"].includes(d.mn)) return "shift";
   if (f === "I") return "alu";
-  if (["LD", "ST", "LDX", "STX", "LDP", "STP"].includes(f)) return "lsu";
+  if (["LD", "ST", "LDX", "STX", "LDP", "STP", "MM"].includes(f)) return "lsu";
   if (["B", "CB", "BI", "J", "JR"].includes(f)) return d.mn.startsWith("loop") ? "loop" : "branch";
   return "sys";
 }
@@ -352,6 +359,7 @@ function readsOf(d) {
     case "U": case "BF": case "I": case "LD": case "LDP": case "JR": case "CSRW": return [d.rs1];
     case "ST": case "STP": return [d.rs1, d.rd];
     case "STX": return [d.rs1, d.rs2, d.rd];
+    case "MM": { const l = [d.rs1]; if (d.mn === "stm") for (let i = d.rd; i <= d.rs2; i++) l.push(i); return l; }
     case "B": return [d.rb1, d.rs1];
     case "CB": case "BI": return [d.rb1];
     default: return [];
@@ -370,7 +378,7 @@ class Core {
     this.r = new Array(32).fill(0); this.pc = BASE; this.n = 0; this.halted = false;
     this.taken = 0; this.loops = [null, null]; this.loopJumps = 0; this.hist = {};
     this.progEnd = BASE + 4 * words.length; this.undo = [];
-    this.error = null; this.csr = { status: ST_K, cause: 0, epc: 0, tvec: 0, scratch: 0, timecmp: 0xFFFFFFFF, ptbase: 0, tval: 0 }; this.traps = 0; this.walks = 0;
+    this.error = null; this.csr = { status: ST_K, cause: 0, epc: 0, tvec: 0, scratch: 0, timecmp: 0xFFFFFFFF, ptbase: 0, tval: 0 }; this.traps = 0; this.walks = 0; this.extraCycles = 0; this.mmWords = 0;
   }
   xlate(va, kind) {   // user-mode translation, two levels of 10 + 10 + 12 bits; kernel mode and ptbase 0 use physical addresses
     const c = this.csr; if ((c.status & ST_K) || c.ptbase === 0) return va;
@@ -454,6 +462,17 @@ class Core {
       else if (mn === "swx") { const addr = (a + (b << d.sh)) >>> 0; this.st(addr, R[rd], 4, rec); ev.mem = { addr, size: 4, store: true, value: R[rd] }; }
       else if (mn === "lwp") { const v = this.ld(a, 4, false); ev.mem = { addr: a, size: 4, store: false, value: v }; R[d.rs1] = (a + sx(d.imm, 16)) >>> 0; ev.base = d.rs1; wr = v; }
       else if (mn === "swp") { this.st(a, R[rd], 4, rec); ev.mem = { addr: a, size: 4, store: true, value: R[rd] }; R[d.rs1] = (a + sx(d.imm, 16)) >>> 0; ev.base = d.rs1; }
+      else if (mn === "stm" || mn === "ldm") {
+        const first = rd, last = d.rs2, base = d.rs1, wbit = w & 1;
+        if (((w >>> 1) & 0x3FF) !== 0 || first > last || (wbit && first <= base && base <= last)) throw new Error(`reserved ${mn} encoding`);
+        const n = last - first + 1, a0 = (wbit && mn === "stm") ? (a - 4 * n) >>> 0 : a;
+        if (a0 % 4) throw new Error("misaligned multi-register access is reserved");
+        for (let i = 0; i < n; i++) this.xlate((a0 + 4 * i) >>> 0, mn === "stm" ? "w" : "r");          // page faults first: no partial effect
+        if (mn === "stm") { for (let i = 0; i < n; i++) this.st((a0 + 4 * i) >>> 0, R[first + i], 4, rec); }
+        else { const vals = []; for (let i = 0; i < n; i++) vals.push(this.ld((a0 + 4 * i) >>> 0, 4, false)); for (let i = 0; i < n; i++) if (first + i) R[first + i] = vals[i]; }
+        if (wbit && base) R[base] = mn === "stm" ? a0 : (a0 + 4 * n) >>> 0;
+        this.extraCycles += n - 1; this.mmWords += n; rec.mmn = n; ev.mem = { addr: a0, size: 4 * n, store: mn === "stm", value: R[first] };
+      }
       else if (["beq", "bne", "blt", "bge", "bltu", "bgeu", "cbz", "cbnz"].includes(mn)) {
         const x = R[d.rb1], y = (mn === "cbz" || mn === "cbnz") ? 0 : R[d.rs1];
         const c = ({ beq: x === y, bne: x !== y, blt: s32(x) < s32(y), bge: s32(x) >= s32(y), bltu: x < y, bgeu: x >= y, cbz: x === 0, cbnz: x !== 0 })[mn];
@@ -500,14 +519,14 @@ class Core {
   }
   back() {
     const rec = this.undo.pop(); if (!rec) return false;
-    this.restore(rec); if (rec.hist) { this.hist[rec.hist]--; if (!this.hist[rec.hist]) delete this.hist[rec.hist]; } this.error = null; return true;
+    this.restore(rec); if (rec.mmn) { this.mmWords -= rec.mmn; this.extraCycles -= rec.mmn - 1; } if (rec.hist) { this.hist[rec.hist]--; if (!this.hist[rec.hist]) delete this.hist[rec.hist]; } this.error = null; return true;
   }
   run(limit = 5e6) { const f = this.fast; this.fast = true; try { while (!this.halted && this.n < limit) this.step(); } finally { this.fast = f; } return this.n; }
 }
 
 /* Relative energy with ASSUMED weights (same as isa/nulasm.py, see docs/architecture/NUL_ASSEMBLER.md). For comparing programs only. */
 const E_FETCH = 1.0, E_TAKEN = 0.5, E_LOOPBACK = 0.05;
-const E_CLASS = { alu: 0.6, div: 6.0, mul: 2.0, sdot4: 3.0, bit: 0.8, csel: 0.8, mem: 2.0, memx: 2.2, memp: 2.4, br: 0.5, jump: 0.8, loop: 0.6, hlt: 0.0 };
+const E_CLASS = { alu: 0.6, div: 6.0, mul: 2.0, sdot4: 3.0, bit: 0.8, csel: 0.8, mem: 2.0, memx: 2.2, memp: 2.4, memm: 0.0, br: 0.5, jump: 0.8, loop: 0.6, hlt: 0.0 };
 function klass(mn) {
   const f = ISA[mn][0];
   if (mn === "mul" || mn === "madd") return "mul";
@@ -519,6 +538,7 @@ function klass(mn) {
   if (f === "LD" || f === "ST") return "mem";
   if (f === "LDX" || f === "STX") return "memx";
   if (f === "LDP" || f === "STP") return "memp";
+  if (f === "MM") return "memm";
   if (f === "B" || f === "CB" || f === "BI") return mn.startsWith("loop") ? "loop" : "br";
   if (f === "J" || f === "JR") return "jump";
   if (f === "CSRR" || f === "CSRW") return "alu";
@@ -528,7 +548,7 @@ function klass(mn) {
 function energy(core) {
   let t = 0;
   for (const [mn, c] of Object.entries(core.hist)) t += c * (E_FETCH + E_CLASS[klass(mn)]);
-  return t + core.taken * E_TAKEN + core.loopJumps * E_LOOPBACK;
+  return t + core.mmWords * 2.0 + core.taken * E_TAKEN + core.loopJumps * E_LOOPBACK;
 }
 
 const api = { CSR, PF, BASE, RAM_SIZE, DATA_BASE, STACK_TOP, ISA, assemble, AsmError, decode, disasm, Core, energy, klass, hex, unitOf, readsOf, evaluate };
