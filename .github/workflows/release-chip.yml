@@ -24,22 +24,31 @@ jobs:
           python3 isa/test_nulasm.py
           python3 site/test_nulcore.py
           python3 tools/test_kernel.py
+          python3 tools/test_zmm.py
+          python3 tools/test_zp.py
+          python3 tools/test_za.py
+          python3 tools/test_nuld.py
+          python3 tools/test_nucc.py
+          python3 tools/nulsoc.py
+          python3 tools/nulcoh.py
           python3 tools/cosim_nulcore.py --random 40 --no-mutants | tee cosim.log
       - name: Bundle
         id: b
         run: |
           D=$(date -u +%Y%m%d); S=$(git rev-parse --short HEAD); N="nul-n1-rtl-$D-$S"
           mkdir -p "$N"
-          cp -r rtl isa docs/architecture/NUL_ISA.md docs/architecture/NUL_PRIV.md docs/architecture/NUL_ABI.md "$N"/ 2>/dev/null || true
+          cp -r rtl isa lib "$N"/
+          mkdir -p "$N/docs"; cp docs/architecture/NUL_{ISA,PRIV,ABI,ZMM,ZP,ZA,OBJECT,NXS2,COHERENCE,HM}.md "$N/docs/"
           mkdir -p "$N/tools" "$N/os" "$N/iso" "$N/sim"
-          cp tools/cosim_nulcore.py tools/test_kernel.py tools/build_nul_os.py tools/run_nul_os.py "$N/tools/"
+          cp tools/cosim_nulcore.py tools/build_nul_os.py tools/run_nul_os.py tools/nuld.py tools/nucc.py tools/nulelf.py tools/nulcc_cli.js tools/nulsoc.py tools/nulcoh.py tools/test_*.py "$N/tools/"
           cp -r os/*.c os/*.h os/pkgs "$N/os/"
           cp iso/nul-os-0.1.iso "$N/iso/"
           cp site/public/assets/nulcore.js site/public/assets/nulcc.js "$N/sim/"
           cp cosim.log "$N/cosim.log"
           cat > "$N/MANIFEST.md" <<M
           # NUL-N1 RTL release $D ($S)
-          Contents: RTL (rtl/, main core rtl/nulcore.v), assembler and ISA tools (isa/), simulators (sim/), NUL-OS sources and test ISO, co-simulation log.
+          Contents: RTL (rtl/, main core rtl/nulcore.v), assembler and ISA tools (isa/), toolchain (tools/: nuld linker, nucc C driver, ELF tools, lib/ crt0 and libnul), specs (docs/), simulators (sim/), NUL-OS sources and test ISO, co-simulation log.
+          ISA: 83 instructions including extensions Zmm (ldm/stm), Zp (packed int8), Za (atomics), Zpriv. All extensions are unratified.
           Evidence: RTL simulated against the Python reference simulator in iverilog (cosim.log). Simulators agree with each other.
           NOT done: logic synthesis, place and route, GDS, timing, power, fabrication. No speed, power or area numbers exist for NUL-N1.
           Previous synthesized design: NXD-0 (NUL-mini), see the gds-* releases.

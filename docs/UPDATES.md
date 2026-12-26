@@ -284,3 +284,7 @@ Fabricated, Measured. Nothing here is Fabricated or Measured.
 - Object mode has `.rodata` (placed after the code, inside the code segment) and `.bss` (zero-filled, no file space; ELF memsz > filesz). Assembler, objects, linker, loader and NULCC (strings and `const` data to .rodata, uninitialized globals to .bss) updated.
 - Tests: `.rodata`/`.bss` across two objects with relocations into both, initialized data in `.bss` rejected, a C program with a 200-int `.bss` array matches host gcc, readelf sees NOBITS.
 - Not done: separate read-only (non-executable) segment, symbols of .rodata in the executable's symbol table, structs, archives, LLVM back end.
+
+## 2026-12-26 Chip release bundle
+
+- `release-chip.yml` now verifies Zmm, Zp, Za, linker, C driver, NXS-2 and coherence tests before releasing, and bundles the toolchain (`nuld`, `nucc`, ELF tools, `lib/`) and the extension specs next to the RTL. Manifest states 83 instructions; no synthesis numbers exist.
