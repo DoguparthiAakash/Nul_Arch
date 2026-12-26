@@ -13,7 +13,7 @@
 <div class="meta"><span><span class="badge Ratified">Ratified</span></span><span>ID NUL-ISA-REF</span><span>Version 0.1</span><span>Edition 2026-12-20</span></div>
 <div class="dl"><a class="btn" href="pdf/NUL-ISA-Instruction-Reference.pdf" download>Download PDF</a><a class="btn alt" href="https://github.com/DoguparthiAakash/Nul_Arch/blob/main/docs/reference/isa_instruction_reference.md">Source on GitHub</a></div>
 <p class="side">The PDF has the same content as this page. This page is generated from the instruction table in the code.</p>
-<details style="margin:0 0 18px"><summary><b>Contents</b></summary><ol><li><a href="#conventions">Conventions</a></li><li><a href="#arithmetic-and-logic-shifted-second-operand">Arithmetic and logic (shifted second operand)</a></li><li><a href="#division-extension-zdiv-unratified">Division (extension Zdiv, Unratified)</a></li><li><a href="#variable-shifts">Variable shifts</a></li><li><a href="#select-and-multiply-accumulate">Select and multiply-accumulate</a></li><li><a href="#bit-operations">Bit operations</a></li><li><a href="#immediate">Immediate</a></li><li><a href="#memory">Memory</a></li><li><a href="#control-transfer">Control transfer</a></li><li><a href="#compare-immediate-branches-extension-zbi-unratified">Compare-immediate branches (extension Zbi, Unratified)</a></li><li><a href="#hardware-loops-unratified-extension-zlp">Hardware loops (Unratified extension Zlp)</a></li><li><a href="#packed-int8-extension-zp-unratified">Packed int8 (extension Zp, Unratified)</a></li><li><a href="#multi-register-extension-zmm-unratified">Multi-register (extension Zmm, Unratified)</a></li><li><a href="#system">System</a></li><li><a href="#privileged-extension-zpriv-unratified">Privileged (extension Zpriv, Unratified)</a></li><li><a href="#hardware-loop-semantics-loop0-loop1-unratified">Hardware loop semantics (loop0, loop1) — Unratified</a></li><li><a href="#pseudo-instructions-assembler-only">Pseudo-instructions (assembler only)</a></li></ol></details>
+<details style="margin:0 0 18px"><summary><b>Contents</b></summary><ol><li><a href="#conventions">Conventions</a></li><li><a href="#arithmetic-and-logic-shifted-second-operand">Arithmetic and logic (shifted second operand)</a></li><li><a href="#division-extension-zdiv-unratified">Division (extension Zdiv, Unratified)</a></li><li><a href="#variable-shifts">Variable shifts</a></li><li><a href="#select-and-multiply-accumulate">Select and multiply-accumulate</a></li><li><a href="#bit-operations">Bit operations</a></li><li><a href="#immediate">Immediate</a></li><li><a href="#memory">Memory</a></li><li><a href="#control-transfer">Control transfer</a></li><li><a href="#compare-immediate-branches-extension-zbi-unratified">Compare-immediate branches (extension Zbi, Unratified)</a></li><li><a href="#hardware-loops-unratified-extension-zlp">Hardware loops (Unratified extension Zlp)</a></li><li><a href="#packed-int8-extension-zp-unratified">Packed int8 (extension Zp, Unratified)</a></li><li><a href="#atomics-extension-za-unratified">Atomics (extension Za, Unratified)</a></li><li><a href="#multi-register-extension-zmm-unratified">Multi-register (extension Zmm, Unratified)</a></li><li><a href="#system">System</a></li><li><a href="#privileged-extension-zpriv-unratified">Privileged (extension Zpriv, Unratified)</a></li><li><a href="#hardware-loop-semantics-loop0-loop1-unratified">Hardware loop semantics (loop0, loop1) — Unratified</a></li><li><a href="#pseudo-instructions-assembler-only">Pseudo-instructions (assembler only)</a></li></ol></details>
 <p>Every NUL-ISA v0.1 instruction, one entry each, in the style of an instruction-set reference manual: syntax, encoding, operation, notes and status. This page is generated from the instruction table in <code>isa/nulisa.py</code> by <code>tools/gen_isa_reference.py</code>; each example line is assembled with the real assembler and the opcode and function fields printed here are read back from the machine word, so the page cannot drift from the code without the generator failing.</p>
 <p>Status of every entry is <strong>Ratified</strong> (frozen in version 0.1, covered by the conformance suite) except <code>loop0</code> and <code>loop1</code>, which are <strong>Unratified</strong> (extension Zlp).</p>
 <h2 id="conventions">Conventions</h2>
@@ -786,6 +786,37 @@ pc = t
 <pre><code>sum of the four signed lanes of rs1
 </code></pre>
 <p>Result is sign extended to 32 bits.</p>
+<h2 id="atomics-extension-za-unratified">Atomics (extension Za, Unratified)</h2>
+<h3 id="cas">cas</h3>
+<p>Status: <strong>Unratified</strong>  ·  Format: R  ·  Opcode: <code>0x1D</code>  ·  Function: <code>0</code></p>
+<pre><code>cas rd, rs1, rs2
+</code></pre>
+<p>Encoding: <code>op[31:26] rd[25:21] rs1[20:16] rs2[15:11] st[10:9] sh[8:4] fn[3:0]</code></p>
+<p>Example: <code>cas r3, r20, r2</code> assembles to <code>0x74741000</code>.</p>
+<p>Operation:</p>
+<pre><code>compare and swap: if word [rs1] equals rd, store rs2; rd = old word
+</code></pre>
+<p>rd holds the expected value on input and the old word on output. One retirement, no interrupt in between. Address must be word aligned (else reserved). Needs write permission. See NUL-ZA.</p>
+<h3 id="amoadd">amoadd</h3>
+<p>Status: <strong>Unratified</strong>  ·  Format: R  ·  Opcode: <code>0x1D</code>  ·  Function: <code>1</code></p>
+<pre><code>amoadd rd, rs1, rs2
+</code></pre>
+<p>Encoding: <code>op[31:26] rd[25:21] rs1[20:16] rs2[15:11] st[10:9] sh[8:4] fn[3:0]</code></p>
+<p>Example: <code>amoadd r6, r21, r5</code> assembles to <code>0x74D52801</code>.</p>
+<p>Operation:</p>
+<pre><code>atomic add: rd = old [rs1]; [rs1] = old + rs2
+</code></pre>
+<p>One retirement. Word aligned.</p>
+<h3 id="amoswap">amoswap</h3>
+<p>Status: <strong>Unratified</strong>  ·  Format: R  ·  Opcode: <code>0x1D</code>  ·  Function: <code>2</code></p>
+<pre><code>amoswap rd, rs1, rs2
+</code></pre>
+<p>Encoding: <code>op[31:26] rd[25:21] rs1[20:16] rs2[15:11] st[10:9] sh[8:4] fn[3:0]</code></p>
+<p>Example: <code>amoswap r9, r21, r8</code> assembles to <code>0x75354002</code>.</p>
+<p>Operation:</p>
+<pre><code>atomic swap: rd = old [rs1]; [rs1] = rs2
+</code></pre>
+<p>One retirement. Word aligned.</p>
 <h2 id="multi-register-extension-zmm-unratified">Multi-register (extension Zmm, Unratified)</h2>
 <h3 id="stm">stm</h3>
 <p>Status: <strong>Unratified</strong>  ·  Format: MM  ·  Opcode: <code>0x3A</code></p>

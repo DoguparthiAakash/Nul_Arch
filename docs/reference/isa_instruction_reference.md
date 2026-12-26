@@ -1505,6 +1505,68 @@ sum of the four signed lanes of rs1
 
 Result is sign extended to 32 bits.
 
+## Atomics (extension Za, Unratified)
+
+### cas
+
+Status: **Unratified**  ·  Format: R  ·  Opcode: `0x1D`  ·  Function: `0`
+
+```
+cas rd, rs1, rs2
+```
+
+Encoding: `op[31:26] rd[25:21] rs1[20:16] rs2[15:11] st[10:9] sh[8:4] fn[3:0]`
+
+Example: `cas r3, r20, r2` assembles to `0x74741000`.
+
+Operation:
+
+```
+compare and swap: if word [rs1] equals rd, store rs2; rd = old word
+```
+
+rd holds the expected value on input and the old word on output. One retirement, no interrupt in between. Address must be word aligned (else reserved). Needs write permission. See NUL-ZA.
+
+### amoadd
+
+Status: **Unratified**  ·  Format: R  ·  Opcode: `0x1D`  ·  Function: `1`
+
+```
+amoadd rd, rs1, rs2
+```
+
+Encoding: `op[31:26] rd[25:21] rs1[20:16] rs2[15:11] st[10:9] sh[8:4] fn[3:0]`
+
+Example: `amoadd r6, r21, r5` assembles to `0x74D52801`.
+
+Operation:
+
+```
+atomic add: rd = old [rs1]; [rs1] = old + rs2
+```
+
+One retirement. Word aligned.
+
+### amoswap
+
+Status: **Unratified**  ·  Format: R  ·  Opcode: `0x1D`  ·  Function: `2`
+
+```
+amoswap rd, rs1, rs2
+```
+
+Encoding: `op[31:26] rd[25:21] rs1[20:16] rs2[15:11] st[10:9] sh[8:4] fn[3:0]`
+
+Example: `amoswap r9, r21, r8` assembles to `0x75354002`.
+
+Operation:
+
+```
+atomic swap: rd = old [rs1]; [rs1] = rs2
+```
+
+One retirement. Word aligned.
+
 ## Multi-register (extension Zmm, Unratified)
 
 ### stm

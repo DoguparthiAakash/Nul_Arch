@@ -1,0 +1,33 @@
+; Za: atomic word operations on memory. A spin lock built from cas protects a counter bumped with amoadd.
+main:
+    la   r20, 0x80010000        ; r20 = lock word, r20+4 = counter, r20+8.. = results
+    li   r1, 0
+    sw   r1, [r20, 0]
+    sw   r1, [r20, 4]
+    ; take the lock: expected 0, new 1
+    li   r2, 1
+    li   r3, 0
+    cas  r3, r20, r2            ; r3 = old value (0), memory = 1
+    sw   r3, [r20, 8]           ; 0 means we got it
+    ; a second attempt must fail: expected 0, memory holds 1
+    li   r4, 0
+    cas  r4, r20, r2
+    sw   r4, [r20, 12]          ; 1: the lock was already taken, memory unchanged
+    ; counter += 5 twice with amoadd, each returns the old value
+    li   r5, 5
+    addi r21, r20, 4
+    amoadd r6, r21, r5
+    amoadd r7, r21, r5
+    sw   r6, [r20, 16]          ; 0
+    sw   r7, [r20, 20]          ; 5
+    ; amoswap puts a new value in and returns the old one
+    li   r8, 0x1234
+    amoswap r9, r21, r8
+    sw   r9, [r20, 24]          ; 10
+    lw   r10, [r21, 0]
+    sw   r10, [r20, 28]         ; 0x1234
+    ; release the lock
+    li   r11, 0
+    amoswap r12, r20, r11
+    sw   r12, [r20, 32]         ; 1
+    hlt

@@ -38,6 +38,7 @@ jobs:
           python3 tools/test_kernel.py kernel_rr_zmm.nul
           python3 tools/test_zmm.py
           python3 tools/test_zp.py
+          python3 tools/test_za.py
           python3 tools/nulsoc.py
           python3 tools/nulcoh.py
       - name: NUL-OS (shell, packages, both simulators agree)

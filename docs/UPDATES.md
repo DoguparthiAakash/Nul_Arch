@@ -260,3 +260,9 @@ Fabricated, Measured. Nothing here is Fabricated or Measured.
 
 - `tools/nulcoh.py`: four cores, private write-back caches, MESI on an atomic snooping bus. 240,000 random operations: loads match a golden memory, MESI invariants hold; two injected protocol faults are caught 10/10. Spec in `NUL_COHERENCE.md`.
 - Not done: split-transaction states, memory-ordering model, atomics (compare-and-swap), RTL.
+
+## 2026-12-26 Za atomics
+
+- New extension Za (opcode 0x1D): `cas`, `amoadd`, `amoswap`. 83 instructions now. Simulators, assembler, NUL-N1 RTL, ISA reference; spec `NUL_ZA.md`. Removes the main ISA blocker for a multi-core Linux port.
+- Checks: `tools/test_za.py` (two-hart interleavings, spin lock exact, unlocked control fails), JS vs Python, RTL co-simulation, two mutants caught.
+- Not done: LR/SC, memory-ordering rules, cache interaction in the coherence model, compiler builtins.

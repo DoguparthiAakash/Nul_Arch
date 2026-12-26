@@ -132,7 +132,8 @@ module nulcore (
     wire        m_last = (m_idx + 6'd1 == m_n);
     wire        mm_bad = is_mm && ((fd > fs2) || (inst[10:1] != 10'b0) || (m_wb && fs1 >= fd && fs1 <= fs2) || (m_a0[1:0] != 2'b00));
     wire [31:0] m_addr = m_base + {24'b0, m_idx, 2'b00};
-    wire [31:0] ea = is_mm ? m_addr : (is_ldx | is_stx) ? ea_x : (is_lwp | is_swp) ? ra : ea_imm;
+    wire is_amo = (op == 6'h1D);
+    wire [31:0] ea = is_amo ? ra : is_mm ? m_addr : (is_ldx | is_stx) ? ea_x : (is_lwp | is_swp) ? ra : ea_imm;
     assign dmem_addr = ea;
     wire [1:0] lane = ea[1:0];
     wire [31:0] rsh = dmem_rdata >> {lane, 3'b000};
@@ -146,11 +147,16 @@ module nulcore (
             default: ld_v = dmem_rdata;                   // lw, lwx, lwp
         endcase
     end
-    wire do_store = is_st | is_stx | is_swp | (is_stm & !mm_bad);
+    // Za: atomic word operations. dmem_rdata is the old word; the store of the new word happens in the same cycle (one retirement)
+    wire        amo_ok  = is_amo && (fn4 <= 4'd2) && (ra[1:0] == 2'b00);
+    wire        cas_hit = (dmem_rdata == rd_v);
+    wire [31:0] amo_new = (fn4 == 4'd1) ? dmem_rdata + rb : rb;                   // amoadd : cas / amoswap
+    wire        amo_st  = amo_ok && (fn4 != 4'd0 || cas_hit);
+    wire do_store = is_st | is_stx | is_swp | (is_stm & !mm_bad) | amo_st;
     wire [3:0] strobe_base = (op == 6'h17) ? 4'b0001 : (op == 6'h16) ? 4'b0011 : 4'b1111;   // sb, sh, word
     assign dmem_we = (do_store && !halted && !rst) ? (strobe_base << lane) : 4'b0000;
     wire [31:0] m_st_v = (m_reg == 0) ? 32'b0 : rf[m_reg];
-    assign dmem_wdata = (is_mm ? m_st_v : rd_v) << {lane, 3'b000};
+    assign dmem_wdata = (is_amo ? amo_new : is_mm ? m_st_v : rd_v) << {lane, 3'b000};
 
     // main result mux
     reg [31:0] wr; reg wr_en; reg illegal;
@@ -193,6 +199,7 @@ module nulcore (
                     4'd0: wr = zp_add;  4'd1: wr = zp_sub;  4'd2: wr = zp_sat;  4'd3: wr = zp_max;  4'd8: wr = zp_hsum;
                     default: begin wr_en = 0; illegal = 1; end
                 endcase end
+            6'h1D: begin if (amo_ok) begin wr_en = 1; wr = dmem_rdata; end else illegal = 1; end
             6'h04: begin wr_en = 1; wr = bf_u; end
             6'h05: begin wr_en = 1; wr = bf_s; end
             6'h08: begin wr_en = 1; wr = ra + simm; end

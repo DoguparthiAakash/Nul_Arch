@@ -19,7 +19,7 @@ ISA.lwx = ["LDX", 0x18, 0]; ISA.swx = ["STX", 0x19, 0]; ISA.lwp = ["LDP", 0x1A, 
 "beqi bnei blti bgei bltui bgeui".split(" ").forEach((m, i) => ISA[m] = ["BI", 0x30 + i, 0]);   // extension Zbi
 ISA.cbz = ["CB", 0x26, 0]; ISA.cbnz = ["CB", 0x27, 0]; ISA.b = ["J", 0x28, 0]; ISA.bl = ["J", 0x29, 0];
 ISA.jr = ["JR", 0x2A, 0]; ISA.blr = ["JR", 0x2B, 0]; ISA.loop0 = ["CB", 0x2C, 0]; ISA.loop1 = ["CB", 0x2D, 0];
-["padd8", "psub8", "paddsat8", "pmax8"].forEach((m, i) => ISA[m] = ["R", 0x1C, i]); ISA.phsum8 = ["U", 0x1C, 8];     // extension Zp
+["padd8", "psub8", "paddsat8", "pmax8"].forEach((m, i) => ISA[m] = ["R", 0x1C, i]); ISA.phsum8 = ["U", 0x1C, 8]; ["cas", "amoadd", "amoswap"].forEach((m, i) => ISA[m] = ["R", 0x1D, i]);   // extension Za: atomics     // extension Zp
 ISA.stm = ["MM", 0x3A, 0]; ISA.ldm = ["MM", 0x3B, 0];   // extension Zmm: several registers in one instruction
 ISA.hlt = ["SYS", 0x3F, 0];
 ISA.csrr = ["CSRR", 0x36, 0]; ISA.csrw = ["CSRW", 0x37, 0]; ISA.syscall = ["SYS", 0x38, 0]; ISA.eret = ["SYS", 0x39, 0];   // NUL-PRIV level 1 (Zpriv)
@@ -443,6 +443,10 @@ class Core {
       } else if (mn === "padd8" || mn === "psub8" || mn === "paddsat8" || mn === "pmax8") {
         wr = 0; for (let i = 0; i < 4; i++) { const x = sx((a >>> 8 * i) & 255, 8), y = sx((b >>> 8 * i) & 255, 8);
           const v = mn === "padd8" ? x + y : mn === "psub8" ? x - y : mn === "paddsat8" ? Math.max(-128, Math.min(127, x + y)) : Math.max(x, y); wr |= (v & 255) << 8 * i; } wr >>>= 0;
+      } else if (mn === "cas" || mn === "amoadd" || mn === "amoswap") {
+        if (a % 4 !== 0) throw new Error(`misaligned ${mn} at ${hex(a)}`);
+        const old = this.ld(a, 4, false, "w"), nw = mn === "cas" ? (old === R[rd] ? b : old) : mn === "amoadd" ? (old + b) >>> 0 : b;
+        if (nw !== old || mn !== "cas") this.st(a, nw, 4, rec); ev.mem = { addr: a, size: 4, store: true, value: nw }; wr = old;
       } else if (mn === "phsum8") { let t = 0; for (let i = 0; i < 4; i++) t += sx((a >>> 8 * i) & 255, 8); wr = t >>> 0;
       } else if (mn === "csel") wr = R[d.rc] ? a : b;
       else if (mn === "madd") wr = (R[d.rc] + Math.imul(a, b)) >>> 0;
@@ -534,6 +538,7 @@ const E_FETCH = 1.0, E_TAKEN = 0.5, E_LOOPBACK = 0.05;
 const E_CLASS = { alu: 0.6, div: 6.0, mul: 2.0, sdot4: 3.0, bit: 0.8, csel: 0.8, mem: 2.0, memx: 2.2, memp: 2.4, memm: 0.0, br: 0.5, jump: 0.8, loop: 0.6, hlt: 0.0 };
 function klass(mn) {
   const f = ISA[mn][0];
+  if (mn === "cas" || mn === "amoadd" || mn === "amoswap") return "mem";
   if (mn === "mul" || mn === "madd") return "mul";
   if (mn === "udiv" || mn === "sdiv" || mn === "urem" || mn === "srem") return "div";
   if (mn === "sdot4") return "sdot4";

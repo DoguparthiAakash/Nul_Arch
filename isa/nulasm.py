@@ -534,6 +534,7 @@ def klass(mn):
     if mn in ("udiv", "sdiv", "urem", "srem"): return "div"
     if mn == "sdot4": return "sdot4"
     if mn == "csel": return "csel"
+    if mn in ("cas", "amoadd", "amoswap"): return "mem"
     if f in ("U", "BF"): return "bit"
     if f in ("R", "RV", "I", "MOVHI"): return "alu"
     if f in ("LD", "ST"): return "mem"

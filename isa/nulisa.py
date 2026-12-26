@@ -31,6 +31,7 @@ for i, m in enumerate("beqi bnei blti bgei bltui bgeui".split()): ISA[m] = ("BI"
 ISA["loop0"] = ("CB", 0x2C, 0); ISA["loop1"] = ("CB", 0x2D, 0)   # zero-overhead hardware loops (outer, inner)
 for i, m in enumerate("padd8 psub8 paddsat8 pmax8".split()): ISA[m] = ("R", 0x1C, i)     # extension Zp: four signed 8-bit lanes in a register
 ISA["phsum8"] = ("U", 0x1C, 8)
+for i, m in enumerate("cas amoadd amoswap".split()): ISA[m] = ("R", 0x1D, i)   # extension Za: atomic word operations on [rs1] (docs/architecture/NUL_ZA.md)
 ISA["stm"] = ("MM", 0x3A, 0); ISA["ldm"] = ("MM", 0x3B, 0)   # extension Zmm: store / load several registers in one instruction (docs/architecture/NUL_ZMM.md)
 ISA["hlt"] = ("SYS", 0x3F, 0)
 # NUL-PRIV level 1 (extension Zpriv): control registers, system call, trap return. See docs/architecture/NUL_PRIV.md
@@ -299,6 +300,12 @@ class Core:
             la = [sx(a >> 8 * i & 255, 8) for i in range(4)]; lb = [sx(b >> 8 * i & 255, 8) for i in range(4)]
             f = {"padd8": lambda x, y: x + y, "psub8": lambda x, y: x - y, "paddsat8": lambda x, y: max(-128, min(127, x + y)), "pmax8": max}[mn]
             wr = sum((f(x, y) & 255) << 8 * i for i, (x, y) in enumerate(zip(la, lb)))
+        elif mn in ("cas", "amoadd", "amoswap"):
+            assert a % 4 == 0, f"misaligned {mn}"
+            old = self.ld(a, 4, False, "w")                                         # needs write permission; one retirement, so nothing can intervene
+            new = {"cas": b if old == R[rd] else old, "amoadd": (old + b) & M32, "amoswap": b}[mn]
+            if new != old or mn != "cas": self.st(a, new, 4)
+            wr = old
         elif mn == "phsum8": wr = sum(sx(a >> 8 * i & 255, 8) for i in range(4)) & M32
         elif mn == "csel": wr = a if R[d["rc"]] else b
         elif mn == "madd": wr = (R[d["rc"]] + a * b) & M32

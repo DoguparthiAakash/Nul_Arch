@@ -1,0 +1,40 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Za: atomic word operations: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../../favicon.ico" sizes="any"><link rel="icon" href="../../favicon-32.png" type="image/png" sizes="32x32"><link rel="icon" href="../../icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../../index.html">Overview</a><a href="../../how-it-works.html">How it works</a><a href="../../architecture.html">Architecture</a><a href="../../soc.html">SoC</a><a href="../../deep-dives.html">Deep dives</a><a href="../../isa.html">ISA</a><a href="../../assembler.html">Assembler</a><a href="../../compiler.html">Compiler</a><a href="../../simulator.html">Simulator</a><a href="../../chip.html">Chip</a><a href="../../quantum.html">Quantum</a><a href="../../os.html">OS</a><a href="../../nulos.html">NUL-OS</a><a href="../../resilience.html">Resilience</a><a href="../../silicon.html">Silicon</a><a href="../../materials.html">Materials</a><a href="../../research.html">Research</a><a href="../../reference.html">Reference</a><a href="../../docs/index.html" aria-current=page>Docs</a><a href="../../contribute.html">Contribute</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../../docs/index.html">All documents</a></p><h1 id="za-atomic-word-operations">Za: atomic word operations</h1>
+<p>Status: Unratified. Evidence: Implemented (Python and JavaScript simulators, assembler, NUL-N1 RTL); checked by simulation and co-simulation. Not synthesized.</p>
+<p>Linux, any multi-core kernel and any lock need an indivisible read-modify-write. Za adds three, opcode <code>0x1D</code>, format R (<code>rd, rs1, rs2</code>), word size, address in <code>rs1</code>:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Instruction</th>
+<th>fn</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cas rd, rs1, rs2</code></td>
+<td>0</td>
+<td><code>old = [rs1]</code>; if <code>old == rd</code> then <code>[rs1] = rs2</code>; <code>rd = old</code> (rd is the expected value on input)</td>
+</tr>
+<tr>
+<td><code>amoadd rd, rs1, rs2</code></td>
+<td>1</td>
+<td><code>old = [rs1]</code>; <code>[rs1] = old + rs2</code>; <code>rd = old</code></td>
+</tr>
+<tr>
+<td><code>amoswap rd, rs1, rs2</code></td>
+<td>2</td>
+<td><code>old = [rs1]</code>; <code>[rs1] = rs2</code>; <code>rd = old</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Rules: the whole operation is one retirement, so an interrupt cannot fall in the middle; a misaligned address is reserved (rejected); the access needs write permission, so a user page that is read-only faults with a store fault; the core is single-cycle with combinational read, so the old word and the new store happen in the same cycle. Success of <code>cas</code> is read by comparing rd with the expected value you loaded. Why compare-and-swap rather than load-reserved/store-conditional: one instruction, no reservation state to carry across traps. LR/SC can be added later if profiling asks for it.</p>
+<p>In a multi-core cluster the cache must hold the line in Modified state for the access (the <a href="../../docs/architecture/NUL_COHERENCE.html">coherence model</a> already does that for stores); that interaction is not yet modeled.</p>
+<p>Checks: <code>tools/test_za.py</code> (semantics, reserved cases, 100 random two-hart interleavings where a <code>cas</code> spin lock keeps a counter exact at 80, while the same code without the lock loses updates in all 100, so the test can fail); JS vs Python; RTL co-simulation on <code>za_basic</code> and random programs; two fault-injection RTL mutants (cas writes on mismatch, amoadd stores the old value) both caught.</p></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../verification.html">verification page</a>.</div>
+<div><a href="../../verification.html">Verification</a><br><a href="../../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>
