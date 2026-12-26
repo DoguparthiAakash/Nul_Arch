@@ -85,13 +85,13 @@
     function accept(v) { if (isOp(v) || isKw(v)) { p++; return true; } return false; }
     function ident() { var t = peek(); if (t.t !== "id") err("expected a name but found '" + t.v + "'"); p++; return t; }
     var isTypeStart = function () { var t = peek(); return t.t === "kw" && ["int", "unsigned", "signed", "short", "char", "void", "const", "static", "extern", "volatile", "register"].indexOf(t.v) >= 0; };
-    var sc = { ext: false, stat: false };                 // storage class seen by the last baseType() (used for object files)
+    var sc = { ext: false, stat: false, cst: false };                 // storage class seen by the last baseType() (used for object files)
     function baseType() {
       var uns = false, sgn = false, base = null, seen = false;
       for (;;) {
         var t = peek(); if (t.t !== "kw") break;
         if (t.v === "unsigned") { uns = true; seen = true; } else if (t.v === "signed") { sgn = true; seen = true; }
-        else if (["const", "static", "extern", "volatile", "register"].indexOf(t.v) >= 0) { if (t.v === "extern") sc.ext = true; if (t.v === "static") sc.stat = true; }
+        else if (["const", "static", "extern", "volatile", "register"].indexOf(t.v) >= 0) { if (t.v === "extern") sc.ext = true; if (t.v === "static") sc.stat = true; if (t.v === "const") sc.cst = true; }
         else if (t.v === "int" || t.v === "short" || t.v === "char" || t.v === "void") { if (base && !(base === "short" && t.v === "int")) err("two types in a declaration"); if (!base || t.v !== "int") base = t.v; seen = true; }
         else break;
         p++;
@@ -213,7 +213,7 @@
     function program() {
       var items = [];
       while (peek().t !== "eof") {
-        sc.ext = false; sc.stat = false; var bt = baseType(), ext = sc.ext, stat = sc.stat, d = declarator(bt);
+        sc.ext = false; sc.stat = false; sc.cst = false; var bt = baseType(), ext = sc.ext, stat = sc.stat, cst = sc.cst, d = declarator(bt);
         if (isOp("(")) {                                  // function
           p++; var params = [];
           if (isKw("void") && isOp(")", 1)) p++;
@@ -223,9 +223,9 @@
           if (isOp("{")) f.body = block(); else eat(";");
           items.push(f);
         } else {
-          var decls = [d]; d.ext = ext; d.stat = stat;
+          var decls = [d]; d.ext = ext; d.stat = stat; d.cst = cst;
           if (accept("=")) d.init = initializer();
-          while (accept(",")) { var d2 = declarator(bt); d2.ext = ext; d2.stat = stat; if (accept("=")) d2.init = initializer(); decls.push(d2); }
+          while (accept(",")) { var d2 = declarator(bt); d2.ext = ext; d2.stat = stat; d2.cst = cst; if (accept("=")) d2.init = initializer(); decls.push(d2); }
           eat(";"); items.push({ n: "gdecl", decls: decls, line: d.tok.line, col: d.tok.col });
         }
       }
@@ -341,7 +341,7 @@
         var ty = finalType(d.type);
         if (ty.k === "arr" && ty.n === null && d.init) { ty.n = d.init.n === "list" ? d.init.items.length : d.init.n === "str" ? d.init.v.length + 1 : 0; ty.sz = ty.n * ty.to.sz; }
         if (ty.k === "void") fail("variable of type void", d.tok);
-        globals[d.name] = { name: d.name, type: ty, init: d.init, tok: d.tok, ext: !!d.ext && !d.init, stat: !!d.stat };
+        globals[d.name] = { name: d.name, type: ty, init: d.init, tok: d.tok, ext: !!d.ext && !d.init, stat: !!d.stat, cst: !!d.cst };
       });
     });
 
@@ -1063,14 +1063,16 @@
       P("    ret", f.line);
     });
     // data
-    var dataLines = [];
+    var dataLines0 = [], roLines = [], bssLines = [];       // objects: strings and const data go to .rodata, uninitialized variables to .bss
     Object.keys(mod.globals).forEach(function (nm) {
       var g = mod.globals[nm], t = g.type, init = g.init;
       if (g.ext) return;                                  // defined in another file
+      var dataLines = !opt.obj ? dataLines0 : !init ? bssLines : (g.cst && t.k !== "ptr") ? roLines : dataLines0;
       var dir = function (sz) { return sz === 4 ? ".word" : sz === 2 ? ".half" : ".byte"; };
       var cv = function (e) { var c = constEval0(e); if (c === null) throw CErr("initializer of '" + nm + "' must be a constant", e.line, e.col); return c; };
       dataLines.push({ t: "    .align 2", c: 0 });
       dataLines.push({ t: nm + ":", c: g.tok.line });
+      if (opt.obj && !init) { dataLines.push({ t: "    .space " + (t.sz || 4), c: g.tok.line }); return; }
       if (t.k === "arr") {
         var el = t.to; var base = el; var n = t.n, items = [];
         if (init && init.n === "str") items = init.v.concat([0]); else if (init && init.n === "list") items = init.items.map(function (e) { return e.n ? cv(e) : e; });
@@ -1082,8 +1084,12 @@
         }
       } else dataLines.push({ t: "    " + dir(t.sz) + " " + (init ? cv(init) : 0), c: g.tok.line });
     });
-    mod.strings.forEach(function (s) { dataLines.push({ t: "    .align 2", c: 0 }); dataLines.push({ t: s.label + ":", c: 0 }); for (var i = 0; i < s.bytes.length; i += 16) dataLines.push({ t: "    .byte " + s.bytes.slice(i, i + 16).join(", ") + (i + 16 >= s.bytes.length ? ", 0" : ""), c: 0 }); if (!s.bytes.length) dataLines.push({ t: "    .byte 0", c: 0 }); });
-    if (dataLines.length) { P("", 0, "blank"); P(".data", 0, "dir"); dataLines.forEach(function (d) { P(d.t, d.c, d.t.trim().endsWith(":") ? "label" : "data"); }); }
+    var dataLines = dataLines0;
+    mod.strings.forEach(function (s) { var dataLines = opt.obj ? roLines : dataLines0; dataLines.push({ t: "    .align 2", c: 0 }); dataLines.push({ t: s.label + ":", c: 0 }); for (var i = 0; i < s.bytes.length; i += 16) dataLines.push({ t: "    .byte " + s.bytes.slice(i, i + 16).join(", ") + (i + 16 >= s.bytes.length ? ", 0" : ""), c: 0 }); if (!s.bytes.length) dataLines.push({ t: "    .byte 0", c: 0 }); });
+    [[".data", dataLines0], [".rodata", roLines], [".bss", bssLines]].forEach(function (sec) {
+      if (!sec[1].length) return;
+      P("", 0, "blank"); P(sec[0], 0, "dir"); sec[1].forEach(function (d) { P(d.t, d.c, d.t.trim().endsWith(":") ? "label" : "data"); });
+    });
     return { lines: lines, stats: stats };
   }
   function constEval0(e) {                               // constants for global initializers

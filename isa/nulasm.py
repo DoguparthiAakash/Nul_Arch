@@ -160,11 +160,14 @@ def assemble_source(text, filename="<input>", optimize=False, base=None, data_ba
                 if not m: break
                 _OBJ["names"].add(m[1]); (tl.add(m[1]) if sec == "text" else None); t = m[2]
             d = re.match(r"\.(\w+)\s*(.*)$", t)
-            if d and d[1].lower() in ("text", "data"): sec = d[1].lower()
+            if d and d[1].lower() in ("text", "data", "rodata", "bss"): sec = d[1].lower()
             if d and d[1].lower() in ("global", "globl"): _OBJ["globals"] |= set(split_ops(d[2]))
             if d and d[1].lower() == "extern": _OBJ["externs"] |= set(split_ops(d[2])); _OBJ["names"] |= set(split_ops(d[2]))
         _OBJ["textlabels"] = tl
     syms, section, data, dlabels = {"DATA_BASE": DATA_BASE, "STACK_TOP": 0x80030000, **{"csr_" + k: v for k, v in N.CSR.items()}, **N.CSR}, "text", bytearray(), {}
+    bufs = {"data": data, "rodata": bytearray(), "bss": bytearray()}      # object mode keeps one buffer per data-like section
+    DSEC = ("data", "rodata", "bss") if _OBJ is not None else ("data",)
+    if _OBJ is not None: _OBJ["datasec"] = {}
     out_lines, line_info = [], []           # core assembler text lines and (file, line, src) for each
     dsyms = {}
 
@@ -192,21 +195,25 @@ def assemble_source(text, filename="<input>", optimize=False, base=None, data_ba
         while True:
             m = re.match(r"([A-Za-z_.][\w.]*):\s*(.*)$", t)
             if not m: break
-            if section == "data": dsyms[m[1]] = DATA_BASE + len(data)
+            if section in DSEC:
+                dsyms[m[1]] = DATA_BASE + len(data)
+                if _OBJ is not None: _OBJ["datasec"][m[1]] = section
             t = m[2]
         if not t: continue
         d = re.match(r"\.(\w+)\s*(.*)$", t)
         if not d: continue
         dn, rest = d[1].lower(), d[2]
         if dn == "text": section = "text"
-        elif dn == "data": section = "data"
+        elif dn in ("rodata", "bss") and _OBJ is None: section = "data"        # plain assembly keeps one flat data area
+        elif dn in ("data", "rodata", "bss"): section = dn; data = bufs[dn]
         elif dn in ("equ", "set", "global", "globl", "extern"): continue
-        elif section == "data":
+        elif section in DSEC:
+            if section == "bss" and dn not in ("space", "align"): err(f".{dn} cannot hold initialized data in .bss (use .space)", f, n, raw)
             if dn in ("word", "half", "byte"):
                 sz = {"word": 4, "half": 2, "byte": 1}[dn]
                 for e in split_ops(rest):
                     if dn == "word" and relsym(e):
-                        nm, add = relsym(e); _OBJ["relocs"].append(("data", len(data), "ABS32", nm, add)); data += bytes(4); continue
+                        nm, add = relsym(e); _OBJ["relocs"].append((section, len(data), "ABS32", nm, add)); data += bytes(4); continue
                     v = val(e, f, n, raw, dsyms)
                     data += (v & ((1 << 8 * sz) - 1)).to_bytes(sz, "little")
             elif dn == "space": data += bytes(val(rest, f, n, raw))
@@ -222,7 +229,7 @@ def assemble_source(text, filename="<input>", optimize=False, base=None, data_ba
             if dn in ("word", "half", "byte", "space", "ascii", "asciz", "align"): err(f".{dn} is only allowed in a .data section", f, n, raw)
             err(f"unknown directive .{dn}", f, n, raw)
     # code pass
-    section = "text"
+    section = "text"; data = bufs["data"]
     for f, n, t, raw in pre:
         while True:
             m = re.match(r"([A-Za-z_.][\w.]*):\s*(.*)$", t)
@@ -233,8 +240,9 @@ def assemble_source(text, filename="<input>", optimize=False, base=None, data_ba
         if t.startswith("."):
             dn = t[1:].split()[0].lower()
             if dn in ("text", "data"): section = dn
+            elif dn in ("rodata", "bss"): section = dn if _OBJ is not None else "data"
             continue
-        if section == "data": err("instructions are not allowed in a .data section", f, n, raw)
+        if section != "text": err(f"instructions are not allowed in a .{section} section", f, n, raw)
         mn, _, rest = t.partition(" "); mn = mn.lower(); ops = split_ops(rest)
         try: lower(mn, ops, emit, f, n, raw, lambda e: val(e, f, n, raw))
         except AsmError: raise
@@ -260,6 +268,7 @@ def assemble_source(text, filename="<input>", optimize=False, base=None, data_ba
     for it in items: src_of.append(line_info[it["ln"] - 1])
     pr = Program(); pr.items, pr.labels, pr.data, pr.src_of = items, labels, bytes(data), src_of
     pr.syms = {**syms, **dsyms}; pr.obj = _OBJ
+    if _OBJ is not None: _OBJ["rodata"] = bytes(bufs["rodata"]); _OBJ["bss"] = len(bufs["bss"])
     if _OBJ is not None:
         own = set(pr.labels)
         for i, it in enumerate(pr.items):
@@ -624,7 +633,7 @@ def assemble_object(text, filename="<input>"):
         pr = assemble_source(text, filename, False, 0, 0)
         undefined = _OBJ["externs"] & set(pr.labels) - {r[3] for r in _OBJ["relocs"]}
         pr.obj = _OBJ; pr.obj["textlabels"] = {k: 4 * v for k, v in pr.labels.items() if k in _OBJ["textlabels"]}
-        pr.obj["datalabels"] = {k: v for k, v in pr.syms.items() if k in _OBJ["names"] and k not in pr.obj["textlabels"] and k not in _OBJ["externs"]}
+        pr.obj["datalabels"] = {k: (v, _OBJ["datasec"].get(k, "data")) for k, v in pr.syms.items() if k in _OBJ["names"] and k not in pr.obj["textlabels"] and k not in _OBJ["externs"]}
         return pr
     finally: _OBJ = None
 

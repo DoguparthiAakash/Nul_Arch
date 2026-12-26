@@ -34,7 +34,8 @@ def to_elf(prog, base=N.BASE, data_base=N.DATA_BASE, entry_sym="main"):
     entry = base + 4 * prog.labels[entry_sym] if entry_sym in prog.labels else base
     eh = b"\x7fELF" + bytes([1, 1, 1, 0]) + b"\0" * 8 + struct.pack("<HHIIIIIHHHHHH", 2, EM_NUL, 1, entry, ehsz, off_sh, 0, ehsz, phsz, 2, shsz, 6, 5)
     ph = struct.pack("<8I", 1, off_text, base, base, len(text), len(text), PF_R | PF_X, 4)
-    ph += struct.pack("<8I", 1, off_data, data_base, data_base, len(data), len(data), PF_R | PF_W, 4)
+    bss = getattr(prog, "bss", 0)
+    ph += struct.pack("<8I", 1, off_data, data_base, data_base, len(data), len(data) + bss, PF_R | PF_W, 4)
     sh = lambda *a: struct.pack("<10I", *a)
     shdrs = sh(0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
     shdrs += sh(nm(".text"), 1, 6, base, off_text, len(text), 0, 0, 4, 0)
@@ -60,7 +61,7 @@ def load_elf(b):
         if fl & PF_X:
             assert va == N.BASE, "code must load at the program base"; words = list(struct.unpack("<%dI" % (len(seg) // 4), seg))
         else:
-            assert va == N.DATA_BASE, "data must load at the data base"; data = seg
+            assert va == N.DATA_BASE, "data must load at the data base"; data = seg + bytes(msz - fsz)      # .bss: zero-filled up to memsz
     return words, data, entry
 
 

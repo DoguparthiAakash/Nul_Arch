@@ -87,6 +87,16 @@ with tempfile.TemporaryDirectory() as td:
     ok(r.returncode == 0 and "REL (Relocatable file)" in r.stdout, "readelf rejects the object: " + r.stderr[:200])
     ok("sum_array" in r.stdout and "UND" in r.stdout, "undefined symbols not visible in the symbol table")
     n_rel = r.stdout.count("R_NUL") + r.stdout.count("0x") ; ok(r.stdout.count("Relocation section") == 2, "expected .rel.text and .rel.data")
+    # .rodata and .bss across two objects: read-only table, zero-filled buffer, relocations into both
+    A = ".extern buf, names\n.global main\nmain:\n la r1, buf\n la r2, names\n lw r3, [r2, 4]\n lw r4, [r1, 8]\n sw r3, [r1, 0]\n lw r5, [r1, 0]\n la r6, names+8\n lw r7, [r6, 0]\n lw r8, [r2, 12]\n hlt\n"
+    B = ".global buf, names\n.rodata\nnames: .word 11, 22, 33\n.word names\n.bss\nbuf: .space 64\n"
+    pa, pb = nulasm.assemble_object(A, "a"), nulasm.assemble_object(B, "b")
+    lk = nuld.link([nuld.write_object(pa), nuld.write_object(pb)]); k = run(lk.words, lk.data + bytes(lk.bss))
+    ok((k.r[3], k.r[4], k.r[5], k.r[7]) == (22, 0, 22, 33), f".rodata/.bss program: {(k.r[3], k.r[4], k.r[5], k.r[7])}")
+    ok(k.r[8] == lk.map["names"], "a .word in .rodata must be relocated to the address of names")
+    ok(lk.bss == 64 and len(lk.data) == 0, "bss accounting")
+    try: nulasm.assemble_object(".bss\nx: .word 1\n", "z"); ok(False, "initialized data in .bss must be rejected")
+    except nulasm.AsmError: pass
     # link errors
     for label, objs2, needle in (("undefined symbol", [objs[0]], "undefined symbol"), ("duplicate definition", [objs[1], objs[1]], "duplicate definition")):
         try: nuld.link(objs2); ok(False, f"{label} was not reported")

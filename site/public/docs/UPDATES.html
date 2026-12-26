@@ -301,6 +301,12 @@ Fabricated, Measured. Nothing here is Fabricated or Measured.</p>
 <li>NULCC <code>--obj</code> (extern and static handled, no start-up code, no main required), unnamed pointer parameters in prototypes, <code>lib/crt0.nul</code>, <code>lib/libnul.c</code>, driver <code>tools/nucc.py</code>.</li>
 <li><code>tools/test_nucc.py</code>: two C files plus the library, three optimization settings, output identical to host gcc; link errors reported.</li>
 <li>Not done: <code>.rodata</code>/<code>.bss</code>, structs, archives, LLVM back end.</li>
+</ul>
+<h2 id="2026-12-26-rodata-and-bss">2026-12-26 .rodata and .bss</h2>
+<ul>
+<li>Object mode has <code>.rodata</code> (placed after the code, inside the code segment) and <code>.bss</code> (zero-filled, no file space; ELF memsz &gt; filesz). Assembler, objects, linker, loader and NULCC (strings and <code>const</code> data to .rodata, uninitialized globals to .bss) updated.</li>
+<li>Tests: <code>.rodata</code>/<code>.bss</code> across two objects with relocations into both, initialized data in <code>.bss</code> rejected, a C program with a 200-int <code>.bss</code> array matches host gcc, readelf sees NOBITS.</li>
+<li>Not done: separate read-only (non-executable) segment, symbols of .rodata in the executable's symbol table, structs, archives, LLVM back end.</li>
 </ul></div></section>
 <footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../verification.html">verification page</a>.</div>
 <div><a href="../verification.html">Verification</a><br><a href="../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

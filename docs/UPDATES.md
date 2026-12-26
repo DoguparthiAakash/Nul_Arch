@@ -278,3 +278,9 @@ Fabricated, Measured. Nothing here is Fabricated or Measured.
 - NULCC `--obj` (extern and static handled, no start-up code, no main required), unnamed pointer parameters in prototypes, `lib/crt0.nul`, `lib/libnul.c`, driver `tools/nucc.py`.
 - `tools/test_nucc.py`: two C files plus the library, three optimization settings, output identical to host gcc; link errors reported.
 - Not done: `.rodata`/`.bss`, structs, archives, LLVM back end.
+
+## 2026-12-26 .rodata and .bss
+
+- Object mode has `.rodata` (placed after the code, inside the code segment) and `.bss` (zero-filled, no file space; ELF memsz > filesz). Assembler, objects, linker, loader and NULCC (strings and `const` data to .rodata, uninitialized globals to .bss) updated.
+- Tests: `.rodata`/`.bss` across two objects with relocations into both, initialized data in `.bss` rejected, a C program with a 200-int `.bss` array matches host gcc, readelf sees NOBITS.
+- Not done: separate read-only (non-executable) segment, symbols of .rodata in the executable's symbol table, structs, archives, LLVM back end.

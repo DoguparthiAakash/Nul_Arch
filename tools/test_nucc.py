@@ -16,6 +16,8 @@ int bump(int by);
 int dot(int *a, int *b, int n);
 char msg[] = "hello, nul";
 char copy[16];
+int scratch[200];                    /* uninitialized: goes to .bss, takes no space in the file */
+const int primes[4] = {2, 3, 5, 7};   /* const with initializer: .rodata */
 int main(void) {
     int i, v[4], w[4];
     print(strlen(msg));
@@ -33,6 +35,8 @@ int main(void) {
     bump(5); bump(7);
     print(counter);
     print(table[2] + table[5]);
+    for (i = 0; i < 200; i++) scratch[i] = i;
+    print(scratch[199] + primes[3] + scratch[0]);
     return counter;
 }
 """
@@ -71,12 +75,18 @@ with tempfile.TemporaryDirectory() as td:
     exp, rc = run_gcc(td, proto + MAIN, UTIL)
     ok(exp is not None, f"gcc build failed: {rc}")
     if exp is not None:
-        ok(len(exp) == 11, f"host output {exp}")
+        ok(len(exp) == 12, f"host output {exp}")
         for flags in ([], ["--O1"], ["--O1", "--zmm"]):
             out, ret = run_nul([f"{td}/main.c", f"{td}/util.c"], flags)
             ok(out == exp, f"flags {flags}: NUL output {out} differs from host {exp}")
             ok(ret == 112, f"flags {flags}: main returned {ret}, expected 112")
         print("host output:", exp)
+    # sections: .rodata and .bss exist in the object, and .bss takes no room in the file
+    o = f"{td}/main.o"; nucc.main(["-c", f"{td}/main.c", "-o", o])
+    r = subprocess.run(["readelf", "-S", o], capture_output=True, text=True).stdout
+    ok(".rodata" in r and ".bss" in r and "NOBITS" in r, "object lacks .rodata/.bss: " + r[:300])
+    prog = nucc.build([f"{td}/main.c", f"{td}/util.c"], [])
+    ok(prog.bss >= 800 and len(prog.data) < 400, f"bss {prog.bss}, initialized data {len(prog.data)}")
     # errors: undefined function, duplicate definition
     open(f"{td}/bad.c", "w").write("int missing(int);\nint main(void){ return missing(1); }\n")
     ok(nucc.main([f"{td}/bad.c", "-o", f"{td}/bad.elf"]) == 1, "undefined function must fail to link")
