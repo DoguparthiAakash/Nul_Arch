@@ -318,6 +318,13 @@ Fabricated, Measured. Nothing here is Fabricated or Measured.</p>
 <li>Rejected with a message: copying or passing a struct by value, unknown members, <code>-&gt;</code> on a non-pointer, <code>.</code> on a pointer, incomplete types, redefinition, duplicate members.</li>
 <li><code>tools/test_structs.py</code>: five programs at three optimization settings match host gcc exactly; a two-file struct program; seven rejection cases. All earlier compiler, linker and OS tests still pass.</li>
 <li>Not done: struct copy/by-value, unions, bit-fields, typedef, enums, function pointers, 64-bit integers, more than four arguments.</li>
+</ul>
+<h2 id="2026-12-27-typedef-enum-struct-copy-local-struct-initializers">2026-12-27 typedef, enum, struct copy, local struct initializers</h2>
+<ul>
+<li><code>typedef</code> (global and in functions; the name stays visible to the end of the file), <code>enum</code> (values by constant expression, usable in case labels and array sizes; enumerators are global names), struct assignment <code>a = b</code> and <code>T x = y</code> (unrolled word moves up to 128 bytes, a loop beyond; moves respect the struct's alignment), brace initializers for local structs, arrays of structs and nested aggregates; <code>{0}</code> zeroes an aggregate.</li>
+<li>Rejected with a message: struct returns, struct by value in calls, <code>?:</code> on structs, compound assignment on structs, structs of different types, brace elision with a non-zero value, non-constant or repeated enumerators.</li>
+<li><code>tools/test_structs.py</code> now has eight programs checked against host gcc at three optimization settings (copy of 1-, 2- and 4-byte-aligned structs and a 203-byte struct, copy through pointers and array elements) plus eleven rejection cases.</li>
+<li>Not done: unions, bit-fields, function pointers, 64-bit integers, structs passed or returned by value, more than four arguments.</li>
 </ul></div></section>
 <footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../verification.html">verification page</a>.</div>
 <div><a href="../verification.html">Verification</a><br><a href="../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

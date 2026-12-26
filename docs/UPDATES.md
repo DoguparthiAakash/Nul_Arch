@@ -295,3 +295,10 @@ Fabricated, Measured. Nothing here is Fabricated or Measured.
 - Rejected with a message: copying or passing a struct by value, unknown members, `->` on a non-pointer, `.` on a pointer, incomplete types, redefinition, duplicate members.
 - `tools/test_structs.py`: five programs at three optimization settings match host gcc exactly; a two-file struct program; seven rejection cases. All earlier compiler, linker and OS tests still pass.
 - Not done: struct copy/by-value, unions, bit-fields, typedef, enums, function pointers, 64-bit integers, more than four arguments.
+
+## 2026-12-27 typedef, enum, struct copy, local struct initializers
+
+- `typedef` (global and in functions; the name stays visible to the end of the file), `enum` (values by constant expression, usable in case labels and array sizes; enumerators are global names), struct assignment `a = b` and `T x = y` (unrolled word moves up to 128 bytes, a loop beyond; moves respect the struct's alignment), brace initializers for local structs, arrays of structs and nested aggregates; `{0}` zeroes an aggregate.
+- Rejected with a message: struct returns, struct by value in calls, `?:` on structs, compound assignment on structs, structs of different types, brace elision with a non-zero value, non-constant or repeated enumerators.
+- `tools/test_structs.py` now has eight programs checked against host gcc at three optimization settings (copy of 1-, 2- and 4-byte-aligned structs and a 203-byte struct, copy through pointers and array elements) plus eleven rejection cases.
+- Not done: unions, bit-fields, function pointers, 64-bit integers, structs passed or returned by value, more than four arguments.

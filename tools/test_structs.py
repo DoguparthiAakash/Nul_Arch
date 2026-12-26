@@ -52,6 +52,53 @@ int main(void) {
     recs[0].p.x = 99; print(recs[0].p.x + recs[1].p.x);
     return 0;
 }""",
+"typedef_enum": """
+typedef unsigned int u32;
+typedef struct { int x; int y; } Pt;
+typedef struct item { char tag; Pt at; struct item *next; } Item;
+typedef int vec4[4];
+enum color { RED, GREEN = 5, BLUE };
+enum { MASK = 1 << 3, TWICE = MASK * 2, NEG = -3 };
+enum color pick(int i) { return i ? BLUE : GREEN; }
+int main(void) {
+    Item a, b; vec4 v; u32 k = 7; enum color c = pick(1);
+    a.tag = 'q'; a.at.x = 4; a.at.y = 5; a.next = &b; b.at.x = 40; b.next = 0;
+    v[0] = RED; v[3] = BLUE + k;
+    print(a.at.x + a.next->at.x); print(RED + GREEN + BLUE); print(TWICE + NEG); print(v[3]); print(c); print(sizeof(vec4) + sizeof(Pt) + sizeof(u32));
+    switch (c) { case RED: print(100); break; case BLUE: print(200); break; default: print(300); }
+    return c;
+}""",
+"copy": """
+typedef struct { int x; int y; } Pt;
+struct small { char a; char b; char c; };
+struct mid { short a; short b; char c[3]; };
+struct big { int n[50]; char tail[3]; };
+struct big G, H;
+Pt P[3];
+int main(void) {
+    int i; struct small s1, s2; struct mid m1, m2; Pt a = {3, 4}, b, *pp;
+    s1.a = 1; s1.b = 2; s1.c = 3; s2 = s1; s1.a = 9; print(s2.a + s2.b * 10 + s2.c * 100); print(sizeof(s2));
+    m1.a = 1000; m1.b = -2; m1.c[0] = 'x'; m1.c[2] = 'z'; m2 = m1; m1.a = 0; print(m2.a + m2.b + m2.c[0] + m2.c[2]); print(sizeof(m2));
+    for (i = 0; i < 50; i++) G.n[i] = i * i; G.tail[2] = 'k';
+    H = G; G.n[49] = 0; print(H.n[49] + H.n[10] + H.tail[2]); print(sizeof(H));
+    P[0] = a; P[1] = P[0]; P[1].x = 77; P[2] = P[1]; b = P[2]; print(P[0].x + P[1].x + b.x + b.y);
+    pp = &P[2]; *pp = a; print(P[2].x * 10 + P[2].y);
+    { struct big L = G; print(L.n[3] + L.n[49]); }
+    return 0;
+}""",
+"localinit": """
+typedef struct { int x; int y; } Pt;
+struct shape { Pt corner[2]; char name[6]; int w; };
+int main(void) {
+    struct shape s = { {{1, 2}, {3, 4}}, "box", 9 };
+    Pt q[3] = { {5, 6}, {7} };
+    struct shape z = {0};
+    struct shape zz = {{{0}}};
+    print(s.corner[1].x * 10 + s.corner[0].y); print(s.name[0] + s.name[2] + s.name[4]); print(s.w);
+    print(q[0].y + q[1].x + q[1].y + q[2].x);
+    print(z.w + z.corner[1].y + z.name[5]);
+    return 0;
+}""",
 "sizeofexpr": HDR + """
 int main(void) {
     struct rec r; struct rec *p = &r; struct point q[4];
@@ -93,10 +140,10 @@ with tempfile.TemporaryDirectory() as td:
     prog = nucc.build([f"{td}/m.c", f"{td}/u.c"], [], stdlib=False); w, d, _ = nulelf.load_elf(nulelf.to_elf(prog, entry_sym="_start")); c = N.Core(w, d); c.run(100000)
     ok(c.r[1] == 50, f"two-file struct program returned {c.r[1]}")
 # unsupported or wrong uses are rejected, not miscompiled
-BAD = {"copy by value": HDR + "int main(void){ struct point a, b; a.x = 1; b = a; return 0; }", "no such member": HDR + "int main(void){ struct point a; a.z = 1; return 0; }",
+BAD = {"copy of different types": HDR + "int main(void){ struct point a; struct node b; a = b; return 0; }", "compound assign on structs": HDR + "int main(void){ struct point a, b; a += b; return 0; }", "enum redeclared": "enum { A, A };\nint main(void){ return 0; }", "non-constant enum value": "int g;\nenum { A = g };\nint main(void){ return 0; }", "no such member": HDR + "int main(void){ struct point a; a.z = 1; return 0; }",
        "arrow on non-pointer": HDR + "int main(void){ struct point a; a->x = 1; return 0; }", "incomplete": "struct q; int main(void){ struct q a; return 0; }",
        "redefinition": "struct a { int x; };\nstruct a { int y; };\nint main(void){ return 0; }", "dot on pointer": HDR + "int main(void){ struct point a; struct point *p = &a; p.x = 1; return 0; }",
-       "duplicate member": "struct d { int x; int x; };\nint main(void){ struct d v; return 0; }"}
+       "brace elision with a value": "typedef struct { int x; int y; } Pt;\nPt q[2] = {1, 2, 3, 4};\nint main(void){ return 0; }", "duplicate member": "struct d { int x; int x; };\nint main(void){ struct d v; return 0; }"}
 for label, src in BAD.items():
     with tempfile.TemporaryDirectory() as td:
         open(f"{td}/b.c", "w").write(src); r = subprocess.run(["node", ROOT + "/tools/nulcc_cli.js", f"{td}/b.c", f"{td}/b.s"], capture_output=True, text=True)

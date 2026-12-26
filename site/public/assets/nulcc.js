@@ -11,7 +11,7 @@
   function CErr(msg, line, col) { var e = new Error(msg); e.cline = line || 0; e.ccol = col || 0; e.isC = true; return e; }
 
   /* ================================================================ 1. lexer */
-  var KW = "int unsigned signed short char void if else while do for return break continue switch case default sizeof const static extern volatile register struct".split(" ");
+  var KW = "int unsigned signed short char void if else while do for return break continue switch case default sizeof const static extern volatile register struct typedef enum".split(" ");
   var OPS = ["<<=", ">>=", "...", "++", "--", "<<", ">>", "<=", ">=", "==", "!=", "&&", "||", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "->",
     "+", "-", "*", "/", "%", "&", "|", "^", "~", "!", "<", ">", "=", "?", ":", ";", ",", "(", ")", "{", "}", "[", "]", ".", "#"];
   function lex(src) {
@@ -76,7 +76,7 @@
   var tname = function (t) { return t.k === "int" ? (t.sg ? "" : "unsigned ") + (t.sz === 4 ? "int" : t.sz === 2 ? "short" : "char") : t.k === "void" ? "void" : t.k === "struct" ? "struct " + (t.tag || "") : t.k === "ptr" ? tname(t.to) + "*" : tname(t.to) + "[" + t.n + "]"; };
 
   function parse(toks) {
-    var p = 0, structTags = {};
+    var p = 0, structTags = {}, typedefs = {}, enumConsts = {};
     var peek = function (o) { return toks[p + (o || 0)]; };
     var isOp = function (v, o) { var t = peek(o); return t.t === "op" && t.v === v; };
     var isKw = function (v) { var t = peek(); return t.t === "kw" && t.v === v; };
@@ -84,15 +84,20 @@
     function eat(v) { var t = peek(); if ((t.t === "op" || t.t === "kw") && t.v === v) { p++; return t; } err("expected '" + v + "' but found '" + t.v + "'"); }
     function accept(v) { if (isOp(v) || isKw(v)) { p++; return true; } return false; }
     function ident() { var t = peek(); if (t.t !== "id") err("expected a name but found '" + t.v + "'"); p++; return t; }
-    var isTypeStart = function () { var t = peek(); return t.t === "kw" && ["int", "unsigned", "signed", "short", "char", "void", "const", "static", "extern", "volatile", "register", "struct"].indexOf(t.v) >= 0; };
-    var sc = { ext: false, stat: false, cst: false };                 // storage class seen by the last baseType() (used for object files)
+    var TYPEKW = ["int", "unsigned", "signed", "short", "char", "void", "const", "static", "extern", "volatile", "register", "struct", "typedef", "enum"];
+    var isTypeTok = function (t) { return (t.t === "kw" && TYPEKW.indexOf(t.v) >= 0) || (t.t === "id" && Object.prototype.hasOwnProperty.call(typedefs, t.v)); };
+    var isTypeStart = function () { return isTypeTok(peek()); };
+    var sc = { ext: false, stat: false, cst: false, td: false };                 // storage class seen by the last baseType() (used for object files)
     function baseType() {
       var uns = false, sgn = false, base = null, seen = false, stype = null;
       for (;;) {
-        var t = peek(); if (t.t !== "kw") break;
+        var t = peek();
+        if (t.t === "id" && !seen && Object.prototype.hasOwnProperty.call(typedefs, t.v)) { p++; stype = typedefs[t.v]; seen = true; continue; }
+        if (t.t !== "kw") break;
+        if (t.v === "enum") { if (seen) err("two types in a declaration"); p++; enumSpec(); stype = T.int; seen = true; continue; }
         if (t.v === "struct") { if (seen) err("two types in a declaration"); p++; stype = structSpec(); seen = true; continue; }
         if (t.v === "unsigned") { uns = true; seen = true; } else if (t.v === "signed") { sgn = true; seen = true; }
-        else if (["const", "static", "extern", "volatile", "register"].indexOf(t.v) >= 0) { if (t.v === "extern") sc.ext = true; if (t.v === "static") sc.stat = true; if (t.v === "const") sc.cst = true; }
+        else if (["const", "static", "extern", "volatile", "register", "typedef"].indexOf(t.v) >= 0) { if (t.v === "extern") sc.ext = true; if (t.v === "static") sc.stat = true; if (t.v === "const") sc.cst = true; if (t.v === "typedef") sc.td = true; }
         else if (t.v === "int" || t.v === "short" || t.v === "char" || t.v === "void") { if (base && !(base === "short" && t.v === "int")) err("two types in a declaration"); if (!base || t.v !== "int") base = t.v; seen = true; }
         else break;
         p++;
@@ -102,6 +107,28 @@
       base = base || "int";
       if (base === "void") return T.void;
       return { int: uns ? T.uint : T.int, short: uns ? T.ushort : T.short, char: uns ? T.uchar : T.char }[base];
+    }
+    function pconst(e) {                                // constant expression while parsing (enum values)
+      switch (e.n) {
+        case "num": return e.v | 0;
+        case "un": { var a = pconst(e.a); return e.o === "-" ? -a : e.o === "~" ? ~a : e.o === "!" ? (a ? 0 : 1) : a; }
+        case "bin": { var x = pconst(e.a), y = pconst(e.b); switch (e.o) { case "+": return (x + y) | 0; case "-": return (x - y) | 0; case "*": return Math.imul(x, y); case "/": if (!y) err("division by zero in an enum value", e); return (x / y) | 0; case "%": if (!y) err("division by zero in an enum value", e); return x % y; case "<<": return x << y; case ">>": return x >> y; case "|": return x | y; case "&": return x & y; case "^": return x ^ y; case "<": return +(x < y); case ">": return +(x > y); case "<=": return +(x <= y); case ">=": return +(x >= y); case "==": return +(x === y); case "!=": return +(x !== y); case "&&": return +(x && y); case "||": return +(x || y); } break; }
+        case "cond": return pconst(e.c) ? pconst(e.a) : pconst(e.b);
+      }
+      err("an enum value must be a constant expression", e);
+    }
+    function enumSpec() {                               // after the keyword: [tag] [{ NAME [= value], ... }]
+      var t0 = peek(); if (peek().t === "id") p++;
+      if (isOp("{")) {
+        p++; var next = 0;
+        while (!isOp("}")) {
+          var nm = ident(); if (accept("=")) next = pconst(assign());
+          if (Object.prototype.hasOwnProperty.call(enumConsts, nm.v)) err("enumerator '" + nm.v + "' declared twice", nm);
+          enumConsts[nm.v] = next++;
+          if (!accept(",")) break;
+        }
+        eat("}");
+      } else if (t0.t !== "id") err("expected an enum tag or '{'", t0);
     }
     function structSpec() {                             // after the keyword: [tag] [{ fields }]
       var tag = null, t0 = peek(); if (peek().t === "id") tag = ident().v;
@@ -134,7 +161,7 @@
       var t = peek();
       if (t.t === "num") { p++; return { n: "num", v: t.v, uns: t.uns, line: t.line, col: t.col }; }
       if (t.t === "str") { p++; var bytes = t.v.slice(); while (peek().t === "str") bytes = bytes.concat(toks[p++].v); return { n: "str", v: bytes, line: t.line, col: t.col }; }
-      if (t.t === "id") { p++; return { n: "id", name: t.v, line: t.line, col: t.col }; }
+      if (t.t === "id") { p++; if (Object.prototype.hasOwnProperty.call(enumConsts, t.v)) return { n: "num", v: enumConsts[t.v], line: t.line, col: t.col }; return { n: "id", name: t.v, line: t.line, col: t.col }; }
       if (isOp("(")) { p++; var e = expr(); eat(")"); return e; }
       err("expected an expression but found '" + t.v + "'");
     }
@@ -158,10 +185,10 @@
       if (isOp("-") || isOp("+") || isOp("!") || isOp("~") || isOp("*") || isOp("&")) { p++; return { n: "un", o: t.v, a: unary(), line: t.line, col: t.col }; }
       if (isKw("sizeof")) {
         p++;
-        if (isOp("(") && toks[p + 1].t === "kw" && ["int", "unsigned", "signed", "short", "char", "void", "const", "struct"].indexOf(toks[p + 1].v) >= 0) { p++; var ty = typeName(); eat(")"); return { n: "sizeoft", type: ty, line: t.line, col: t.col }; }
+        if (isOp("(") && isTypeTok(toks[p + 1])) { p++; var ty = typeName(); eat(")"); return { n: "sizeoft", type: ty, line: t.line, col: t.col }; }
         return { n: "sizeofe", a: unary(), line: t.line, col: t.col };
       }
-      if (isOp("(") && toks[p + 1].t === "kw" && ["int", "unsigned", "signed", "short", "char", "void", "const", "struct"].indexOf(toks[p + 1].v) >= 0) { p++; var ty2 = typeName(); eat(")"); return { n: "cast", type: ty2, a: unary(), line: t.line, col: t.col }; }
+      if (isOp("(") && isTypeTok(toks[p + 1])) { p++; var ty2 = typeName(); eat(")"); return { n: "cast", type: ty2, a: unary(), line: t.line, col: t.col }; }
       return postfix();
     }
     var PREC = [["||"], ["&&"], ["|"], ["^"], ["&"], ["==", "!="], ["<", ">", "<=", ">="], ["<<", ">>"], ["+", "-"], ["*", "/", "%"]];
@@ -190,7 +217,9 @@
       return assign();
     }
     function localDecl() {
-      var bt = baseType(), decls = [];
+      sc.td = false; var bt = baseType(), decls = [];
+      if (sc.td) { do { var td1 = declarator(bt); typedefs[td1.name] = td1.type; } while (accept(",")); var tk = peek(); eat(";"); return { n: "empty", line: tk.line, col: tk.col }; }
+      if (isOp(";")) { var tk2 = peek(); p++; return { n: "empty", line: tk2.line, col: tk2.col }; }
       do { var d = declarator(bt); if (accept("=")) d.init = initializer(); decls.push(d); } while (accept(","));
       eat(";"); return { n: "decl", decls: decls, line: decls[0].tok.line, col: decls[0].tok.col };
     }
@@ -232,7 +261,8 @@
     function program() {
       var items = [];
       while (peek().t !== "eof") {
-        sc.ext = false; sc.stat = false; sc.cst = false; var bt = baseType(), ext = sc.ext, stat = sc.stat, cst = sc.cst;
+        sc.ext = false; sc.stat = false; sc.cst = false; sc.td = false; var bt = baseType(), ext = sc.ext, stat = sc.stat, cst = sc.cst, td = sc.td;
+        if (td) { do { var td0 = declarator(bt); typedefs[td0.name] = td0.type; } while (accept(",")); eat(";"); continue; }
         if (isOp(";")) { p++; continue; }                 // a struct definition on its own
         var d = declarator(bt);
         if (isOp("(")) {                                  // function
@@ -580,8 +610,23 @@
         var A = rv(e.a), B = rv(e.b);                       // a constant right operand gets folded into an immediate by arith(); its li is removed by dead-code elimination
         return arith(e.o, A, B, e);
       }
+      function copyStruct(dst, src, node) {                // word (or smaller, by alignment) moves; a loop beyond 128 bytes
+        var st = finalType(dst.type); if (src.type !== dst.type && finalType(src.type) !== st) fail("structs of different types cannot be copied", node);
+        var unit = Math.min(4, st.al), n = st.sz / unit, da = addrOf(dst), sa = addrOf(src);
+        if (n <= 32) { for (var i = 0; i < n; i++) { var tv = newv(); emit({ op: "ld", d: tv, base: sa, off: i * unit, sz: unit, sg: false }); emit({ op: "st", v: tv, base: da, off: i * unit, sz: unit }); } return; }
+        var pa = newv(), pb = newv(), end = newv(), L = newLabel("copy"), tv2 = newv();
+        emit({ op: "mov", d: pa, a: sa }); emit({ op: "mov", d: pb, a: da }); emit({ op: "bin", o: "add", d: end, a: sa, b: li(st.sz) });
+        emit({ op: "label", l: L }); emit({ op: "ld", d: tv2, base: pa, off: 0, sz: unit, sg: false }); emit({ op: "st", v: tv2, base: pb, off: 0, sz: unit });
+        emit({ op: "bini", o: "add", d: pa, a: pa, k: unit }); emit({ op: "bini", o: "add", d: pb, a: pb, k: unit });
+        emit({ op: "br", o: "ne", a: pa, b: end, u: true, l: L });
+      }
       function assignRv(e) {
         var lv = lval(e.a), type = lv.type;
+        if (type.k === "struct") {
+          if (e.o !== "=") fail("only plain '=' works on structs", e);
+          if (e.b.n === "call" || e.b.n === "cond") fail("a struct cannot be returned or chosen by '?:'; copy from a variable or member", e);
+          copyStruct(lv, lval(e.b), e); return { v: li(0), t: T.void };
+        }
         if (type.k === "arr") fail("cannot assign to an array", e);
         var val;
         if (e.o === "=") { val = rv(e.b); }
@@ -675,8 +720,36 @@
       }
 
       /* ---- statements ---- */
+      var hasStructT = function (ty) { return ty.k === "struct" || (ty.k === "arr" && hasStructT(ty.to)); };
+      function initAgg(base, off, ty, ini, tok) {            // brace initializer of structs, arrays of structs and arrays inside them; missing items are zero
+        if ((ty.k === "struct" || ty.k === "arr") && ini && ini.n !== "list" && !(ty.k === "arr" && ini.n === "str")) {
+          var zc = typeof ini === "number" ? { v: ini } : constEval(ini);                     // {0} zeroes an aggregate; other brace elision is not supported
+          if (!zc || zc.v !== 0) fail("write nested braces: '{ ... }' is needed for a struct or array member", tok);
+          ini = undefined;
+        }
+        if (ty.k === "struct") {
+          if (ini && ini.n !== "list") fail("a struct is initialized with { ... }", tok);
+          if (ini && ini.items.length > ty.fields.length) fail("too many initializers for struct " + (ty.tag || ""), tok);
+          ty.fields.forEach(function (f, i) { initAgg(base, off + f.off, f.type, ini ? ini.items[i] : undefined, tok); });
+        } else if (ty.k === "arr") {
+          var items = ini && ini.n === "str" ? ini.v.concat([0]) : ini && ini.n === "list" ? ini.items : ini ? fail("an array is initialized with { ... }", tok) : [];
+          if (items.length > ty.n) fail("too many initializers", tok);
+          for (var i = 0; i < ty.n; i++) initAgg(base, off + i * ty.to.sz, ty.to, items[i], tok);
+        } else {
+          if (ini === undefined || ini === null) { emit({ op: "st", v: -1, base: base, off: off, sz: ty.sz, zero: true }); return; }
+          if (typeof ini === "number") { if (ini === 0) emit({ op: "st", v: -1, base: base, off: off, sz: ty.sz, zero: true }); else emit({ op: "st", v: li(ini), base: base, off: off, sz: ty.sz }); return; }
+          if (ini.n === "list") fail("too many braces for a scalar", tok);
+          var c = constEval(ini);
+          if (c && c.v === 0) emit({ op: "st", v: -1, base: base, off: off, sz: ty.sz, zero: true });
+          else { var r = rv(ini); emit({ op: "st", v: ext(r.v, ty), base: base, off: off, sz: ty.sz }); }
+        }
+      }
       function initLocal(sym, d) {
         var t = sym.type, init = d.init;
+        if (hasStructT(t)) {
+          if (t.k === "struct" && init.n !== "list") { copyStruct({ kind: "mem", base: (function () { var a = newv(); emit({ op: "lea_local", d: a, slot: sym.slot }); return a; })(), off: 0, type: t }, lval(init), d.tok); return; }
+          var bs = newv(); emit({ op: "lea_local", d: bs, slot: sym.slot }); initAgg(bs, 0, t, init, d.tok); return;
+        }
         if (t.k === "arr") {
           var el = t.to;
           if (el.k === "arr") fail("initializers for multi-dimensional arrays are not supported", d.tok);
@@ -1129,6 +1202,11 @@
       if (hasStruct(t)) {                                   // initializer for a struct or an array of structs: flatten to bytes with explicit padding
         var out = [], nb = 0, put = function (sz, v) { out.push([sz, v]); nb += sz; };
         var fill = function (ty, ini) {
+          if ((ty.k === "struct" || ty.k === "arr") && ini && ini.n !== "list" && !(ty.k === "arr" && ini.n === "str")) {
+            var zc = typeof ini === "number" ? ini : constEval0(ini);
+            if (zc !== 0) throw CErr("write nested braces: '{ ... }' is needed for a struct or array member of '" + nm + "'", g.tok.line, g.tok.col);
+            ini = undefined;
+          }
           if (ty.k === "struct") {
             var base0 = nb;
             if (ini && ini.n !== "list") throw CErr("a struct is initialized with { ... }", g.tok.line, g.tok.col);
