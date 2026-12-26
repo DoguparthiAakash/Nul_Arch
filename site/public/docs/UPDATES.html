@@ -266,6 +266,12 @@ Fabricated, Measured. Nothing here is Fabricated or Measured.</p>
 <ul>
 <li><code>tools/nulhm.py</code>: one machine, eight instruction styles selected by a 3-bit tag per word (RISC, stack, accumulator, subleq, VLIW, packed SIMD, TTA, systolic engine); the same dot product and a 4x4 matrix multiply run in each style and are checked. A program mixing four styles runs correctly. Cost model is one cycle per word (engine: 3n-2). Modeled only. Added to CI.</li>
 <li><code>docs/architecture/NUL_HM.md</code>: where each of the 17 styles lands (modeled, implemented, not started) and the profile idea (core, compute, research).</li>
+</ul>
+<h2 id="2026-12-26-zp-packed-int8-extension">2026-12-26 Zp packed int8 extension</h2>
+<ul>
+<li>New extension Zp (opcode 0x1C): <code>padd8</code>, <code>psub8</code>, <code>paddsat8</code>, <code>pmax8</code>, <code>phsum8</code> on four signed 8-bit lanes. 80 instructions now. Python and JavaScript simulators, assembler, NUL-N1 RTL, ISA reference; spec in <code>NUL_ZP.md</code>.</li>
+<li>Checks: <code>tools/test_zp.py</code> (2352 cases), JS vs Python, RTL co-simulation (random programs plus <code>zp_basic</code>), two new mutants caught.</li>
+<li>Not done: compiler intrinsics, synthesis, wider lanes and the matrix engine interface.</li>
 </ul></div></section>
 <footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../verification.html">verification page</a>.</div>
 <div><a href="../verification.html">Verification</a><br><a href="../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

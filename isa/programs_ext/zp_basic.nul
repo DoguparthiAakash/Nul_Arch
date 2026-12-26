@@ -1,0 +1,18 @@
+; Zp: packed signed 8-bit lanes. Results are stored at the start of the data area (r20 points there).
+main:
+    la   r20, 0x80010000
+    li   r1, 0x7F81FF01          ; lanes (low to high): 1, -1, -127, 127
+    li   r2, 0x01807F02          ; lanes: 2, 127, -128, 1
+    padd8     r3, r1, r2         ; wraps in each lane
+    sw   r3, [r20, 0]
+    psub8     r4, r1, r2
+    sw   r4, [r20, 4]
+    paddsat8  r5, r1, r2         ; saturates at -128 and 127
+    sw   r5, [r20, 8]
+    pmax8     r6, r1, r2         ; signed maximum per lane
+    sw   r6, [r20, 12]
+    phsum8    r7, r1             ; sum of the four signed lanes, sign extended
+    sw   r7, [r20, 16]
+    phsum8    r8, r2
+    sw   r8, [r20, 20]
+    hlt

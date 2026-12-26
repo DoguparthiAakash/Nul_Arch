@@ -1403,6 +1403,108 @@ see loop semantics below
 
 Inner loop slot. Checked before slot 0 when both end at the same place.
 
+## Packed int8 (extension Zp, Unratified)
+
+### padd8
+
+Status: **Unratified**  ·  Format: R  ·  Opcode: `0x1C`  ·  Function: `0`
+
+```
+padd8 rd, rs1, rs2
+```
+
+Encoding: `op[31:26] rd[25:21] rs1[20:16] rs2[15:11] st[10:9] sh[8:4] fn[3:0]`
+
+Example: `padd8 r3, r1, r2` assembles to `0x70611000`.
+
+Operation:
+
+```
+add four signed 8-bit lanes, wrapping
+```
+
+Each lane adds on its own; no carry crosses a lane. See NUL-ZP.
+
+### psub8
+
+Status: **Unratified**  ·  Format: R  ·  Opcode: `0x1C`  ·  Function: `1`
+
+```
+psub8 rd, rs1, rs2
+```
+
+Encoding: `op[31:26] rd[25:21] rs1[20:16] rs2[15:11] st[10:9] sh[8:4] fn[3:0]`
+
+Example: `psub8 r3, r1, r2` assembles to `0x70611001`.
+
+Operation:
+
+```
+subtract four signed 8-bit lanes, wrapping
+```
+
+Per-lane, wrapping.
+
+### paddsat8
+
+Status: **Unratified**  ·  Format: R  ·  Opcode: `0x1C`  ·  Function: `2`
+
+```
+paddsat8 rd, rs1, rs2
+```
+
+Encoding: `op[31:26] rd[25:21] rs1[20:16] rs2[15:11] st[10:9] sh[8:4] fn[3:0]`
+
+Example: `paddsat8 r3, r1, r2` assembles to `0x70611002`.
+
+Operation:
+
+```
+add four signed 8-bit lanes, saturating at -128 and 127
+```
+
+Per-lane signed saturation.
+
+### pmax8
+
+Status: **Unratified**  ·  Format: R  ·  Opcode: `0x1C`  ·  Function: `3`
+
+```
+pmax8 rd, rs1, rs2
+```
+
+Encoding: `op[31:26] rd[25:21] rs1[20:16] rs2[15:11] st[10:9] sh[8:4] fn[3:0]`
+
+Example: `pmax8 r3, r1, r2` assembles to `0x70611003`.
+
+Operation:
+
+```
+signed maximum of four 8-bit lanes
+```
+
+Per-lane signed compare.
+
+### phsum8
+
+Status: **Unratified**  ·  Format: U  ·  Opcode: `0x1C`  ·  Function: `8`
+
+```
+phsum8 rd, rs1
+```
+
+Encoding: `op rd rs1 fn[3:0]`
+
+Example: `phsum8 r2, r1` assembles to `0x70410008`.
+
+Operation:
+
+```
+sum of the four signed lanes of rs1
+```
+
+Result is sign extended to 32 bits.
+
 ## Multi-register (extension Zmm, Unratified)
 
 ### stm

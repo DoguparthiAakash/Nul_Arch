@@ -29,6 +29,8 @@ ISA["b"] = ("J", 0x28, 0); ISA["bl"] = ("J", 0x29, 0)
 ISA["jr"] = ("JR", 0x2A, 0); ISA["blr"] = ("JR", 0x2B, 0)
 for i, m in enumerate("beqi bnei blti bgei bltui bgeui".split()): ISA[m] = ("BI", 0x30 + i, 0)   # extension Zbi: compare with an 8-bit immediate and branch
 ISA["loop0"] = ("CB", 0x2C, 0); ISA["loop1"] = ("CB", 0x2D, 0)   # zero-overhead hardware loops (outer, inner)
+for i, m in enumerate("padd8 psub8 paddsat8 pmax8".split()): ISA[m] = ("R", 0x1C, i)     # extension Zp: four signed 8-bit lanes in a register
+ISA["phsum8"] = ("U", 0x1C, 8)
 ISA["stm"] = ("MM", 0x3A, 0); ISA["ldm"] = ("MM", 0x3B, 0)   # extension Zmm: store / load several registers in one instruction (docs/architecture/NUL_ZMM.md)
 ISA["hlt"] = ("SYS", 0x3F, 0)
 # NUL-PRIV level 1 (extension Zpriv): control registers, system call, trap return. See docs/architecture/NUL_PRIV.md
@@ -293,6 +295,11 @@ class Core:
                   "udiv": udiv(a, x), "sdiv": sdiv(a, x), "urem": urem(a, x), "srem": srem(a, x)}[mn] & M32
         elif mn in ("lslv", "lsrv", "asrv", "rorv"):
             n = b & 31; wr = {"lslv": a << n, "lsrv": a >> n, "asrv": s32(a) >> n, "rorv": ror(a, n)}[mn] & M32
+        elif mn in ("padd8", "psub8", "paddsat8", "pmax8"):
+            la = [sx(a >> 8 * i & 255, 8) for i in range(4)]; lb = [sx(b >> 8 * i & 255, 8) for i in range(4)]
+            f = {"padd8": lambda x, y: x + y, "psub8": lambda x, y: x - y, "paddsat8": lambda x, y: max(-128, min(127, x + y)), "pmax8": max}[mn]
+            wr = sum((f(x, y) & 255) << 8 * i for i, (x, y) in enumerate(zip(la, lb)))
+        elif mn == "phsum8": wr = sum(sx(a >> 8 * i & 255, 8) for i in range(4)) & M32
         elif mn == "csel": wr = a if R[d["rc"]] else b
         elif mn == "madd": wr = (R[d["rc"]] + a * b) & M32
         elif mn == "sdot4":

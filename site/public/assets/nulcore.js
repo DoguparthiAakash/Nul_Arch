@@ -19,6 +19,7 @@ ISA.lwx = ["LDX", 0x18, 0]; ISA.swx = ["STX", 0x19, 0]; ISA.lwp = ["LDP", 0x1A, 
 "beqi bnei blti bgei bltui bgeui".split(" ").forEach((m, i) => ISA[m] = ["BI", 0x30 + i, 0]);   // extension Zbi
 ISA.cbz = ["CB", 0x26, 0]; ISA.cbnz = ["CB", 0x27, 0]; ISA.b = ["J", 0x28, 0]; ISA.bl = ["J", 0x29, 0];
 ISA.jr = ["JR", 0x2A, 0]; ISA.blr = ["JR", 0x2B, 0]; ISA.loop0 = ["CB", 0x2C, 0]; ISA.loop1 = ["CB", 0x2D, 0];
+["padd8", "psub8", "paddsat8", "pmax8"].forEach((m, i) => ISA[m] = ["R", 0x1C, i]); ISA.phsum8 = ["U", 0x1C, 8];     // extension Zp
 ISA.stm = ["MM", 0x3A, 0]; ISA.ldm = ["MM", 0x3B, 0];   // extension Zmm: several registers in one instruction
 ISA.hlt = ["SYS", 0x3F, 0];
 ISA.csrr = ["CSRR", 0x36, 0]; ISA.csrw = ["CSRW", 0x37, 0]; ISA.syscall = ["SYS", 0x38, 0]; ISA.eret = ["SYS", 0x39, 0];   // NUL-PRIV level 1 (Zpriv)
@@ -439,6 +440,10 @@ class Core {
           udiv: () => (x === 0 ? 0 : Math.floor(a / x)), sdiv: () => sdivJS(a, x), urem: () => (x === 0 ? a : a % x), srem: () => sremJS(a, x) })[mn]() >>> 0;
       } else if (["lslv", "lsrv", "asrv", "rorv"].includes(mn)) {
         const n = b & 31; wr = ({ lslv: () => a << n, lsrv: () => a >>> n, asrv: () => s32(a) >> n, rorv: () => ror(a, n) })[mn]() >>> 0;
+      } else if (mn === "padd8" || mn === "psub8" || mn === "paddsat8" || mn === "pmax8") {
+        wr = 0; for (let i = 0; i < 4; i++) { const x = sx((a >>> 8 * i) & 255, 8), y = sx((b >>> 8 * i) & 255, 8);
+          const v = mn === "padd8" ? x + y : mn === "psub8" ? x - y : mn === "paddsat8" ? Math.max(-128, Math.min(127, x + y)) : Math.max(x, y); wr |= (v & 255) << 8 * i; } wr >>>= 0;
+      } else if (mn === "phsum8") { let t = 0; for (let i = 0; i < 4; i++) t += sx((a >>> 8 * i) & 255, 8); wr = t >>> 0;
       } else if (mn === "csel") wr = R[d.rc] ? a : b;
       else if (mn === "madd") wr = (R[d.rc] + Math.imul(a, b)) >>> 0;
       else if (mn === "sdot4") { let acc = R[d.rc]; for (let i = 0; i < 4; i++) acc += sx((a >>> 8 * i) & 255, 8) * sx((b >>> 8 * i) & 255, 8); wr = acc >>> 0; }

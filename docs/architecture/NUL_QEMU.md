@@ -22,7 +22,7 @@ Both run **NUL-ISA only**. Linux, Windows, BSD and other systems built for x86, 
 ## A real QEMU target (not started)
 
 QEMU runs a new CPU by translating its instructions to host code (TCG). A target needs about:
-1. `target/nul/`: CPU state, a decoder for the 75 instructions (73 plus Zmm `stm`/`ldm`), translation to TCG ops, exception and CSR handling, MMU walk for NUL-PRIV level 2.
+1. `target/nul/`: CPU state, a decoder for the 80 instructions (73 plus Zmm and Zp), translation to TCG ops, exception and CSR handling, MMU walk for NUL-PRIV level 2.
 2. `hw/nul/virt.c`: the `nul-virt` machine, with a UART in place of the ring buffers.
 3. A Linux `arch/nul` and a device tree (see `NUL_LINUX_PORT.md`).
 4. Regression: the same programs must give identical results to the Python and JavaScript simulators and the RTL.

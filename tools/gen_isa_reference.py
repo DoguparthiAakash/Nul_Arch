@@ -86,9 +86,14 @@ d(P, "eret", "eret", "eret", "pc = epc; IE = PIE; PIE = 1; kernel mode = previou
 M = "Multi-register (extension Zmm, Unratified)"
 d(M, "stm", "stm rb[!], first, last", "stm r9, r1, r4", "store registers first..last to consecutive words from rb", "One instruction, one word per cycle. first must not be above last. With ! the base is lowered by 4 x count first (a push) and written back. A base inside the list with ! is reserved. Base must be word aligned. `pushm first, last` is `stm sp!, first, last`. See NUL-ZMM.")
 d(M, "ldm", "ldm rb[!], first, last", "ldm r9!, r10, r13", "load registers first..last from consecutive words from rb", "With ! the base is raised by 4 x count after the loads (a pop). A page fault anywhere leaves registers and memory untouched. `popm first, last` is `ldm sp!, first, last`. See NUL-ZMM.")
+d("Packed int8 (extension Zp, Unratified)", "padd8", "padd8 rd, rs1, rs2", "padd8 r3, r1, r2", "add four signed 8-bit lanes, wrapping", "Each lane adds on its own; no carry crosses a lane. See NUL-ZP.")
+d("Packed int8 (extension Zp, Unratified)", "psub8", "psub8 rd, rs1, rs2", "psub8 r3, r1, r2", "subtract four signed 8-bit lanes, wrapping", "Per-lane, wrapping.")
+d("Packed int8 (extension Zp, Unratified)", "paddsat8", "paddsat8 rd, rs1, rs2", "paddsat8 r3, r1, r2", "add four signed 8-bit lanes, saturating at -128 and 127", "Per-lane signed saturation.")
+d("Packed int8 (extension Zp, Unratified)", "pmax8", "pmax8 rd, rs1, rs2", "pmax8 r3, r1, r2", "signed maximum of four 8-bit lanes", "Per-lane signed compare.")
+d("Packed int8 (extension Zp, Unratified)", "phsum8", "phsum8 rd, rs1", "phsum8 r2, r1", "sum of the four signed lanes of rs1", "Result is sign extended to 32 bits.")
 missing = [m for m in N.ISA if m not in D]; extra = [m for m in D if m not in N.ISA]
 assert not missing and not extra, (missing, extra)
-UNR = {"stm", "ldm", "csrr", "csrw", "syscall", "eret", "loop0", "loop1", "udiv", "sdiv", "urem", "srem", "beqi", "bnei", "blti", "bgei", "bltui", "bgeui"}
+UNR = {"padd8", "psub8", "paddsat8", "pmax8", "phsum8", "stm", "ldm", "csrr", "csrw", "syscall", "eret", "loop0", "loop1", "udiv", "sdiv", "urem", "srem", "beqi", "bnei", "blti", "bgei", "bltui", "bgeui"}
 FMT = {"R": "R", "RV": "R (variable shift)", "R4": "R4", "U": "U", "BF": "BF", "I": "I", "MOVHI": "I (rs1 unused)", "LD": "I", "ST": "I (rd is the source)", "LDX": "X", "STX": "X (rd is the source)",
        "LDP": "I", "STP": "I (rd is the source)", "B": "B", "CB": "CB", "BI": "BI", "J": "J", "JR": "JR", "SYS": "SYS", "CSRR": "CSR read", "CSRW": "CSR write", "MM": "MM"}
 FIELDS = {"R": "op[31:26] rd[25:21] rs1[20:16] rs2[15:11] st[10:9] sh[8:4] fn[3:0]", "RV": "op rd rs1 rs2 fn[1:0]", "R4": "op rd rs1 rs2 rc[10:6] fn[5:0]",

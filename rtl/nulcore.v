@@ -81,6 +81,18 @@ module nulcore (
     wire [31:0] p_madd = rc + ra * rb;
     // four-way signed int8 dot product with accumulate
     wire signed [7:0] a0 = ra[7:0], a1 = ra[15:8], a2 = ra[23:16], a3 = ra[31:24];
+    // Zp: four signed 8-bit lanes
+    wire signed [7:0] pa0 = ra[7:0], pa1 = ra[15:8], pa2 = ra[23:16], pa3 = ra[31:24];
+    wire signed [7:0] pb0 = rb[7:0], pb1 = rb[15:8], pb2 = rb[23:16], pb3 = rb[31:24];
+    function [7:0] satadd8(input signed [7:0] x, input signed [7:0] y);
+        reg signed [8:0] t; begin t = x + y; satadd8 = (t > 9'sd127) ? 8'h7F : (t < -9'sd128) ? 8'h80 : t[7:0]; end
+    endfunction
+    function [7:0] smax8(input signed [7:0] x, input signed [7:0] y); smax8 = (x > y) ? x : y; endfunction
+    wire [31:0] zp_add = {pa3 + pb3, pa2 + pb2, pa1 + pb1, pa0 + pb0};
+    wire [31:0] zp_sub = {pa3 - pb3, pa2 - pb2, pa1 - pb1, pa0 - pb0};
+    wire [31:0] zp_sat = {satadd8(pa3, pb3), satadd8(pa2, pb2), satadd8(pa1, pb1), satadd8(pa0, pb0)};
+    wire [31:0] zp_max = {smax8(pa3, pb3), smax8(pa2, pb2), smax8(pa1, pb1), smax8(pa0, pb0)};
+    wire [31:0] zp_hsum = {{24{pa0[7]}}, pa0} + {{24{pa1[7]}}, pa1} + {{24{pa2[7]}}, pa2} + {{24{pa3[7]}}, pa3};
     wire signed [7:0] b0 = rb[7:0], b1 = rb[15:8], b2 = rb[23:16], b3 = rb[31:24];
     wire signed [31:0] dot = a0 * b0 + a1 * b1 + a2 * b2 + a3 * b3;
     wire [31:0] p_sdot = rc + dot;
@@ -174,6 +186,11 @@ module nulcore (
                     4'd0: wr = clz_v;  4'd1: wr = ctz_v;  4'd2: wr = pop_v;
                     4'd3: wr = {ra[7:0], ra[15:8], ra[23:16], ra[31:24]};
                     4'd4: wr = {{24{ra[7]}}, ra[7:0]};  4'd5: wr = {{16{ra[15]}}, ra[15:0]};
+                    default: begin wr_en = 0; illegal = 1; end
+                endcase end
+            6'h1C: begin wr_en = 1;
+                case (fn4)
+                    4'd0: wr = zp_add;  4'd1: wr = zp_sub;  4'd2: wr = zp_sat;  4'd3: wr = zp_max;  4'd8: wr = zp_hsum;
                     default: begin wr_en = 0; illegal = 1; end
                 endcase end
             6'h04: begin wr_en = 1; wr = bf_u; end

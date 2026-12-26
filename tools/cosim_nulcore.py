@@ -77,6 +77,8 @@ def rnd_text(rng, with_loops=True):
             sft = f", {rng.choice(['lsl', 'lsr', 'asr', 'ror'])} {rng.randrange(32)}" if rng.random() < .5 else ""
             return f"{rng.choice(R3)} {dst()}, {src()}, {src()}{sft}"
         if k < .38: return f"{rng.choice(RV)} {dst()}, {src()}, {src()}"
+        if k < .43: return f"{rng.choice(['padd8', 'psub8', 'paddsat8', 'pmax8'])} {dst()}, {src()}, {src()}"
+        if k < .445: return f"phsum8 {dst()}, {src()}"
         if k < .46: return f"{rng.choice(['csel', 'madd', 'sdot4'])} {dst()}, {src()}, {src()}, {src()}"
         if k < .54: return f"{rng.choice(UN)} {dst()}, {src()}"
         if k < .62:
@@ -139,6 +141,8 @@ def nulasm_assemble(text):
 # ------------------------------------------------------------------ mutants (each must make some test fail)
 RTL_SKIP = {"priv_paging.nul"}      # paging needs a multi-cycle page walker; the single-cycle NUL-N1 core has none
 MUTANTS = [
+    ("saturating add clamps high at 126", "? 8'h7F :", "? 8'h7E :"),
+    ("horizontal sum zero-extends lanes", "{{24{pa0[7]}}, pa0} + {{24{pa1[7]}}, pa1} + {{24{pa2[7]}}, pa2} + {{24{pa3[7]}}, pa3}", "{24'b0, pa0} + {24'b0, pa1} + {24'b0, pa2} + {24'b0, pa3}"),
     ("stm write-back stores the wrong base", "rf[fs1] <= is_stm ? m_base : m_base + {24'b0, m_n, 2'b00};", "rf[fs1] <= is_stm ? ra : m_base + {24'b0, m_n, 2'b00};"),
     ("ldm write-back one word too far", "rf[fs1] <= is_stm ? m_base : m_base + {24'b0, m_n, 2'b00};", "rf[fs1] <= is_stm ? m_base : m_base + {24'b0, m_n, 2'b00} + 32'd4;"),
     ("timer ignores IE", "wire irq        = c_status[0] &&", "wire irq        = 1'b1 &&"),
@@ -192,7 +196,7 @@ def main():
     print(f"  random programs: {good}/{a.random - skipped} identical ({skipped} skipped: reference simulator rejected them)")
     if not a.no_mutants:
         src = RTL.read_text(); caught = 0
-        tests = [(nm, w, d) for nm, w, d in progs if nm in ("loops_nested", "dot_hw", "bits", "calls", "fib", "bsort", "bytesum", "priv_timer", "priv_illegal", "zmm_basic", "kernel_rr_zmm")] + [(f"r{k}", w, dat) for k, (w, dat) in enumerate(rnd[:25])]
+        tests = [(nm, w, d) for nm, w, d in progs if nm in ("loops_nested", "dot_hw", "bits", "calls", "fib", "bsort", "bytesum", "priv_timer", "priv_illegal", "zmm_basic", "zp_basic", "kernel_rr_zmm")] + [(f"r{k}", w, dat) for k, (w, dat) in enumerate(rnd[:25])]
         for desc, old, new in [m for m in MUTANTS if not a.only or a.only in m[0]]:
             if src.count(old) != 1: print(f"  mutant '{desc}': pattern not found exactly once"); fails += 1; continue
             mv = build(src.replace(old, new), "mut")
