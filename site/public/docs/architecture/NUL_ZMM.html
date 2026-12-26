@@ -122,7 +122,9 @@
 </tr>
 </tbody>
 </table></div>
+<h2 id="compiler-use-option-zmm-off-by-default">Compiler use (option <code>zmm</code>, off by default)</h2>
+<p>With <code>opt.zmm</code> (command line <code>--zmm</code>), NULCC puts the saved registers at the bottom of each frame and saves a run of two or more consecutive saved registers with one <code>stm sp, ...</code> and restores them with one <code>ldm sp, ...</code>. On the 12 example programs at the full optimization level: instructions executed 55,191 to 50,879 (-7.8%), code 650 to 636 words (-2%), cycles unchanged (a two-register move still takes two cycles). Output is identical on all 12, and <code>tools/test_nulcc.py</code> checks the Zmm builds against the host gcc and on the RTL (160 images, 0 mismatches). The gain is small because these programs save only one to three registers per call; the big win is in hand-written code that saves the whole register file, like the kernel.</p>
 <h2 id="not-done">Not done</h2>
-<p>Compiler use (NULCC does not emit <code>pushm</code>/<code>popm</code> in prologues yet), a write-back variant with an offset, descending or strided forms, interrupt restart inside the instruction, and a second memory port. Each would need its own measurement first.</p></div></section>
+<p>A write-back variant with an offset, descending or strided forms, interrupt restart inside the instruction, and a second memory port. Each would need its own measurement first.</p></div></section>
 <footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../verification.html">verification page</a>.</div>
 <div><a href="../../verification.html">Verification</a><br><a href="../../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

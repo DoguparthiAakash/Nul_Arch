@@ -937,16 +937,20 @@
     var stats = { spills: 0, fns: {} };
     mod.fns.forEach(function (f) {
       var A = allocate(f), loc = A.loc; stats.spills += A.spills; stats.fns[f.name] = { spills: A.spills, saved: A.usedS.length, vregs: f.nv };
-      var off = 0, slotOff = f.slots.map(function (s) { var o = off; off += s.size; return o; });
+      var saveRegs = A.usedS.slice(), zmm = !!opt.zmm;           // Zmm: saved registers sit at the bottom of the frame so one stm / ldm at sp covers a run
+      var off = zmm ? 4 * saveRegs.length : 0, slotOff = f.slots.map(function (s) { var o = off; off += s.size; return o; });
       var spillBase = off; off += 4 * A.spills;
-      var saveRegs = A.usedS.slice(), saveBase = off; off += 4 * saveRegs.length;
+      var saveBase = zmm ? 0 : off; if (!zmm) off += 4 * saveRegs.length;
+      var zrun = 0; if (zmm) while (zrun < saveRegs.length && saveRegs[zrun] === saveRegs[0] + zrun) zrun++;     // length of the first run of consecutive registers
+      if (zrun < 2) zrun = 0;                                      // one stm replaces n stores; below 3 registers keep plain stores
       var lrOff = -1; if (f.hasCall) { lrOff = off; off += 4; }
       var frame = (off + 7) & ~7;
       P("", 0, "blank"); P("; function " + f.name + (frame ? "   frame " + frame + " bytes" : "   no frame (leaf function)"), f.line, "comment");
       P(f.name + ":", f.line, "label");
       if (frame) P("    addi sp, sp, " + (-frame), f.line, "ins");
       if (lrOff >= 0) P("    sw   lr, [sp, " + lrOff + "]", f.line, "ins");
-      saveRegs.forEach(function (r, k) { P("    sw   r" + r + ", [sp, " + (saveBase + 4 * k) + "]", f.line, "ins"); });
+      if (zrun) P("    stm  sp, r" + saveRegs[0] + ", r" + saveRegs[zrun - 1], f.line, "ins");
+      saveRegs.forEach(function (r, k) { if (k >= zrun) P("    sw   r" + r + ", [sp, " + (saveBase + 4 * k) + "]", f.line, "ins"); });
       var epi = ".L" + f.name + "_epilogue";
       var R = function (v) { return "r" + loc[v].reg; };
       var q = null;
@@ -1044,7 +1048,8 @@
         }
       });
       P(epi + ":", f.line, "label");
-      saveRegs.forEach(function (r, k) { P("    lw   r" + r + ", [sp, " + (saveBase + 4 * k) + "]", f.line); });
+      if (zrun) P("    ldm  sp, r" + saveRegs[0] + ", r" + saveRegs[zrun - 1], f.line);
+      saveRegs.forEach(function (r, k) { if (k >= zrun) P("    lw   r" + r + ", [sp, " + (saveBase + 4 * k) + "]", f.line); });
       if (lrOff >= 0) P("    lw   lr, [sp, " + lrOff + "]", f.line);
       if (frame) P("    addi sp, sp, " + frame, f.line);
       P("    ret", f.line);

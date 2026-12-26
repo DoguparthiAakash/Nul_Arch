@@ -47,6 +47,10 @@ How NUL does it: the base stays RISC (fixed 32-bit, load-store, simple decode). 
 
 Costs to watch, from the architectures that went this way: multi-step instructions complicate interrupts (a trap must be able to stop in the middle and restart), they make the pipeline harder, and each one adds work to the compiler and the ABI. Interrupt restart rules go in `NUL_PRIV.md` before the first one is built.
 
+## Candidate queue, ranked by what the measurements say
+
+`node tools/mine_pairs.js` counts which instruction follows which in compiled programs. Top pairs at the full optimization level: `sw -> sw` and `lw -> lw` (7.3% each; register saves, now Zmm), `mov -> bl` (argument setup), `addi -> mov`, `bl -> addi`, `lw -> addi` and `addi -> sw` (stack adjust beside saves; Zmm's `!` form covers some), `li -> bge` (Zbi covers it when enabled). Next candidates to build, each only after its own measurement: a call that sets up argument registers (`mov -> bl`), memory-operand ALU, block copy and fill, saturating arithmetic (DSP), atomic compare-and-swap (ARM, x86; needed for Linux), checked arithmetic that traps on overflow (MIPS, Lisp machines). Ideas from architectures that never reached wide use (tagged memory, capability pointers, register windows, belt-style operand queues) stay in `ARCH_SURVEY.md` until a workload shows a gain.
+
 ## Order of work
 
 1. **Software ecosystem** (the user's priority): ELF, linker, LLVM back end, musl, kernel port. Without it nothing above is usable.

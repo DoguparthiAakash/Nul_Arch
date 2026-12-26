@@ -24,7 +24,8 @@ static int __csel(int c, int a, int b) { return c ? a : b; }
 static int __min(int a, int b) { return a < b ? a : b; }
 static int __max(int a, int b) { return a > b ? a : b; }
 '''
-OPTS = {"O0": {}, "O1": {"hwloops": True, "strength": True, "indexed": True, "bimm": True, "invert": True}, "O1-noloop": {"strength": True, "bimm": True, "invert": True}}
+OPTS = {"O0": {}, "O1": {"hwloops": True, "strength": True, "indexed": True, "bimm": True, "invert": True}, "O1-noloop": {"strength": True, "bimm": True, "invert": True},
+        "O0-zmm": {"zmm": True}, "O1-zmm": {"hwloops": True, "strength": True, "indexed": True, "bimm": True, "invert": True, "zmm": True}}
 
 def node_compile(progs):
     js = r'''

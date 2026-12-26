@@ -51,6 +51,10 @@ The energy figure comes from the project's own instruction-class model (a moved 
 | Reserved encodings and page-fault atomicity | `tools/test_zmm.py` |
 | Synthesis, area, timing, power | **not done** |
 
+## Compiler use (option `zmm`, off by default)
+
+With `opt.zmm` (command line `--zmm`), NULCC puts the saved registers at the bottom of each frame and saves a run of two or more consecutive saved registers with one `stm sp, ...` and restores them with one `ldm sp, ...`. On the 12 example programs at the full optimization level: instructions executed 55,191 to 50,879 (-7.8%), code 650 to 636 words (-2%), cycles unchanged (a two-register move still takes two cycles). Output is identical on all 12, and `tools/test_nulcc.py` checks the Zmm builds against the host gcc and on the RTL (160 images, 0 mismatches). The gain is small because these programs save only one to three registers per call; the big win is in hand-written code that saves the whole register file, like the kernel.
+
 ## Not done
 
-Compiler use (NULCC does not emit `pushm`/`popm` in prologues yet), a write-back variant with an offset, descending or strided forms, interrupt restart inside the instruction, and a second memory port. Each would need its own measurement first.
+A write-back variant with an offset, descending or strided forms, interrupt restart inside the instruction, and a second memory port. Each would need its own measurement first.

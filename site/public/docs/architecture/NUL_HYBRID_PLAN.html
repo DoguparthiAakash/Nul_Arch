@@ -181,6 +181,8 @@
 </tbody>
 </table></div>
 <p>Costs to watch, from the architectures that went this way: multi-step instructions complicate interrupts (a trap must be able to stop in the middle and restart), they make the pipeline harder, and each one adds work to the compiler and the ABI. Interrupt restart rules go in <code>NUL_PRIV.md</code> before the first one is built.</p>
+<h2 id="candidate-queue-ranked-by-what-the-measurements-say">Candidate queue, ranked by what the measurements say</h2>
+<p><code>node tools/mine_pairs.js</code> counts which instruction follows which in compiled programs. Top pairs at the full optimization level: <code>sw -&gt; sw</code> and <code>lw -&gt; lw</code> (7.3% each; register saves, now Zmm), <code>mov -&gt; bl</code> (argument setup), <code>addi -&gt; mov</code>, <code>bl -&gt; addi</code>, <code>lw -&gt; addi</code> and <code>addi -&gt; sw</code> (stack adjust beside saves; Zmm's <code>!</code> form covers some), <code>li -&gt; bge</code> (Zbi covers it when enabled). Next candidates to build, each only after its own measurement: a call that sets up argument registers (<code>mov -&gt; bl</code>), memory-operand ALU, block copy and fill, saturating arithmetic (DSP), atomic compare-and-swap (ARM, x86; needed for Linux), checked arithmetic that traps on overflow (MIPS, Lisp machines). Ideas from architectures that never reached wide use (tagged memory, capability pointers, register windows, belt-style operand queues) stay in <code>ARCH_SURVEY.md</code> until a workload shows a gain.</p>
 <h2 id="order-of-work">Order of work</h2>
 <ol>
 <li><strong>Software ecosystem</strong> (the user's priority): ELF, linker, LLVM back end, musl, kernel port. Without it nothing above is usable.</li>
