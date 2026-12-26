@@ -266,3 +266,9 @@ Fabricated, Measured. Nothing here is Fabricated or Measured.
 - New extension Za (opcode 0x1D): `cas`, `amoadd`, `amoswap`. 83 instructions now. Simulators, assembler, NUL-N1 RTL, ISA reference; spec `NUL_ZA.md`. Removes the main ISA blocker for a multi-core Linux port.
 - Checks: `tools/test_za.py` (two-hart interleavings, spin lock exact, unlocked control fails), JS vs Python, RTL co-simulation, two mutants caught.
 - Not done: LR/SC, memory-ordering rules, cache interaction in the coherence model, compiler builtins.
+
+## 2026-12-26 Object files and linker
+
+- Assembler object mode (`.global`, `.extern`, relocations HI16/LO16/CALL26/ABS32), ELF32 `ET_REL` objects, linker `tools/nuld.py` (symbol resolution, relocation, error reporting, map). Spec `NUL_OBJECT.md`.
+- `tools/test_nuld.py`: a two-file program linked from objects gives the same results as the same source assembled as one file; `readelf` reads the objects; undefined, duplicate and missing-entry errors reported.
+- Not done: archives, `.rodata`/`.bss`, shared objects, compiler output as objects, LLVM back end.

@@ -289,6 +289,12 @@ Fabricated, Measured. Nothing here is Fabricated or Measured.</p>
 <li>New extension Za (opcode 0x1D): <code>cas</code>, <code>amoadd</code>, <code>amoswap</code>. 83 instructions now. Simulators, assembler, NUL-N1 RTL, ISA reference; spec <code>NUL_ZA.md</code>. Removes the main ISA blocker for a multi-core Linux port.</li>
 <li>Checks: <code>tools/test_za.py</code> (two-hart interleavings, spin lock exact, unlocked control fails), JS vs Python, RTL co-simulation, two mutants caught.</li>
 <li>Not done: LR/SC, memory-ordering rules, cache interaction in the coherence model, compiler builtins.</li>
+</ul>
+<h2 id="2026-12-26-object-files-and-linker">2026-12-26 Object files and linker</h2>
+<ul>
+<li>Assembler object mode (<code>.global</code>, <code>.extern</code>, relocations HI16/LO16/CALL26/ABS32), ELF32 <code>ET_REL</code> objects, linker <code>tools/nuld.py</code> (symbol resolution, relocation, error reporting, map). Spec <code>NUL_OBJECT.md</code>.</li>
+<li><code>tools/test_nuld.py</code>: a two-file program linked from objects gives the same results as the same source assembled as one file; <code>readelf</code> reads the objects; undefined, duplicate and missing-entry errors reported.</li>
+<li>Not done: archives, <code>.rodata</code>/<code>.bss</code>, shared objects, compiler output as objects, LLVM back end.</li>
 </ul></div></section>
 <footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../verification.html">verification page</a>.</div>
 <div><a href="../verification.html">Verification</a><br><a href="../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

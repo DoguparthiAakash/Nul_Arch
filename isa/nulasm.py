@@ -91,6 +91,19 @@ def strip_comment(line):
 
 
 # ----------------------------------------------------------------------------- assembler
+_OBJ = None        # set while assembling a relocatable object (see assemble_object): dict(names=set of label/extern names)
+_SYMEXPR = re.compile(r"^#?\s*([A-Za-z_.][\w.]*)\s*(?:([+-])\s*(\w+))?\s*$")
+
+
+def relsym(expr):
+    """In object mode: (name, addend) if expr is `label` or `label+const` for a label or extern symbol, else None."""
+    if _OBJ is None: return None
+    m = _SYMEXPR.match(expr)
+    if not m or m[1] not in _OBJ["names"]: return None
+    add = int(m[3], 0) if m[3] else 0
+    return m[1], (-add if m[2] == "-" else add)
+
+
 class Program:
     """Result of assembly."""
     def __init__(self):
@@ -138,6 +151,19 @@ def assemble_source(text, filename="<input>", optimize=False, base=None, data_ba
     """base: address the code will be loaded at (only matters for `lal`); data_base: where .data will be (default: the standard window)."""
     base = N.BASE if base is None else base; DATA_BASE = N.DATA_BASE if data_base is None else data_base
     pre = preprocess(text, filename)
+    if _OBJ is not None:
+        data_base = 0                                                                     # data labels are offsets inside the object's .data
+        sec, tl = "text", set()
+        for f, n, t, raw in pre:                                                          # names that need relocations: every label plus .extern names
+            while True:
+                m = re.match(r"([A-Za-z_.][\w.]*):\s*(.*)$", t)
+                if not m: break
+                _OBJ["names"].add(m[1]); (tl.add(m[1]) if sec == "text" else None); t = m[2]
+            d = re.match(r"\.(\w+)\s*(.*)$", t)
+            if d and d[1].lower() in ("text", "data"): sec = d[1].lower()
+            if d and d[1].lower() in ("global", "globl"): _OBJ["globals"] |= set(split_ops(d[2]))
+            if d and d[1].lower() == "extern": _OBJ["externs"] |= set(split_ops(d[2])); _OBJ["names"] |= set(split_ops(d[2]))
+        _OBJ["textlabels"] = tl
     syms, section, data, dlabels = {"DATA_BASE": DATA_BASE, "STACK_TOP": 0x80030000, **{"csr_" + k: v for k, v in N.CSR.items()}, **N.CSR}, "text", bytearray(), {}
     out_lines, line_info = [], []           # core assembler text lines and (file, line, src) for each
     dsyms = {}
@@ -174,11 +200,13 @@ def assemble_source(text, filename="<input>", optimize=False, base=None, data_ba
         dn, rest = d[1].lower(), d[2]
         if dn == "text": section = "text"
         elif dn == "data": section = "data"
-        elif dn in ("equ", "set"): continue
+        elif dn in ("equ", "set", "global", "globl", "extern"): continue
         elif section == "data":
             if dn in ("word", "half", "byte"):
                 sz = {"word": 4, "half": 2, "byte": 1}[dn]
                 for e in split_ops(rest):
+                    if dn == "word" and relsym(e):
+                        nm, add = relsym(e); _OBJ["relocs"].append(("data", len(data), "ABS32", nm, add)); data += bytes(4); continue
                     v = val(e, f, n, raw, dsyms)
                     data += (v & ((1 << 8 * sz) - 1)).to_bytes(sz, "little")
             elif dn == "space": data += bytes(val(rest, f, n, raw))
@@ -231,7 +259,13 @@ def assemble_source(text, filename="<input>", optimize=False, base=None, data_ba
     src_of, k = [], 0
     for it in items: src_of.append(line_info[it["ln"] - 1])
     pr = Program(); pr.items, pr.labels, pr.data, pr.src_of = items, labels, bytes(data), src_of
-    pr.syms = {**syms, **dsyms}
+    pr.syms = {**syms, **dsyms}; pr.obj = _OBJ
+    if _OBJ is not None:
+        own = set(pr.labels)
+        for i, it in enumerate(pr.items):
+            if "target" in it and it["target"] in _OBJ["externs"] and it["target"] not in own:
+                if N.ISA[it["mn"]][0] != "J": raise AsmError(f"only b and bl (call) may target the external symbol {it['target']!r}", *pr.src_of[i])
+                _OBJ["relocs"].append(("text", i, "CALL26", it["target"], 0)); pr.labels = {**pr.labels, it["target"]: i}      # offset 0 until linked
     for i, it in enumerate(pr.items):
         if "target" in it and it["target"] not in pr.labels:
             raise AsmError(f"undefined label {it['target']!r}", *pr.src_of[i])
@@ -239,6 +273,9 @@ def assemble_source(text, filename="<input>", optimize=False, base=None, data_ba
     if optimize: optimize_program(pr)
     check_loops(pr)
     for it in pr.items:
+        if "lab" in it and it["lab"].startswith(("rhi:", "rlo:")):
+            kind, _, ref = it["lab"].partition(":"); m = re.match(r"(.+?)([+-]\d+)$", ref)
+            _OBJ["relocs"].append(("text", pr.items.index(it), "HI16" if kind == "rhi" else "LO16", m[1], int(m[2]))); it["imm"] = 0; continue
         if "lab" in it:
             kind, _, name = it["lab"].partition(":")
             if name not in pr.labels: raise AsmError(f"undefined label {name!r}", *pr.src_of[pr.items.index(it)])
@@ -286,6 +323,8 @@ def lower(mn, ops, emit, f, n, raw, ev):
     E = lambda *a: emit(f, n, raw, *a)
 
     def imm(e): return ev(e)
+    if mn in ("li", "la", "lal") and relsym(ops[1]):      # object mode: always two words, patched by the linker (HI16/LO16)
+        nm, add = relsym(ops[1]); E("movhi", R(ops[0]), f"@rhi:{nm}{add:+d}"); return E("ori", R(ops[0]), R(ops[0]), f"@rlo:{nm}{add:+d}")
     if mn in ("li", "la"):
         v = imm(ops[1]) & 0xFFFFFFFF; sv = v - (1 << 32) if v >> 31 else v
         if -32768 <= sv < 32768: E("addi", R(ops[0]), "r0", str(sv))
@@ -574,6 +613,20 @@ def listing(pr):
 def assemble(text, filename="<input>", optimize=False, base=None, data_base=None):
     """-> Program"""
     return assemble_source(text, filename, optimize, base, data_base)
+
+
+def assemble_object(text, filename="<input>"):
+    """Assemble one file into a relocatable object (no optimizer). References to labels and .extern names in li/la/lal, bl/b (extern only)
+    and .word are left as relocations; all other expressions must be constants. See docs/architecture/NUL_OBJECT.md."""
+    global _OBJ
+    _OBJ = dict(names=set(), globals=set(), externs=set(), relocs=[])
+    try:
+        pr = assemble_source(text, filename, False, 0, 0)
+        undefined = _OBJ["externs"] & set(pr.labels) - {r[3] for r in _OBJ["relocs"]}
+        pr.obj = _OBJ; pr.obj["textlabels"] = {k: 4 * v for k, v in pr.labels.items() if k in _OBJ["textlabels"]}
+        pr.obj["datalabels"] = {k: v for k, v in pr.syms.items() if k in _OBJ["names"] and k not in pr.obj["textlabels"] and k not in _OBJ["externs"]}
+        return pr
+    finally: _OBJ = None
 
 
 def main(argv=None):

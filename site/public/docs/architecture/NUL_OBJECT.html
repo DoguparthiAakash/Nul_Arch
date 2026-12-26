@@ -1,0 +1,83 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NUL object files and the linker: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../../favicon.ico" sizes="any"><link rel="icon" href="../../favicon-32.png" type="image/png" sizes="32x32"><link rel="icon" href="../../icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../../index.html">Overview</a><a href="../../how-it-works.html">How it works</a><a href="../../architecture.html">Architecture</a><a href="../../soc.html">SoC</a><a href="../../deep-dives.html">Deep dives</a><a href="../../isa.html">ISA</a><a href="../../assembler.html">Assembler</a><a href="../../compiler.html">Compiler</a><a href="../../simulator.html">Simulator</a><a href="../../chip.html">Chip</a><a href="../../quantum.html">Quantum</a><a href="../../os.html">OS</a><a href="../../nulos.html">NUL-OS</a><a href="../../resilience.html">Resilience</a><a href="../../silicon.html">Silicon</a><a href="../../materials.html">Materials</a><a href="../../research.html">Research</a><a href="../../reference.html">Reference</a><a href="../../docs/index.html" aria-current=page>Docs</a><a href="../../contribute.html">Contribute</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../../docs/index.html">All documents</a></p><h1 id="nul-object-files-and-the-linker">NUL object files and the linker</h1>
+<p>Status: <strong>Implemented</strong> (<code>isa/nulasm.py</code> object mode, <code>tools/nuld.py</code>, tested by <code>tools/test_nuld.py</code>). Machine number <code>0x4E55</code> is private until one is assigned. This is the base the LLVM/GNU back ends will target: they emit the same ELF relocatable objects.</p>
+<h2 id="workflow">Workflow</h2>
+<pre><code>python3 tools/nuld.py -c main.nul -o main.o          assemble to a relocatable object
+python3 tools/nuld.py -c lib.nul  -o lib.o
+python3 tools/nuld.py main.o lib.o -o prog.elf --map   link; run with: python3 tools/nulelf.py --run prog.elf
+</code></pre>
+<p>Source directives: <code>.global name</code> exports a symbol, <code>.extern name</code> imports one. Code is laid out from <code>0x80000000</code> and data from <code>0x80010000</code>, object after object, data aligned to 4 bytes. The entry symbol is <code>main</code> (option <code>-e</code>).</p>
+<h2 id="what-may-refer-to-another-object">What may refer to another object</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Form</th>
+<th>Relocation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>li/la/lal rd, sym</code> or <code>sym+const</code> (label or extern, always two words in object mode)</td>
+<td><code>HI16</code> on the <code>movhi</code>, <code>LO16</code> on the <code>ori</code></td>
+</tr>
+<tr>
+<td><code>bl sym</code> / <code>b sym</code> / <code>call sym</code> to an extern</td>
+<td><code>CALL26</code></td>
+</tr>
+<tr>
+<td><code>.word sym</code> or <code>sym+const</code> in <code>.data</code></td>
+<td><code>ABS32</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Everything else must be a constant expression. Conditional branches cannot target an extern (their range is 16 bits or less); branches to labels in the same file are resolved when assembling, since text is concatenated without reordering. The optimizer is off in object mode so relocation positions stay valid.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Value</th>
+<th>Patched</th>
+<th>Formula (S symbol, A addend, P patched address)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ABS32</td>
+<td>1</td>
+<td>data word</td>
+<td>S + A</td>
+</tr>
+<tr>
+<td>HI16</td>
+<td>2</td>
+<td>low 16 bits of the word</td>
+<td>(S + A) &gt;&gt; 16</td>
+</tr>
+<tr>
+<td>LO16</td>
+<td>3</td>
+<td>low 16 bits of the word</td>
+<td>(S + A) &amp; 0xFFFF</td>
+</tr>
+<tr>
+<td>CALL26</td>
+<td>4</td>
+<td>low 26 bits</td>
+<td>(S + A - P) / 4, signed, range checked</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="object-layout">Object layout</h2>
+<p>ELF32, <code>ET_REL</code>, sections <code>.text</code>, <code>.data</code>, <code>.symtab</code> (locals first), <code>.strtab</code>, <code>.shstrtab</code>, <code>.rel.text</code>, <code>.rel.data</code>. Relocations use <code>SHT_REL</code>: the addend is stored in the place being patched (data word, or the 16-bit field of the <code>ori</code>; a HI16 reads the addend from the LO16 word that follows it). <code>readelf -h -r -s</code> reads the objects.</p>
+<h2 id="linker-errors">Linker errors</h2>
+<p>Reported with a message, never silently resolved: undefined symbol, duplicate global definition, missing entry symbol, call out of range.</p>
+<h2 id="not-done">Not done</h2>
+<p>Archives (<code>.a</code>), sections other than text and data (<code>.rodata</code>, <code>.bss</code>, <code>.init_array</code>), shared objects and PIC, linker scripts, garbage collection of unused sections, debug info, relocations for 16-bit branch targets across objects, PC-relative <code>la</code>, and generated code from a C compiler. NULCC still emits assembly for the single-file path.</p>
+<p>Why this order: the linker is what lets musl, a kernel and applications be built separately. The back end that produces these objects is the next step.</p></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../verification.html">verification page</a>.</div>
+<div><a href="../../verification.html">Verification</a><br><a href="../../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>
