@@ -85,12 +85,13 @@
     function accept(v) { if (isOp(v) || isKw(v)) { p++; return true; } return false; }
     function ident() { var t = peek(); if (t.t !== "id") err("expected a name but found '" + t.v + "'"); p++; return t; }
     var isTypeStart = function () { var t = peek(); return t.t === "kw" && ["int", "unsigned", "signed", "short", "char", "void", "const", "static", "extern", "volatile", "register"].indexOf(t.v) >= 0; };
+    var sc = { ext: false, stat: false };                 // storage class seen by the last baseType() (used for object files)
     function baseType() {
       var uns = false, sgn = false, base = null, seen = false;
       for (;;) {
         var t = peek(); if (t.t !== "kw") break;
         if (t.v === "unsigned") { uns = true; seen = true; } else if (t.v === "signed") { sgn = true; seen = true; }
-        else if (["const", "static", "extern", "volatile", "register"].indexOf(t.v) >= 0) { /* qualifiers ignored */ }
+        else if (["const", "static", "extern", "volatile", "register"].indexOf(t.v) >= 0) { if (t.v === "extern") sc.ext = true; if (t.v === "static") sc.stat = true; }
         else if (t.v === "int" || t.v === "short" || t.v === "char" || t.v === "void") { if (base && !(base === "short" && t.v === "int")) err("two types in a declaration"); if (!base || t.v !== "int") base = t.v; seen = true; }
         else break;
         p++;
@@ -212,19 +213,19 @@
     function program() {
       var items = [];
       while (peek().t !== "eof") {
-        var bt = baseType(), d = declarator(bt);
+        sc.ext = false; sc.stat = false; var bt = baseType(), ext = sc.ext, stat = sc.stat, d = declarator(bt);
         if (isOp("(")) {                                  // function
           p++; var params = [];
           if (isKw("void") && isOp(")", 1)) p++;
-          else if (!isOp(")")) do { var pt = baseType(); var pd; if (isOp(",") || isOp(")")) pd = { name: "_", type: pt }; else pd = declarator(pt); if (pd.type.k === "arr") pd.type = ptrTo(pd.type.to); params.push(pd); } while (accept(","));
+          else if (!isOp(")")) do { var pt = baseType(); var pd, ks = 0; while (isOp("*", ks) || (toks[p + ks] && toks[p + ks].t === "kw" && toks[p + ks].v === "const")) ks++; if (isOp(",", ks) || isOp(")", ks)) { while (ks-- > 0) { if (accept("*")) pt = ptrTo(pt); else p++; } pd = { name: "_", type: pt }; } else pd = declarator(pt); if (pd.type.k === "arr") pd.type = ptrTo(pd.type.to); params.push(pd); } while (accept(","));
           eat(")");
-          var f = { n: "func", name: d.name, ret: d.type, params: params, body: null, line: d.tok.line, col: d.tok.col };
+          var f = { n: "func", name: d.name, ret: d.type, params: params, body: null, stat: stat, line: d.tok.line, col: d.tok.col };
           if (isOp("{")) f.body = block(); else eat(";");
           items.push(f);
         } else {
-          var decls = [d];
+          var decls = [d]; d.ext = ext; d.stat = stat;
           if (accept("=")) d.init = initializer();
-          while (accept(",")) { var d2 = declarator(bt); if (accept("=")) d2.init = initializer(); decls.push(d2); }
+          while (accept(",")) { var d2 = declarator(bt); d2.ext = ext; d2.stat = stat; if (accept("=")) d2.init = initializer(); decls.push(d2); }
           eat(";"); items.push({ n: "gdecl", decls: decls, line: d.tok.line, col: d.tok.col });
         }
       }
@@ -336,11 +337,11 @@
         if (!prev || it.body) funcs[it.name] = it;
         if (it.params.length > 4) fail("functions take at most 4 arguments in this compiler (a0 to a3)", it);
       } else it.decls.forEach(function (d) {
-        if (globals[d.name]) fail("'" + d.name + "' declared twice", d.tok);
+        if (globals[d.name]) { if (d.ext || (globals[d.name].ext && !d.ext)) { if (!d.ext) { globals[d.name].ext = false; globals[d.name].init = d.init; globals[d.name].stat = d.stat; } return; } fail("'" + d.name + "' declared twice", d.tok); }
         var ty = finalType(d.type);
         if (ty.k === "arr" && ty.n === null && d.init) { ty.n = d.init.n === "list" ? d.init.items.length : d.init.n === "str" ? d.init.v.length + 1 : 0; ty.sz = ty.n * ty.to.sz; }
         if (ty.k === "void") fail("variable of type void", d.tok);
-        globals[d.name] = { name: d.name, type: ty, init: d.init, tok: d.tok };
+        globals[d.name] = { name: d.name, type: ty, init: d.init, tok: d.tok, ext: !!d.ext && !d.init, stat: !!d.stat };
       });
     });
 
@@ -831,8 +832,8 @@
     }
     var fns = [];
     ast.items.forEach(function (it) { if (it.n === "func" && it.body) fns.push(genFunction(it)); });
-    if (!funcs.main || !funcs.main.body) throw CErr("the program has no main() function", 1, 1);
-    return { fns: fns, globals: globals, strings: strings };
+    if (!opt.obj && (!funcs.main || !funcs.main.body)) throw CErr("the program has no main() function", 1, 1);
+    return { fns: fns, globals: globals, strings: strings, funcs: funcs };
   }
 
   /* ================================================================ IR text */
@@ -931,8 +932,15 @@
     var P = function (t, c, k) { lines.push({ t: t, c: c || 0, k: k || "ins" }); };
     P("; generated by NULCC", 0, "comment");
     P(".text", 0, "dir");
-    P("_start:", 0, "label");
-    if (opt.pkg) { P("    addi sp, sp, -8", 0, "ins"); P("    sw   lr, [sp, 0]", 0, "ins"); P("    bl   main", 0, "ins"); P("    lw   lr, [sp, 0]", 0, "ins"); P("    addi sp, sp, 8", 0, "ins"); P("    ret", 0, "ins"); }     // a package returns to its caller (the shell)
+    if (opt.obj) {                                                  // relocatable object: no start-up code (crt0 provides _start); say what is exported and imported
+      var ex = [], gl = [];
+      Object.keys(mod.funcs).forEach(function (n) { var f = mod.funcs[n]; if (!f.body) ex.push(n); else if (!f.stat) gl.push(n); });
+      Object.keys(mod.globals).forEach(function (n) { var g = mod.globals[n]; if (g.ext) ex.push(n); else if (!g.stat) gl.push(n); });
+      if (gl.length) P(".global " + gl.join(", "), 0, "dir");
+      if (ex.length) P(".extern " + ex.join(", "), 0, "dir");
+    } else P("_start:", 0, "label");
+    if (opt.obj) { /* nothing */ }
+    else if (opt.pkg) { P("    addi sp, sp, -8", 0, "ins"); P("    sw   lr, [sp, 0]", 0, "ins"); P("    bl   main", 0, "ins"); P("    lw   lr, [sp, 0]", 0, "ins"); P("    addi sp, sp, 8", 0, "ins"); P("    ret", 0, "ins"); }     // a package returns to its caller (the shell)
     else { P("    li   sp, 0x80030000", 0, "ins"); P("    li   r28, 0x80038000   ; console pointer: print() stores here", 0, "ins"); P("    bl   main", 0, "ins"); P("    hlt", 0, "ins"); }
     var stats = { spills: 0, fns: {} };
     mod.fns.forEach(function (f) {
@@ -1058,6 +1066,7 @@
     var dataLines = [];
     Object.keys(mod.globals).forEach(function (nm) {
       var g = mod.globals[nm], t = g.type, init = g.init;
+      if (g.ext) return;                                  // defined in another file
       var dir = function (sz) { return sz === 4 ? ".word" : sz === 2 ? ".half" : ".byte"; };
       var cv = function (e) { var c = constEval0(e); if (c === null) throw CErr("initializer of '" + nm + "' must be a constant", e.line, e.col); return c; };
       dataLines.push({ t: "    .align 2", c: 0 });

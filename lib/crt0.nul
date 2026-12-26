@@ -1,0 +1,9 @@
+; NUL start-up file: sets the stack and the console pointer, calls main, halts.
+; Linked first by tools/nucc.py. print() in NULCC stores to [r28], so r28 points at the console buffer.
+.extern main
+.global _start
+_start:
+    li   sp, 0x80030000
+    li   r28, 0x80038000
+    bl   main
+    hlt

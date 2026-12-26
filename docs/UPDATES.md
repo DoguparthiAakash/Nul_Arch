@@ -272,3 +272,9 @@ Fabricated, Measured. Nothing here is Fabricated or Measured.
 - Assembler object mode (`.global`, `.extern`, relocations HI16/LO16/CALL26/ABS32), ELF32 `ET_REL` objects, linker `tools/nuld.py` (symbol resolution, relocation, error reporting, map). Spec `NUL_OBJECT.md`.
 - `tools/test_nuld.py`: a two-file program linked from objects gives the same results as the same source assembled as one file; `readelf` reads the objects; undefined, duplicate and missing-entry errors reported.
 - Not done: archives, `.rodata`/`.bss`, shared objects, compiler output as objects, LLVM back end.
+
+## 2026-12-26 Separate compilation of C
+
+- NULCC `--obj` (extern and static handled, no start-up code, no main required), unnamed pointer parameters in prototypes, `lib/crt0.nul`, `lib/libnul.c`, driver `tools/nucc.py`.
+- `tools/test_nucc.py`: two C files plus the library, three optimization settings, output identical to host gcc; link errors reported.
+- Not done: `.rodata`/`.bss`, structs, archives, LLVM back end.

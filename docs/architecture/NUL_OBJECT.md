@@ -37,8 +37,18 @@ ELF32, `ET_REL`, sections `.text`, `.data`, `.symtab` (locals first), `.strtab`,
 
 Reported with a message, never silently resolved: undefined symbol, duplicate global definition, missing entry symbol, call out of range.
 
+## C programs in several files
+
+```
+python3 tools/nucc.py main.c util.c -o prog.elf       NULCC -> objects -> link with lib/crt0.nul and lib/libnul.c
+python3 tools/nucc.py -c util.c -o util.o              one object (NULCC `--obj`)
+python3 tools/nulelf.py --run prog.elf
+```
+
+In object mode NULCC emits no start-up code and writes `.global` for every non-`static` function and variable and `.extern` for prototypes and `extern` variables. `lib/crt0.nul` supplies `_start` (stack, console pointer, `bl main`, `hlt`). `lib/libnul.c` is a small library (strlen, strcmp, strncmp, strcpy, memcpy, memset, memcmp, abs, atoi) written for the integer subset NULCC supports; it is not a libc. Library calls need prototypes in the caller, as in C. `tools/test_nucc.py` builds a two-file program plus the library at three optimization settings and compares its output with the same files built by the host gcc: identical.
+
 ## Not done
 
-Archives (`.a`), sections other than text and data (`.rodata`, `.bss`, `.init_array`), shared objects and PIC, linker scripts, garbage collection of unused sections, debug info, relocations for 16-bit branch targets across objects, PC-relative `la`, and generated code from a C compiler. NULCC still emits assembly for the single-file path.
+Archives (`.a`), sections other than text and data (`.rodata`, `.bss`, `.init_array`), shared objects and PIC, linker scripts, garbage collection of unused sections, debug info, relocations for 16-bit branch targets across objects, PC-relative `la`, and `.rodata`/`.bss` for compiler output (zero-filled arrays currently occupy file space). Structs, floating point and more than four arguments are still outside NULCC.
 
 Why this order: the linker is what lets musl, a kernel and applications be built separately. The back end that produces these objects is the next step.

@@ -40,6 +40,7 @@ jobs:
           python3 tools/test_zp.py
           python3 tools/test_za.py
           python3 tools/test_nuld.py
+          python3 tools/test_nucc.py
           python3 tools/nulsoc.py
           python3 tools/nulcoh.py
       - name: NUL-OS (shell, packages, both simulators agree)
