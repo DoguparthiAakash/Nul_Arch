@@ -307,6 +307,17 @@ Fabricated, Measured. Nothing here is Fabricated or Measured.</p>
 <li>Object mode has <code>.rodata</code> (placed after the code, inside the code segment) and <code>.bss</code> (zero-filled, no file space; ELF memsz &gt; filesz). Assembler, objects, linker, loader and NULCC (strings and <code>const</code> data to .rodata, uninitialized globals to .bss) updated.</li>
 <li>Tests: <code>.rodata</code>/<code>.bss</code> across two objects with relocations into both, initialized data in <code>.bss</code> rejected, a C program with a 200-int <code>.bss</code> array matches host gcc, readelf sees NOBITS.</li>
 <li>Not done: separate read-only (non-executable) segment, symbols of .rodata in the executable's symbol table, structs, archives, LLVM back end.</li>
+</ul>
+<h2 id="2026-12-26-chip-release-bundle">2026-12-26 Chip release bundle</h2>
+<ul>
+<li><code>release-chip.yml</code> now verifies Zmm, Zp, Za, linker, C driver, NXS-2 and coherence tests before releasing, and bundles the toolchain (<code>nuld</code>, <code>nucc</code>, ELF tools, <code>lib/</code>) and the extension specs next to the RTL. Manifest states 83 instructions; no synthesis numbers exist.</li>
+</ul>
+<h2 id="2026-12-27-structs-in-nulcc">2026-12-27 Structs in NULCC</h2>
+<ul>
+<li><code>struct</code> definitions and uses: members with natural alignment and size rounding, nesting, arrays of structs and arrays inside structs, <code>.</code> and <code>-&gt;</code>, <code>&amp;</code> of members, <code>sizeof</code>, self-referential pointers, global initializers with braces (nested, padded), uninitialized structs in .bss, <code>const</code> initialized ones in .rodata.</li>
+<li>Rejected with a message: copying or passing a struct by value, unknown members, <code>-&gt;</code> on a non-pointer, <code>.</code> on a pointer, incomplete types, redefinition, duplicate members.</li>
+<li><code>tools/test_structs.py</code>: five programs at three optimization settings match host gcc exactly; a two-file struct program; seven rejection cases. All earlier compiler, linker and OS tests still pass.</li>
+<li>Not done: struct copy/by-value, unions, bit-fields, typedef, enums, function pointers, 64-bit integers, more than four arguments.</li>
 </ul></div></section>
 <footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../verification.html">verification page</a>.</div>
 <div><a href="../verification.html">Verification</a><br><a href="../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

@@ -33,8 +33,8 @@
 <tr>
 <td>3</td>
 <td>Toolchain that Linux can be built with: a GCC or LLVM back end, assembler, linker</td>
-<td>NULCC compiles a C subset (no structs, no function pointers); NULASM assembles</td>
-<td>Back end for NUL-ISA. Linux needs full C (structs, function pointers, varargs, 64-bit integer arithmetic)</td>
+<td>NULCC compiles a C subset (structs by pointer, no struct copy, no function pointers); NULASM assembles</td>
+<td>Back end for NUL-ISA. Linux needs full C (struct copy and unions, function pointers, varargs, 64-bit integer arithmetic)</td>
 </tr>
 <tr>
 <td>4</td>
@@ -50,7 +50,7 @@
 <li><strong>M1 (done): NUL-PRIV level 1</strong> (<code>NUL_PRIV.md</code>, Implemented and co-simulated). Registers <code>status, cause, epc, tvec, scratch, time, timecmp</code>. Instructions <code>syscall</code>, <code>eret</code>, <code>csrr</code>, <code>csrw</code>. Timer interrupt. Done when a C program with a timer handler runs identically in both simulators and on the RTL.</li>
 <li><strong>M2: tiny kernel.</strong> Two user tasks, round-robin scheduler, system calls for print and yield. Browser page shows per-task CPU share and context-switch counts.</li>
 <li><strong>M3 (partly done): NUL-PRIV level 2.</strong> Paging is implemented in the simulators (<code>NUL_PRIV.md</code>); still missing: RTL walker and TLB, and atomic compare-and-swap. Paging and TLB, page-fault trap, <code>sfence</code>-style flush, atomic read-modify-write instructions.</li>
-<li><strong>M4: toolchain.</strong> Decide between LLVM and GCC. Needs a 64-bit integer lowering, structs, function pointers.</li>
+<li><strong>M4: toolchain.</strong> Decide between LLVM and GCC. Needs a 64-bit integer lowering, struct copy, unions, bit-fields, typedef, function pointers.</li>
 <li><strong>M5: Linux.</strong> <code>nommu</code> build first (smaller, no paging needed), then with MMU. A browser page boots it on the JS NUL core.</li>
 </ul>
 <h2 id="honest-sizing">Honest sizing</h2>

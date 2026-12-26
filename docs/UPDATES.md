@@ -288,3 +288,10 @@ Fabricated, Measured. Nothing here is Fabricated or Measured.
 ## 2026-12-26 Chip release bundle
 
 - `release-chip.yml` now verifies Zmm, Zp, Za, linker, C driver, NXS-2 and coherence tests before releasing, and bundles the toolchain (`nuld`, `nucc`, ELF tools, `lib/`) and the extension specs next to the RTL. Manifest states 83 instructions; no synthesis numbers exist.
+
+## 2026-12-27 Structs in NULCC
+
+- `struct` definitions and uses: members with natural alignment and size rounding, nesting, arrays of structs and arrays inside structs, `.` and `->`, `&` of members, `sizeof`, self-referential pointers, global initializers with braces (nested, padded), uninitialized structs in .bss, `const` initialized ones in .rodata.
+- Rejected with a message: copying or passing a struct by value, unknown members, `->` on a non-pointer, `.` on a pointer, incomplete types, redefinition, duplicate members.
+- `tools/test_structs.py`: five programs at three optimization settings match host gcc exactly; a two-file struct program; seven rejection cases. All earlier compiler, linker and OS tests still pass.
+- Not done: struct copy/by-value, unions, bit-fields, typedef, enums, function pointers, 64-bit integers, more than four arguments.

@@ -11,7 +11,7 @@
   function CErr(msg, line, col) { var e = new Error(msg); e.cline = line || 0; e.ccol = col || 0; e.isC = true; return e; }
 
   /* ================================================================ 1. lexer */
-  var KW = "int unsigned signed short char void if else while do for return break continue switch case default sizeof const static extern volatile register".split(" ");
+  var KW = "int unsigned signed short char void if else while do for return break continue switch case default sizeof const static extern volatile register struct".split(" ");
   var OPS = ["<<=", ">>=", "...", "++", "--", "<<", ">>", "<=", ">=", "==", "!=", "&&", "||", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "->",
     "+", "-", "*", "/", "%", "&", "|", "^", "~", "!", "<", ">", "=", "?", ":", ";", ",", "(", ")", "{", "}", "[", "]", ".", "#"];
   function lex(src) {
@@ -73,7 +73,7 @@
   var ptrTo = function (t) { return { k: "ptr", to: t, sz: 4, sg: false }; };
   var arrOf = function (t, n) { return { k: "arr", to: t, n: n, sz: t.sz * n, sg: false }; };
   var isInt = function (t) { return t.k === "int"; }, isPtr = function (t) { return t.k === "ptr" || t.k === "arr"; };
-  var tname = function (t) { return t.k === "int" ? (t.sg ? "" : "unsigned ") + (t.sz === 4 ? "int" : t.sz === 2 ? "short" : "char") : t.k === "void" ? "void" : t.k === "ptr" ? tname(t.to) + "*" : tname(t.to) + "[" + t.n + "]"; };
+  var tname = function (t) { return t.k === "int" ? (t.sg ? "" : "unsigned ") + (t.sz === 4 ? "int" : t.sz === 2 ? "short" : "char") : t.k === "void" ? "void" : t.k === "struct" ? "struct " + (t.tag || "") : t.k === "ptr" ? tname(t.to) + "*" : tname(t.to) + "[" + t.n + "]"; };
 
   function parse(toks) {
     var p = 0, structTags = {};
@@ -84,12 +84,13 @@
     function eat(v) { var t = peek(); if ((t.t === "op" || t.t === "kw") && t.v === v) { p++; return t; } err("expected '" + v + "' but found '" + t.v + "'"); }
     function accept(v) { if (isOp(v) || isKw(v)) { p++; return true; } return false; }
     function ident() { var t = peek(); if (t.t !== "id") err("expected a name but found '" + t.v + "'"); p++; return t; }
-    var isTypeStart = function () { var t = peek(); return t.t === "kw" && ["int", "unsigned", "signed", "short", "char", "void", "const", "static", "extern", "volatile", "register"].indexOf(t.v) >= 0; };
+    var isTypeStart = function () { var t = peek(); return t.t === "kw" && ["int", "unsigned", "signed", "short", "char", "void", "const", "static", "extern", "volatile", "register", "struct"].indexOf(t.v) >= 0; };
     var sc = { ext: false, stat: false, cst: false };                 // storage class seen by the last baseType() (used for object files)
     function baseType() {
-      var uns = false, sgn = false, base = null, seen = false;
+      var uns = false, sgn = false, base = null, seen = false, stype = null;
       for (;;) {
         var t = peek(); if (t.t !== "kw") break;
+        if (t.v === "struct") { if (seen) err("two types in a declaration"); p++; stype = structSpec(); seen = true; continue; }
         if (t.v === "unsigned") { uns = true; seen = true; } else if (t.v === "signed") { sgn = true; seen = true; }
         else if (["const", "static", "extern", "volatile", "register"].indexOf(t.v) >= 0) { if (t.v === "extern") sc.ext = true; if (t.v === "static") sc.stat = true; if (t.v === "const") sc.cst = true; }
         else if (t.v === "int" || t.v === "short" || t.v === "char" || t.v === "void") { if (base && !(base === "short" && t.v === "int")) err("two types in a declaration"); if (!base || t.v !== "int") base = t.v; seen = true; }
@@ -97,9 +98,27 @@
         p++;
       }
       if (!seen) err("expected a type");
+      if (stype) return stype;
       base = base || "int";
       if (base === "void") return T.void;
       return { int: uns ? T.uint : T.int, short: uns ? T.ushort : T.short, char: uns ? T.uchar : T.char }[base];
+    }
+    function structSpec() {                             // after the keyword: [tag] [{ fields }]
+      var tag = null, t0 = peek(); if (peek().t === "id") tag = ident().v;
+      var st = tag && structTags[tag];
+      if (!st) { st = { k: "struct", tag: tag, fields: null, sz: 0, sg: false, al: 1 }; if (tag) structTags[tag] = st; }
+      if (isOp("{")) {
+        if (st.fields) err("struct " + tag + " defined twice", t0);
+        p++; var fields = [];
+        while (!isOp("}")) {
+          if (peek().t === "eof") err("missing '}' in struct", t0);
+          var fbt = baseType();
+          do { var fd = declarator(fbt); fields.push({ name: fd.name, type: fd.type, tok: fd.tok }); } while (accept(","));
+          eat(";");
+        }
+        p++; st.fields = fields;
+      } else if (!tag) err("expected a struct tag or '{'", t0);
+      return st;
     }
     function declarator(bt) {                           // returns {name, type, params?}
       var t = bt; while (accept("*")) { while (isKw("const")) p++; t = ptrTo(t); }
@@ -129,7 +148,7 @@
           if (e.n !== "id") err("only named functions can be called", t); e = { n: "call", name: e.name, args: args, line: e.line, col: e.col };
         }
         else if (isOp("++") || isOp("--")) { p++; e = { n: "post", o: t.v, a: e, line: t.line, col: t.col }; }
-        else if (isOp(".") || isOp("->")) err("structs are not supported", t);
+        else if (isOp(".") || isOp("->")) { p++; var mn = ident(); e = { n: "member", a: e, name: mn.v, arrow: t.v === "->", line: t.line, col: t.col }; }
         else return e;
       }
     }
@@ -139,10 +158,10 @@
       if (isOp("-") || isOp("+") || isOp("!") || isOp("~") || isOp("*") || isOp("&")) { p++; return { n: "un", o: t.v, a: unary(), line: t.line, col: t.col }; }
       if (isKw("sizeof")) {
         p++;
-        if (isOp("(") && toks[p + 1].t === "kw" && ["int", "unsigned", "signed", "short", "char", "void", "const"].indexOf(toks[p + 1].v) >= 0) { p++; var ty = typeName(); eat(")"); return { n: "sizeoft", type: ty, line: t.line, col: t.col }; }
+        if (isOp("(") && toks[p + 1].t === "kw" && ["int", "unsigned", "signed", "short", "char", "void", "const", "struct"].indexOf(toks[p + 1].v) >= 0) { p++; var ty = typeName(); eat(")"); return { n: "sizeoft", type: ty, line: t.line, col: t.col }; }
         return { n: "sizeofe", a: unary(), line: t.line, col: t.col };
       }
-      if (isOp("(") && toks[p + 1].t === "kw" && ["int", "unsigned", "signed", "short", "char", "void", "const"].indexOf(toks[p + 1].v) >= 0) { p++; var ty2 = typeName(); eat(")"); return { n: "cast", type: ty2, a: unary(), line: t.line, col: t.col }; }
+      if (isOp("(") && toks[p + 1].t === "kw" && ["int", "unsigned", "signed", "short", "char", "void", "const", "struct"].indexOf(toks[p + 1].v) >= 0) { p++; var ty2 = typeName(); eat(")"); return { n: "cast", type: ty2, a: unary(), line: t.line, col: t.col }; }
       return postfix();
     }
     var PREC = [["||"], ["&&"], ["|"], ["^"], ["&"], ["==", "!="], ["<", ">", "<=", ">="], ["<<", ">>"], ["+", "-"], ["*", "/", "%"]];
@@ -213,7 +232,9 @@
     function program() {
       var items = [];
       while (peek().t !== "eof") {
-        sc.ext = false; sc.stat = false; sc.cst = false; var bt = baseType(), ext = sc.ext, stat = sc.stat, cst = sc.cst, d = declarator(bt);
+        sc.ext = false; sc.stat = false; sc.cst = false; var bt = baseType(), ext = sc.ext, stat = sc.stat, cst = sc.cst;
+        if (isOp(";")) { p++; continue; }                 // a struct definition on its own
+        var d = declarator(bt);
         if (isOp("(")) {                                  // function
           p++; var params = [];
           if (isKw("void") && isOp(")", 1)) p++;
@@ -251,6 +272,7 @@
         case "cond": w(ind, "Conditional ?:"); ex(e.c, ind + 1); ex(e.a, ind + 1); ex(e.b, ind + 1); break;
         case "call": w(ind, "Call " + e.name); e.args.forEach(function (a) { ex(a, ind + 1); }); break;
         case "index": w(ind, "Index []"); ex(e.a, ind + 1); ex(e.i, ind + 1); break;
+        case "member": w(ind, "Member " + (e.arrow ? "->" : ".") + e.name); ex(e.a, ind + 1); break;
         case "cast": w(ind, "Cast to " + tname(e.type)); ex(e.a, ind + 1); break;
         case "sizeoft": w(ind, "Sizeof " + tname(e.type)); break;
         case "sizeofe": w(ind, "Sizeof expression"); ex(e.a, ind + 1); break;
@@ -318,7 +340,22 @@
       return null;
     }
     function wrapTo(v, t) { if (t.sz === 4) return v | 0; var m = (1 << (8 * t.sz)) - 1, x = v & m; return t.sg && (x >> (8 * t.sz - 1)) ? x - (m + 1) : x; }
+    function alignOf(t) { return t.k === "arr" ? alignOf(t.to) : t.k === "struct" ? t.al : (t.sz || 1); }
+    function layoutStruct(t) {                            // field offsets: natural alignment, size rounded up to the largest alignment
+      if (t.done || t.busy) return t;
+      if (!t.fields) return t;                            // incomplete: usable only through pointers
+      t.busy = true; var off = 0, al = 1, seen = {};
+      t.fields.forEach(function (f) {
+        if (seen[f.name]) throw CErr("duplicate member '" + f.name + "'", f.tok && f.tok.line, f.tok && f.tok.col); seen[f.name] = true;
+        var ft = finalType(f.type);
+        if (ft.k === "struct" && !ft.fields) throw CErr("member '" + f.name + "' has an incomplete struct type", f.tok && f.tok.line, f.tok && f.tok.col);
+        if (ft.k === "void" || (ft.k === "arr" && ft.n === null)) throw CErr("member '" + f.name + "' needs a complete type", f.tok && f.tok.line, f.tok && f.tok.col);
+        var a = alignOf(ft); off = (off + a - 1) & ~(a - 1); f.type = ft; f.off = off; off += ft.sz; if (a > al) al = a;
+      });
+      t.al = al; t.sz = (off + al - 1) & ~(al - 1); t.busy = false; t.done = true; return t;
+    }
     function finalType(t) {                               // resolve array dimension expressions
+      if (t.k === "struct") return layoutStruct(t);
       if (t.k === "arr") {
         var el = finalType(t.to); var n = t.n;
         if (n === null) { if (t.nExpr) { var c = constEval(t.nExpr); if (!c || c.v < 0) throw CErr("array size must be a constant", t.line); n = c.v; } else n = null; }
@@ -353,7 +390,7 @@
       (function scan(n) {                                  // names whose address is taken must live in memory
         if (!n || typeof n !== "object") return;
         if (Array.isArray(n)) { n.forEach(scan); return; }
-        if (n.n === "un" && n.o === "&") { var q = n.a; while (q && (q.n === "index" || q.n === "un" && q.o === "*")) q = q.a; if (q && q.n === "id") addrTaken[q.name] = true; }
+        if (n.n === "un" && n.o === "&") { var q = n.a; while (q && (q.n === "index" || q.n === "member" && !q.arrow || q.n === "un" && q.o === "*")) q = q.a; if (q && q.n === "id") addrTaken[q.name] = true; }
         Object.keys(n).forEach(function (k) { if (k !== "type" && k !== "tok") scan(n[k]); });
       })(f.body);
       var st = { ir: ir, name: f.name };
@@ -368,7 +405,8 @@
         var cur = scopes[scopes.length - 1];
         if (name in cur) fail("'" + name + "' declared twice in this scope", tok);
         var sym;
-        if (type.k === "arr" || addrTaken[name]) sym = { name: name, type: type, slot: newSlot(type.sz, name) };
+        if (type.k === "struct" && !type.fields) fail("variable of incomplete struct type", tok);
+        if (type.k === "arr" || type.k === "struct" || addrTaken[name]) sym = { name: name, type: type, slot: newSlot(type.sz, name) };
         else sym = { name: name, type: type, v: newv(name) };
         cur[name] = sym; return sym;
       }
@@ -392,6 +430,7 @@
           case "id": {
             var s = lookup(e.name); if (!s) fail("unknown name '" + e.name + "'", e);
             if (s.g) { var gt = s.g.type, a = newv(); emit({ op: "lea_glob", d: a, sym: s.g.name }); if (gt.k === "arr") return { v: a, t: ptrTo(gt.to) }; var d = newv(); emit({ op: "ld", d: d, base: a, off: 0, sz: gt.sz, sg: gt.sg }); return { v: d, t: gt }; }
+            if (s.type.k === "struct") fail("a struct cannot be used as a value; use its members or its address", e);
             if (s.type.k === "arr") { var a2 = newv(); emit({ op: "lea_local", d: a2, slot: s.slot }); return { v: a2, t: ptrTo(s.type.to) }; }
             if (s.slot !== undefined) { var a3 = newv(), d3 = newv(); emit({ op: "lea_local", d: a3, slot: s.slot }); emit({ op: "ld", d: d3, base: a3, off: 0, sz: s.type.sz, sg: s.type.sg }); return { v: d3, t: s.type }; }
             return { v: s.v, t: s.type, isVar: true };
@@ -412,7 +451,7 @@
             return { v: res, t: isPtr(ta) ? ta : isPtr(B.t) ? B.t : usual(promote(ta), promote(B.t)) };
           }
           case "call": return callRv(e);
-          case "index": { var lv = lval(e); return loadLv(lv); }
+          case "index": case "member": { var lv = lval(e); return loadLv(lv); }
           case "num": return { v: li(e.v), t: e.uns ? T.uint : T.int };
         }
         fail("cannot compile this expression", e);
@@ -423,7 +462,7 @@
         finally { ir.length = save; nv = sv; }
         return r;
       }
-      function rvOrLv(e) { if (e.n === "index" || (e.n === "un" && e.o === "*")) { var lv = lval(e); return { t: lv.type }; } return rv(e); }
+      function rvOrLv(e) { if (e.n === "index" || e.n === "member" || (e.n === "un" && e.o === "*")) { var lv = lval(e); return { t: lv.type }; } return rv(e); }
       function internString(bytes) {
         var key = bytes.join(","); for (var i = 0; i < strings.length; i++) if (strings[i].key === key) return strings[i].label;
         var l = "_str" + strings.length; strings.push({ key: key, label: l, bytes: bytes }); return l;
@@ -447,6 +486,18 @@
           if (opt.indexed && el.sz === 4 && el.k !== "arr") return { kind: "mem", base: bs.v, idx: ix.v, shift: 2, off: 0, type: el };
           var sc = scale(ix.v, el.sz), ad = newv(); emit({ op: "bin", o: "add", d: ad, a: bs.v, b: sc }); return { kind: "mem", base: ad, off: 0, type: el };
         }
+        if (e.n === "member") {
+          var bl, st;
+          if (e.arrow) { var pv = rv(e.a); if (pv.t.k !== "ptr" || pv.t.to.k !== "struct") fail("'->' needs a pointer to a struct", e); st = finalType(pv.t.to); bl = { kind: "mem", base: pv.v, off: 0, type: st }; }
+          else { bl = lval(e.a); if (bl.kind !== "mem" || bl.type.k !== "struct") fail("'.' needs a struct", e); st = finalType(bl.type); }
+          if (!st.fields) fail("struct " + (st.tag || "") + " is not defined", e);
+          var fld = null; st.fields.forEach(function (f) { if (f.name === e.name) fld = f; });
+          if (!fld) fail("struct " + (st.tag || "") + " has no member '" + e.name + "'", e);
+          if (bl.idx !== undefined) bl = { kind: "mem", base: addrOf(bl), off: 0, type: st };
+          var mo = bl.off + fld.off;
+          if (!fits16(mo)) { var ba = addrOf({ kind: "mem", base: bl.base, off: 0, type: st }), ab = newv(); emit({ op: "bin", o: "add", d: ab, a: ba, b: li(mo) }); return { kind: "mem", base: ab, off: 0, type: fld.type }; }
+          return { kind: "mem", base: bl.base, off: mo, type: fld.type };
+        }
         fail("this expression cannot be assigned to or addressed", e);
       }
       function scale(v, size) {
@@ -456,6 +507,7 @@
       }
       function loadLv(lv) {
         if (lv.kind === "reg") return { v: lv.v, t: lv.type, isVar: true };
+        if (lv.type.k === "struct") fail("struct values cannot be copied or passed; use a pointer and its members");
         if (lv.type.k === "arr") { if (lv.off || lv.idx !== undefined) { var a = addrOf(lv); return { v: a, t: ptrTo(lv.type.to) }; } return { v: lv.base, t: ptrTo(lv.type.to) }; }
         var d = newv(); emit(lv.idx !== undefined ? { op: "ldx", d: d, base: lv.base, idx: lv.idx, shift: lv.shift } : { op: "ld", d: d, base: lv.base, off: lv.off, sz: lv.type.sz, sg: lv.type.sg });
         return { v: d, t: lv.type };
@@ -1072,7 +1124,30 @@
       var cv = function (e) { var c = constEval0(e); if (c === null) throw CErr("initializer of '" + nm + "' must be a constant", e.line, e.col); return c; };
       dataLines.push({ t: "    .align 2", c: 0 });
       dataLines.push({ t: nm + ":", c: g.tok.line });
-      if (opt.obj && !init) { dataLines.push({ t: "    .space " + (t.sz || 4), c: g.tok.line }); return; }
+      var hasStruct = function (ty) { return ty.k === "struct" || (ty.k === "arr" && hasStruct(ty.to)); };
+      if ((opt.obj || hasStruct(t)) && !init) { dataLines.push({ t: "    .space " + (t.sz || 4), c: g.tok.line }); return; }
+      if (hasStruct(t)) {                                   // initializer for a struct or an array of structs: flatten to bytes with explicit padding
+        var out = [], nb = 0, put = function (sz, v) { out.push([sz, v]); nb += sz; };
+        var fill = function (ty, ini) {
+          if (ty.k === "struct") {
+            var base0 = nb;
+            if (ini && ini.n !== "list") throw CErr("a struct is initialized with { ... }", g.tok.line, g.tok.col);
+            if (ini && ini.items.length > ty.fields.length) throw CErr("too many initializers for struct " + (ty.tag || ""), g.tok.line, g.tok.col);
+            ty.fields.forEach(function (f, i) { while (nb - base0 < f.off) put(1, 0); fill(f.type, ini && ini.items[i]); });
+            while (nb - base0 < ty.sz) put(1, 0);
+          } else if (ty.k === "arr") {
+            var its = ini && ini.n === "str" ? ini.v.concat([0]).map(function (b) { return b; }) : ini && ini.n === "list" ? ini.items : [];
+            if (its.length > ty.n) throw CErr("too many initializers for an array in '" + nm + "'", g.tok.line, g.tok.col);
+            for (var i = 0; i < ty.n; i++) { var it = its[i]; if (ini && ini.n === "str") put(ty.to.sz, it === undefined ? 0 : it); else fill(ty.to, it); }
+          } else { var v = ini === undefined || ini === null ? 0 : (typeof ini === "number" ? ini : cv(ini)); put(ty.sz, v); }
+        };
+        fill(t, init);
+        // out holds one entry per byte-run: [size, value]; padding entries are single bytes
+        var runs = [], cur = [];
+        out.forEach(function (e) { cur.push(e); if (cur.length === 8) { runs.push(cur); cur = []; } }); if (cur.length) runs.push(cur);
+        runs.forEach(function (r) { r.forEach(function (e) { dataLines.push({ t: "    " + dir(e[0]) + " " + e[1], c: g.tok.line }); }); });
+        return;
+      }
       if (t.k === "arr") {
         var el = t.to; var base = el; var n = t.n, items = [];
         if (init && init.n === "str") items = init.v.concat([0]); else if (init && init.n === "list") items = init.items.map(function (e) { return e.n ? cv(e) : e; });
