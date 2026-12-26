@@ -28,6 +28,8 @@ jobs:
           node site/test_qsim.js
       - name: Compiler against the host C compiler and the RTL
         run: python3 tools/test_nulcc.py --random 20
+      - name: NUL-HM hybrid machine model
+        run: python3 tools/nulhm.py
       - name: ELF writer and loader (checked with GNU readelf)
         run: python3 tools/test_nulelf.py
       - name: Kernel (timer, system calls, scheduler), plain and with Zmm

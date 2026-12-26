@@ -10,6 +10,7 @@
 <p>Some Linux distributions mix parts of Linux and BSD. NUL does the same at the design level: it takes ideas from many architectures and rebuilds them as NUL's own parts. It does <strong>not</strong> mean running their software. A NUL core does not execute x86, ARM or RISC-V code, and a GPU or quantum program does not run on it. The instruction set stays NUL-ISA, RISC style, with its own encoding (<code>DECISIONS.md</code>, 2026-12-25).</p>
 <p>Rule from the survey: an idea becomes an instruction or block only with measured evidence (instruction mining, simulator, RTL, co-simulation). Until then it stays in this table.</p>
 <p>Status labels: <strong>Implemented</strong> (in simulators and RTL, tested), <strong>Specified</strong> (written, not built), <strong>Planned</strong>, <strong>Not adopted</strong>.</p>
+<p>NUL-HM (<code>NUL_HM.md</code>) is the model that puts every instruction style you listed (RISC, CISC, VLIW, EPIC, MISC, OISC, ZISC, NISC, EDGE, TTA, stack, accumulator, dataflow, SIMD, SIMT, CGRA, systolic) on one machine and says which are modeled, implemented or not started.</p>
 <h2 id="map">Map</h2>
 <div class="tw"><table>
 <thead>

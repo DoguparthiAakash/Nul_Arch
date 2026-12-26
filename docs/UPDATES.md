@@ -238,3 +238,8 @@ Fabricated, Measured. Nothing here is Fabricated or Measured.
 
 - NULCC option `zmm` / `--zmm`: saved-register runs use one `stm`/`ldm`. 12 examples: -7.8% instructions, -2% code, cycles unchanged; checked against gcc and on the RTL (`test_nulcc.py` has O0-zmm and O1-zmm variants).
 - Pair mining (`tools/mine_pairs.js`) gives the ranked candidate queue in `NUL_HYBRID_PLAN.md`.
+
+## 2026-12-26 NUL-HM hybrid machine model
+
+- `tools/nulhm.py`: one machine, eight instruction styles selected by a 3-bit tag per word (RISC, stack, accumulator, subleq, VLIW, packed SIMD, TTA, systolic engine); the same dot product and a 4x4 matrix multiply run in each style and are checked. A program mixing four styles runs correctly. Cost model is one cycle per word (engine: 3n-2). Modeled only. Added to CI.
+- `docs/architecture/NUL_HM.md`: where each of the 17 styles lands (modeled, implemented, not started) and the profile idea (core, compute, research).

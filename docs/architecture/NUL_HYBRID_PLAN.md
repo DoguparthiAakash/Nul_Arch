@@ -10,6 +10,8 @@ Rule from the survey: an idea becomes an instruction or block only with measured
 
 Status labels: **Implemented** (in simulators and RTL, tested), **Specified** (written, not built), **Planned**, **Not adopted**.
 
+NUL-HM (`NUL_HM.md`) is the model that puts every instruction style you listed (RISC, CISC, VLIW, EPIC, MISC, OISC, ZISC, NISC, EDGE, TTA, stack, accumulator, dataflow, SIMD, SIMT, CGRA, systolic) on one machine and says which are modeled, implemented or not started.
+
 ## Map
 
 | Ancestor | What NUL takes | NUL part | Status | Next step |

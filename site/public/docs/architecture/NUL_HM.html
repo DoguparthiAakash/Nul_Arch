@@ -1,0 +1,267 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NUL-HM: the hybrid machine: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../../favicon.ico" sizes="any"><link rel="icon" href="../../favicon-32.png" type="image/png" sizes="32x32"><link rel="icon" href="../../icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../../index.html">Overview</a><a href="../../how-it-works.html">How it works</a><a href="../../architecture.html">Architecture</a><a href="../../soc.html">SoC</a><a href="../../deep-dives.html">Deep dives</a><a href="../../isa.html">ISA</a><a href="../../assembler.html">Assembler</a><a href="../../compiler.html">Compiler</a><a href="../../simulator.html">Simulator</a><a href="../../chip.html">Chip</a><a href="../../quantum.html">Quantum</a><a href="../../os.html">OS</a><a href="../../nulos.html">NUL-OS</a><a href="../../resilience.html">Resilience</a><a href="../../silicon.html">Silicon</a><a href="../../materials.html">Materials</a><a href="../../research.html">Research</a><a href="../../reference.html">Reference</a><a href="../../docs/index.html" aria-current=page>Docs</a><a href="../../contribute.html">Contribute</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../../docs/index.html">All documents</a></p><h1 id="nul-hm-the-hybrid-machine">NUL-HM: the hybrid machine</h1>
+<p>Status: <strong>Modeled</strong> (a reference model in <code>tools/nulhm.py</code>; nothing here is in RTL yet). The real core is still NUL-N1; NUL-HM is where we try each instruction style on one machine and keep only what pays.</p>
+<h2 id="the-idea">The idea</h2>
+<p>Most processors pick one instruction style. NUL-HM lets one instruction stream mix styles. Every 32-bit word carries a 3-bit tag (bits 31:29) that says how the rest of the word is read:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Tag</th>
+<th>Style</th>
+<th>What a word is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>RISC</td>
+<td>register-register and load-store operations (the NUL-ISA idea)</td>
+</tr>
+<tr>
+<td>1</td>
+<td>STACK</td>
+<td>operate on an operand stack; no register fields</td>
+</tr>
+<tr>
+<td>2</td>
+<td>ACC</td>
+<td>operate on one accumulator</td>
+</tr>
+<tr>
+<td>3</td>
+<td>OISC</td>
+<td>one instruction, <code>subleq</code> (subtract and branch if not above zero)</td>
+</tr>
+<tr>
+<td>4</td>
+<td>VLIW</td>
+<td>two small operations in one word</td>
+</tr>
+<tr>
+<td>5</td>
+<td>SIMD</td>
+<td>four 8-bit lanes inside a register, including a dot product</td>
+</tr>
+<tr>
+<td>6</td>
+<td>TTA</td>
+<td>one data move; arithmetic happens by moving data into a unit's port</td>
+</tr>
+<tr>
+<td>7</td>
+<td>ENGINE</td>
+<td>start a systolic matrix unit (4x4 modeled)</td>
+</tr>
+</tbody>
+</table></div>
+<p>All styles share one register file, one memory and one program counter, so a program can set up in RISC, compute a dot product in SIMD, scale on the stack and store in RISC, in the same stream (the <code>HYBRID</code> row below does exactly that).</p>
+<p>NUL-ISA (the 75-instruction set that NUL-N1 runs) is separate and unchanged. The tag encoding above is a model: joining it to NUL-N1 would use an escape opcode, and CISC-style instructions (Zmm) live inside NUL-ISA rather than behind a tag.</p>
+<h2 id="all-the-styles-you-listed-and-where-each-one-lands">All the styles you listed, and where each one lands</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Style</th>
+<th>In NUL</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RISC</td>
+<td>NUL-ISA base; tag 0</td>
+<td>Implemented (NUL-N1)</td>
+</tr>
+<tr>
+<td>CISC</td>
+<td>NUL-ISA extensions: Zmm <code>ldm</code>/<code>stm</code> now, more from <code>NUL_HYBRID_PLAN.md</code></td>
+<td>Implemented (Zmm)</td>
+</tr>
+<tr>
+<td>VLIW</td>
+<td>tag 4; a real version needs a bundle prefix because 32 bits hold only small slots</td>
+<td>Modeled</td>
+</tr>
+<tr>
+<td>EPIC</td>
+<td>predication exists as <code>csel</code>; explicit-parallelism bundles are the VLIW work</td>
+<td>Partly implemented</td>
+</tr>
+<tr>
+<td>MISC</td>
+<td>covered by the STACK tag (few instructions, no register fields)</td>
+<td>Modeled</td>
+</tr>
+<tr>
+<td>OISC</td>
+<td>tag 3</td>
+<td>Modeled; not for speed</td>
+</tr>
+<tr>
+<td>ZISC</td>
+<td>trained pattern-matching units with no instruction stream; would be a separate engine like ENGINE</td>
+<td>Not started</td>
+</tr>
+<tr>
+<td>NISC</td>
+<td>datapath generated from the program; belongs with FPGA and CGRA flows</td>
+<td>Not started</td>
+</tr>
+<tr>
+<td>EDGE</td>
+<td>blocks of instructions that pass results to each other directly; related to dataflow</td>
+<td>Not started</td>
+</tr>
+<tr>
+<td>TTA</td>
+<td>tag 6</td>
+<td>Modeled</td>
+</tr>
+<tr>
+<td>Stack-based</td>
+<td>tag 1</td>
+<td>Modeled</td>
+</tr>
+<tr>
+<td>Accumulator-based</td>
+<td>tag 2</td>
+<td>Modeled</td>
+</tr>
+<tr>
+<td>Dataflow</td>
+<td>an engine whose operations fire when their inputs arrive</td>
+<td>Not started</td>
+</tr>
+<tr>
+<td>SIMD / vector</td>
+<td>tag 5; NUL-ISA already has <code>sdot4</code></td>
+<td>Modeled; <code>sdot4</code> Implemented</td>
+</tr>
+<tr>
+<td>SIMT</td>
+<td>GPU-style many threads on one instruction stream; NUL-CLUSTER direction</td>
+<td>Not started</td>
+</tr>
+<tr>
+<td>CGRA</td>
+<td>grid of simple units wired per task, with FPGA</td>
+<td>Not started</td>
+</tr>
+<tr>
+<td>Systolic array</td>
+<td>tag 7; matrix unit</td>
+<td>Modeled</td>
+</tr>
+</tbody>
+</table></div>
+<p>"Not started" means no model yet. Each gets built only when a workload shows what it would save.</p>
+<h2 id="results-of-the-model">Results of the model</h2>
+<p><code>python3 tools/nulhm.py</code> runs one task (dot product of two 8-element vectors, result checked against Python) in each style, then a 4x4 matrix multiply:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Style</th>
+<th>Code words</th>
+<th>Words run</th>
+<th>Cycles</th>
+<th>Note</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RISC loop</td>
+<td>15</td>
+<td>71</td>
+<td>71</td>
+<td>the baseline, not unrolled</td>
+</tr>
+<tr>
+<td>STACK, unrolled</td>
+<td>52</td>
+<td>52</td>
+<td>52</td>
+<td>no register fields, but every value moves through the stack</td>
+</tr>
+<tr>
+<td>ACC + RISC loop</td>
+<td>17</td>
+<td>87</td>
+<td>87</td>
+<td>an accumulator did not help here</td>
+</tr>
+<tr>
+<td>VLIW 2-slot + RISC</td>
+<td>16</td>
+<td>43</td>
+<td>43</td>
+<td>unrolled by two, so not a like-for-like loop comparison</td>
+</tr>
+<tr>
+<td>SIMD 4x int8 + RISC</td>
+<td>12</td>
+<td>12</td>
+<td>12</td>
+<td>uses packed bytes, a different data layout from the rows above</td>
+</tr>
+<tr>
+<td>TTA moves + RISC</td>
+<td>76</td>
+<td>76</td>
+<td>76</td>
+<td>many moves per operation</td>
+</tr>
+<tr>
+<td>OISC (9 - 5 only)</td>
+<td>6</td>
+<td>6</td>
+<td>6</td>
+<td>a multiply would need a loop of subtractions</td>
+</tr>
+<tr>
+<td>HYBRID (4 tags in one program)</td>
+<td>19</td>
+<td>19</td>
+<td>19</td>
+<td>SIMD + STACK + ACC + RISC words, result checked</td>
+</tr>
+<tr>
+<td>scalar 4x4 matmul (RISC loops)</td>
+<td>36</td>
+<td>1266</td>
+<td>1266</td>
+<td></td>
+</tr>
+<tr>
+<td>systolic engine word</td>
+<td>5</td>
+<td>5</td>
+<td>14</td>
+<td>latency 3n-2 for n = 4, modeled</td>
+</tr>
+</tbody>
+</table></div>
+<p>What to take from it, and what not:</p>
+<ul>
+<li><strong>Modeled, not measured.</strong> One word is one cycle, memory is free, and the systolic latency is a formula. There is no area, clock or power in these numbers.</li>
+<li><strong>The rows are not equal tests.</strong> The loops differ in unrolling and data layout; the notes say where. They show what each style is good at, not a ranking.</li>
+<li><strong>SIMD and the engine win on their kind of work</strong> (small integers in bulk, matrices). STACK, ACC, TTA and OISC do not win on speed here; their value is code without register fields, simpler hardware or an easy compiler target, which this model does not measure.</li>
+</ul>
+<h2 id="what-this-means-for-real-hardware">What this means for real hardware</h2>
+<p>Every tag needs its own decoder, its own verification and compiler support. A chip that decodes all eight would be bigger and slower to design than one that picks. So NUL-HM is used as a menu, with <strong>profiles</strong>:</p>
+<ul>
+<li><strong>Core profile</strong> (NUL-N1 today): RISC base, CISC-style extensions (Zmm), <code>sdot4</code>.</li>
+<li><strong>Compute profile</strong> (candidate): the core profile plus a packed-SIMD set and the systolic engine, for AI and matrix work.</li>
+<li><strong>Research profile</strong>: the other tags, for simulation and teaching, not for silicon, until a measurement says otherwise.</li>
+</ul>
+<h2 id="next-steps">Next steps</h2>
+<ol>
+<li>Turn <code>sdot4</code> into a small packed-SIMD extension in NUL-ISA, measured on a tiny neural-network layer.</li>
+<li>Specify the engine interface (descriptor in memory, start word, done flag) and model a 4x4 and 8x8 array.</li>
+<li>Pick one of VLIW-bundle, dataflow or SIMT to model next, from the <code>NUL_HYBRID_PLAN.md</code> queue.</li>
+</ol></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../verification.html">verification page</a>.</div>
+<div><a href="../../verification.html">Verification</a><br><a href="../../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>
