@@ -4,6 +4,7 @@
    initializers, #define NAME value, sizeof, casts.  Not supported: structs, floats, goto, function pointers, varargs, more than 4 arguments.
    Output of the compiler is assembly for the NUL assembler (nulcore.js), which turns it into machine code.
    Intrinsics: print(x) (console), __clz __ctz __popcnt __bswap (bit instructions), __sdot4(a,b,acc), __madd(a,b,acc), __csel(cond,a,b), __min __max.
+   Zp packed int8: __padd8 __psub8 __paddsat8 __pmax8 (two words), __phsum8 (one word). Za atomics: __cas(ptr, expected, new) returns the old word, __amoadd(ptr, v) and __amoswap(ptr, v) return the old word.
    Works in browsers (window.NULCC) and Node (module.exports). */
 (function (root) {
   "use strict";
@@ -348,7 +349,8 @@
 
   /* ================================================================ 3. IR generation */
   var CMP = { "==": "eq", "!=": "ne", "<": "lt", "<=": "le", ">": "gt", ">=": "ge" };
-  var INTR1 = { __clz: "clz", __ctz: "ctz", __popcnt: "popcnt", __bswap: "bswap" };
+  var INTR1 = { __clz: "clz", __ctz: "ctz", __popcnt: "popcnt", __bswap: "bswap", __phsum8: "phsum8" };
+  var INTR2 = { __padd8: "padd8", __psub8: "psub8", __paddsat8: "paddsat8", __pmax8: "pmax8", __amoadd: "amoadd", __amoswap: "amoswap" };   // Zp packed int8, Za atomics
   var fits16 = function (v) { return v >= -32768 && v <= 32767; };
   function s32(v) { return v | 0; }
 
@@ -679,6 +681,11 @@
         }
         if (name === "print") { if (args.length !== 1) fail("print takes one argument", e); var a = rv(args[0]); emit({ op: "print", a: a.v }); usesPrint = true; return { v: li(0), t: T.void }; }
         if (INTR1[name]) { if (args.length !== 1) fail(name + " takes one argument", e); var x = rv(args[0]), d = newv(); emit({ op: "intr", name: INTR1[name], d: d, args: [x.v] }); return { v: d, t: T.uint }; }
+        if (INTR2[name]) { if (args.length !== 2) fail(name + " takes two arguments", e); var v2 = args.map(function (q) { return rv(q).v; }), d3 = newv(); emit({ op: "intr", name: INTR2[name], d: d3, args: v2 }); return { v: d3, t: T.int }; }
+        if (name === "__cas") {                                               // __cas(pointer, expected, new): compare-and-swap (Za); returns the old word, equal to expected if the swap happened
+          if (args.length !== 3) fail("__cas takes three arguments", e);
+          var v3 = args.map(function (q) { return rv(q).v; }), d4 = newv(); emit({ op: "intr", name: "cas", d: d4, args: v3 }); return { v: d4, t: T.int };
+        }
         if (name === "__sdot4" || name === "__madd" || name === "__csel") {
           if (args.length !== 3) fail(name + " takes three arguments", e);
           var vs = args.map(function (q) { return rv(q).v; }), d2 = newv();
@@ -874,7 +881,7 @@
         if (!n || typeof n !== "object") return false;
         if (Array.isArray(n)) return n.some(function (q) { return hasEscape(q, inner); });
         if (n.n === "return" || n.n === "break" || n.n === "continue" || n.n === "switch") return true;
-        if (n.n === "call" && !(n.name === "print" || INTR1[n.name] || /^__(sdot4|madd|csel|min|max)$/.test(n.name))) return true;
+        if (n.n === "call" && !(n.name === "print" || INTR1[n.name] || INTR2[n.name] || /^__(sdot4|madd|csel|min|max|cas)$/.test(n.name))) return true;
         return Object.keys(n).some(function (k) { return k !== "type" && k !== "tok" && hasEscape(n[k], inner); });
       }
       function hwPattern(s) {
@@ -1204,6 +1211,8 @@
             else if (o.name === "syscall") { P("    mov  r1, " + ar[0], c); P("    mov  r2, " + ar[1], c); P("    syscall", c); P("    mov  " + d + ", r1", c); }
             else if (o.name === "icall") { for (var q = 1; q < ar.length; q++) P("    mov  r" + q + ", " + ar[q], c); P("    blr  " + ar[0], c); P("    mov  " + d + ", r1", c); }
             else if (o.name === "sdot4" || o.name === "madd") P("    " + o.name.padEnd(5) + " " + d + ", " + ar[0] + ", " + ar[1] + ", " + ar[2], c);
+            else if (o.name === "cas") { P("    mov  r27, " + ar[1], c); P("    cas  r27, " + ar[0] + ", " + ar[2], c); if (d !== "r27") P("    mov  " + d + ", r27", c); }
+            else if (o.name === "padd8" || o.name === "psub8" || o.name === "paddsat8" || o.name === "pmax8" || o.name === "amoadd" || o.name === "amoswap") P("    " + o.name.padEnd(5) + " " + d + ", " + ar[0] + ", " + ar[1], c);
             else if (o.name === "csel") P("    csel " + d + ", " + ar[0] + ", " + ar[1] + ", " + ar[2], c);
             else P("    " + o.name.padEnd(5) + " " + d + ", " + ar[0], c);
             dstDone(o.d, c); break;

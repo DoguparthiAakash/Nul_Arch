@@ -1,2 +1,0 @@
-; included by asm_features.nul
-        .equ LIMIT, 3

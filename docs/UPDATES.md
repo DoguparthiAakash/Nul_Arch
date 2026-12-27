@@ -324,3 +324,6 @@ Written in C (NULCC) plus NUL assembly: shared hardware layer and kernel library
 
 ## 2026-12-28: assembler features and first NUL-N1 back-end runs
 NULASM: `.include`, conditional assembly (`.if/.ifdef/.ifndef/.else/.endif` with comparison and `&& || !` operators), `.rept/.endr`, numeric local labels (`1:` `1b` `1f`), `.string`, `.fill`, `.error`, `-D NAME[=VALUE]`, `--lint` (unused labels, writes to r0, unreachable code) and `--stats`. Tests added to `isa/test_nulasm.py` with `isa/programs_ext/asm_features.nul`. OpenLane workflow: new `n1core` configuration (the NUL-N1 core `nulcore` alone, no memories, SKY130A, 20, 12 and 8 ns), published as a pre-release if the 20 ns run completes. These are the first back-end runs for NUL-N1; results (tool-reported) will go into `NXD0_PROTOTYPE.md` once read. Nothing here is fabricated or measured.
+
+## 2026-12-28: compiler intrinsics for Zp and Za
+NULCC: `__padd8 __psub8 __paddsat8 __pmax8 __phsum8`, `__cas __amoadd __amoswap`. `tools/test_intrinsics.py` compiles and runs a program using all of them and compares against values computed from the definitions.

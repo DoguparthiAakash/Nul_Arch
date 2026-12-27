@@ -1,6 +1,6 @@
 ; Exercises the assembler's assembly-time features: .include, .if/.ifdef/.else/.endif, .rept, numeric local labels, .fill, .string, comparisons in expressions.
 ; Result: r1 = 2 (or 1 with -D FAST), r2 = 7, r3 = 3 (three .rept additions), r4 = 0 after the local-label loop, r5 = 0x1234 from .fill, r6 = 'h'.
-        .include "asm_features_inc.nul"
+        .equ LIMIT, 3
         .data
 msg:    .string "hi"
         .align 2

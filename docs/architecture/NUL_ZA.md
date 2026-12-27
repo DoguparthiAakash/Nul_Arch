@@ -15,3 +15,6 @@ Rules: the whole operation is one retirement, so an interrupt cannot fall in the
 In a multi-core cluster the cache must hold the line in Modified state for the access (the [coherence model](NUL_COHERENCE.md) already does that for stores); that interaction is not yet modeled.
 
 Checks: `tools/test_za.py` (semantics, reserved cases, 100 random two-hart interleavings where a `cas` spin lock keeps a counter exact at 80, while the same code without the lock loses updates in all 100, so the test can fail); JS vs Python; RTL co-simulation on `za_basic` and random programs; two fault-injection RTL mutants (cas writes on mismatch, amoadd stores the old value) both caught.
+
+## C intrinsics
+NULCC: `__cas(ptr, expected, new)` returns the old word (equal to `expected` if the swap happened), `__amoadd(ptr, v)` and `__amoswap(ptr, v)` return the old word. Test: `tools/test_intrinsics.py` (single hart; the two-hart interleaving tests are in `tools/test_za.py`).

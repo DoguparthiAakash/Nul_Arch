@@ -99,6 +99,12 @@ check("-D FAST selects the other branch", c.r[1] == 1, str(c.r[1]))
 def fails_with(text, frag):
     try: nulasm.assemble(text, "t"); return False
     except nulasm.AsmError as e: return frag in str(e)
+import tempfile
+with tempfile.TemporaryDirectory() as td:
+    open(f"{td}/inc.nul", "w").write(".equ K, 41\n")
+    open(f"{td}/main.nul", "w").write('.include "inc.nul"\nli r1, K + 1\nhlt\n')
+    p_ = nulasm.assemble(open(f"{td}/main.nul").read(), f"{td}/main.nul"); c = N.Core(p_.words, p_.data); c.run()
+    check(".include reads a file relative to the including file", c.r[1] == 42, str(c.r[1]))
 check(".if without .endif is an error", fails_with(".if 1\nhlt", ".if without .endif"))
 check(".error stops the build", fails_with(".error \"no good\"\nhlt", "no good"))
 check("unknown local label reference is an error", fails_with("b 3f\nhlt", "undefined label") or fails_with("b 3f\nhlt", "3f"))
