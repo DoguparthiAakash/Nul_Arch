@@ -80,7 +80,7 @@ def run_gcc(srcs):
     with tempfile.TemporaryDirectory() as td:
         fs = []
         for i, src in enumerate(srcs):
-            open(f"{td}/m{i}.c", "w").write(src.replace("int main(void)", "int nul_main(void)")); fs.append(f"{td}/m{i}.c")
+            open(f"{td}/m{i}.c", "w").write("void print(int);\n" + src.replace("int main(void)", "int nul_main(void)")); fs.append(f"{td}/m{i}.c")
         open(f"{td}/h.c", "w").write('#include <stdio.h>\nint nul_main(void);\nint main(void){ int r = nul_main(); printf("RET %d\\n", r); return 0; }\nvoid print(int x){printf("%d\\n",x);}\n')
         r = subprocess.run(["gcc", "-O1", "-fwrapv", "-w", "-o", f"{td}/t", f"{td}/h.c"] + fs, capture_output=True, text=True)
         if r.returncode: return None, r.stderr
