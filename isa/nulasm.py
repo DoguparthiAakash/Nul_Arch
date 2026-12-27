@@ -164,6 +164,17 @@ def assemble_source(text, filename="<input>", optimize=False, base=None, data_ba
             if d and d[1].lower() in ("global", "globl"): _OBJ["globals"] |= set(split_ops(d[2]))
             if d and d[1].lower() == "extern": _OBJ["externs"] |= set(split_ops(d[2])); _OBJ["names"] |= set(split_ops(d[2]))
         _OBJ["textlabels"] = tl
+    plain_tl, plain_fix = set(), []                       # plain mode: code labels usable in .word (patched once addresses are known)
+    if _OBJ is None:
+        sec0 = "text"
+        for f, n, t, raw in pre:
+            while True:
+                m = re.match(r"([A-Za-z_.][\w.]*):\s*(.*)$", t)
+                if not m: break
+                if sec0 == "text": plain_tl.add(m[1])
+                t = m[2]
+            d = re.match(r"\.(\w+)\s*(.*)$", t)
+            if d and d[1].lower() in ("text", "data", "rodata", "bss"): sec0 = "text" if d[1].lower() == "text" else "data"
     syms, section, data, dlabels = {"DATA_BASE": DATA_BASE, "STACK_TOP": 0x80030000, **{"csr_" + k: v for k, v in N.CSR.items()}, **N.CSR}, "text", bytearray(), {}
     bufs = {"data": data, "rodata": bytearray(), "bss": bytearray()}      # object mode keeps one buffer per data-like section
     DSEC = ("data", "rodata", "bss") if _OBJ is not None else ("data",)
@@ -212,6 +223,8 @@ def assemble_source(text, filename="<input>", optimize=False, base=None, data_ba
             if dn in ("word", "half", "byte"):
                 sz = {"word": 4, "half": 2, "byte": 1}[dn]
                 for e in split_ops(rest):
+                    if dn == "word" and _OBJ is None and _SYMEXPR.match(e) and _SYMEXPR.match(e)[1] in plain_tl:
+                        m2 = _SYMEXPR.match(e); plain_fix.append((len(data), m2[1], (-1 if m2[2] == "-" else 1) * int(m2[3], 0) if m2[3] else 0)); data += bytes(4); continue
                     if dn == "word" and relsym(e):
                         nm, add = relsym(e); _OBJ["relocs"].append((section, len(data), "ABS32", nm, add)); data += bytes(4); continue
                     v = val(e, f, n, raw, dsyms)
@@ -266,6 +279,8 @@ def assemble_source(text, filename="<input>", optimize=False, base=None, data_ba
     # map each item back to its source line (items were produced in order of core lines)
     src_of, k = [], 0
     for it in items: src_of.append(line_info[it["ln"] - 1])
+    for off, nm_, add_ in plain_fix:
+        data[off:off + 4] = ((base + 4 * labels[nm_] + add_) & 0xFFFFFFFF).to_bytes(4, "little")
     pr = Program(); pr.items, pr.labels, pr.data, pr.src_of = items, labels, bytes(data), src_of
     pr.syms = {**syms, **dsyms}; pr.obj = _OBJ
     if _OBJ is not None: _OBJ["rodata"] = bytes(bufs["rodata"]); _OBJ["bss"] = len(bufs["bss"])

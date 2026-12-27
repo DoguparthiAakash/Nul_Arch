@@ -73,7 +73,7 @@
   var ptrTo = function (t) { return { k: "ptr", to: t, sz: 4, sg: false }; };
   var arrOf = function (t, n) { return { k: "arr", to: t, n: n, sz: t.sz * n, sg: false }; };
   var isInt = function (t) { return t.k === "int"; }, isPtr = function (t) { return t.k === "ptr" || t.k === "arr"; };
-  var tname = function (t) { return t.k === "int" ? (t.sg ? "" : "unsigned ") + (t.sz === 4 ? "int" : t.sz === 2 ? "short" : "char") : t.k === "void" ? "void" : t.k === "struct" ? "struct " + (t.tag || "") : t.k === "ptr" ? tname(t.to) + "*" : tname(t.to) + "[" + t.n + "]"; };
+  var tname = function (t) { return t.k === "int" ? (t.sg ? "" : "unsigned ") + (t.sz === 4 ? "int" : t.sz === 2 ? "short" : "char") : t.k === "void" ? "void" : t.k === "struct" ? "struct " + (t.tag || "") : t.k === "func" ? "function" : t.k === "ptr" ? tname(t.to) + "*" : tname(t.to) + "[" + t.n + "]"; };
 
   function parse(toks) {
     var p = 0, structTags = {}, typedefs = {}, enumConsts = {};
@@ -147,8 +147,24 @@
       } else if (!tag) err("expected a struct tag or '{'", t0);
       return st;
     }
+    function paramList() {                              // after '(': parameters up to and including ')'
+      var params = [];
+      if (isKw("void") && isOp(")", 1)) p++;
+      else if (!isOp(")")) do { var pt = baseType(); var pd, ks = 0; while (isOp("*", ks) || (toks[p + ks] && toks[p + ks].t === "kw" && toks[p + ks].v === "const")) ks++; if (isOp(",", ks) || isOp(")", ks)) { while (ks-- > 0) { if (accept("*")) pt = ptrTo(pt); else p++; } pd = { name: "_", type: pt }; } else pd = declarator(pt); if (pd.type.k === "arr") pd.type = ptrTo(pd.type.to); params.push(pd); } while (accept(","));
+      eat(")"); return params;
+    }
     function declarator(bt) {                           // returns {name, type, params?}
       var t = bt; while (accept("*")) { while (isKw("const")) p++; t = ptrTo(t); }
+      if (isOp("(") && isOp("*", 1)) {                  // function pointer: ret (*name[dims])(params)
+        p++; var ks = 0; while (accept("*")) ks++;
+        var fnm = ident(), fdims = [];
+        while (accept("[")) { fdims.push(expr(true)); eat("]"); }
+        eat(")"); eat("("); var fparams = paramList();
+        var ft = { k: "func", ret: t, params: fparams, sz: 0, sg: false };
+        for (var q = 0; q < ks; q++) ft = ptrTo(ft);
+        for (var k2 = fdims.length - 1; k2 >= 0; k2--) ft = { k: "arr", to: ft, nExpr: fdims[k2], n: null, sz: 0, sg: false, line: fnm.line };
+        return { name: fnm.v, type: ft, tok: fnm };
+      }
       var nm = ident();
       var dims = [];
       while (accept("[")) { if (isOp("]")) { dims.push(null); } else dims.push(expr(true)); eat("]"); }
@@ -172,7 +188,7 @@
         if (isOp("[")) { p++; var i = expr(); eat("]"); e = { n: "index", a: e, i: i, line: t.line, col: t.col }; }
         else if (isOp("(")) {
           p++; var args = []; if (!isOp(")")) { do args.push(assign()); while (accept(",")); } eat(")");
-          if (e.n !== "id") err("only named functions can be called", t); e = { n: "call", name: e.name, args: args, line: e.line, col: e.col };
+          e = e.n === "id" ? { n: "call", name: e.name, args: args, line: e.line, col: e.col } : { n: "call", name: null, callee: e, args: args, line: e.line, col: e.col };
         }
         else if (isOp("++") || isOp("--")) { p++; e = { n: "post", o: t.v, a: e, line: t.line, col: t.col }; }
         else if (isOp(".") || isOp("->")) { p++; var mn = ident(); e = { n: "member", a: e, name: mn.v, arrow: t.v === "->", line: t.line, col: t.col }; }
@@ -266,10 +282,7 @@
         if (isOp(";")) { p++; continue; }                 // a struct definition on its own
         var d = declarator(bt);
         if (isOp("(")) {                                  // function
-          p++; var params = [];
-          if (isKw("void") && isOp(")", 1)) p++;
-          else if (!isOp(")")) do { var pt = baseType(); var pd, ks = 0; while (isOp("*", ks) || (toks[p + ks] && toks[p + ks].t === "kw" && toks[p + ks].v === "const")) ks++; if (isOp(",", ks) || isOp(")", ks)) { while (ks-- > 0) { if (accept("*")) pt = ptrTo(pt); else p++; } pd = { name: "_", type: pt }; } else pd = declarator(pt); if (pd.type.k === "arr") pd.type = ptrTo(pd.type.to); params.push(pd); } while (accept(","));
-          eat(")");
+          p++; var params = paramList();
           var f = { n: "func", name: d.name, ret: d.type, params: params, body: null, stat: stat, line: d.tok.line, col: d.tok.col };
           if (isOp("{")) f.body = block(); else eat(";");
           items.push(f);
@@ -392,6 +405,7 @@
         return { k: "arr", to: el, n: n, sz: n === null ? 0 : n * el.sz, sg: false };
       }
       if (t.k === "ptr") return ptrTo(finalType(t.to));
+      if (t.k === "func") return { k: "func", ret: finalType(t.ret), params: t.params, sz: 0, sg: false };
       return t;
     }
     var fail = function (msg, e) { throw CErr(msg, e && e.line, e && e.col); };
@@ -458,7 +472,8 @@
         if (c && e.n !== "id") return { v: li(c.v), t: c.t, c: c.v };
         switch (e.n) {
           case "id": {
-            var s = lookup(e.name); if (!s) fail("unknown name '" + e.name + "'", e);
+            var s = lookup(e.name); if (!s && funcs[e.name]) return funcAddr(e.name);
+            if (!s) fail("unknown name '" + e.name + "'", e);
             if (s.g) { var gt = s.g.type, a = newv(); emit({ op: "lea_glob", d: a, sym: s.g.name }); if (gt.k === "arr") return { v: a, t: ptrTo(gt.to) }; var d = newv(); emit({ op: "ld", d: d, base: a, off: 0, sz: gt.sz, sg: gt.sg }); return { v: d, t: gt }; }
             if (s.type.k === "struct") fail("a struct cannot be used as a value; use its members or its address", e);
             if (s.type.k === "arr") { var a2 = newv(); emit({ op: "lea_local", d: a2, slot: s.slot }); return { v: a2, t: ptrTo(s.type.to) }; }
@@ -488,7 +503,7 @@
       }
       function typeOf(e) {                                 // type of an expression without emitting code
         var save = ir.length, sv = nv, r;
-        try { r = e.n === "id" ? (lookup(e.name) ? (lookup(e.name).g ? lookup(e.name).g.type : lookup(e.name).type) : fail("unknown name '" + e.name + "'", e)) : (function () { var q = rvOrLv(e); return q.t; })(); }
+        try { r = e.n === "id" ? (lookup(e.name) ? (lookup(e.name).g ? lookup(e.name).g.type : lookup(e.name).type) : funcs[e.name] ? ptrTo(funcType(e.name)) : fail("unknown name '" + e.name + "'", e)) : (function () { var q = rvOrLv(e); return q.t; })(); }
         finally { ir.length = save; nv = sv; }
         return r;
       }
@@ -552,7 +567,11 @@
         if (!lv.off) return lv.base; var d2 = newv(); emit({ op: "bini", o: "add", d: d2, a: lv.base, k: lv.off }); return d2;
       }
 
+      function funcType(name) { var f = funcs[name]; return { k: "func", ret: finalType(f.ret), params: f.params, sz: 0, sg: false }; }
+      function funcAddr(name) { var d = newv(); emit({ op: "lea_func", d: d, sym: name }); return { v: d, t: ptrTo(funcType(name)) }; }
       function unaryRv(e) {
+        if (e.o === "&" && e.a.n === "id" && !lookup(e.a.name) && funcs[e.a.name]) return funcAddr(e.a.name);
+        if (e.o === "*") { var ta = typeOf(e.a); if (ta.k === "ptr" && ta.to.k === "func") return rv(e.a); }       // *fp is the function itself, which decays back to the pointer
         if (e.o === "&") {
           var q = e.a; if (q.n === "id") { var s = lookup(q.name); if (s && s.type && s.v !== undefined) fail("internal: '&" + q.name + "' on a register variable", e); }
           var lv = lval(q); return { v: addrOf(lv), t: ptrTo(lv.type) };
@@ -646,6 +665,18 @@
       }
       function callRv(e) {
         var name = e.name, args = e.args;
+        if (e.callee || (name && lookup(name))) {                         // call through a function pointer
+          var ce = e.callee || { n: "id", name: name, line: e.line, col: e.col };
+          if (ce.n === "un" && ce.o === "*") ce = ce.a;
+          var ct = typeOf(ce);
+          if (!(ct.k === "ptr" && ct.to.k === "func")) fail("the called object is not a function or a function pointer", e);
+          var ft = ct.to;
+          if (args.length !== ft.params.length) fail("the function pointer takes " + ft.params.length + " argument(s) but " + args.length + " given", e);
+          if (args.length > 4) fail("a function takes at most four arguments", e);
+          var fv = rv(ce).v, iav = args.map(function (q) { return rv(q).v; }), idd = newv(); hasCall = true;
+          emit({ op: "call", fn: fv, args: iav, d: idd });
+          return { v: idd, t: ft.ret };
+        }
         if (name === "print") { if (args.length !== 1) fail("print takes one argument", e); var a = rv(args[0]); emit({ op: "print", a: a.v }); usesPrint = true; return { v: li(0), t: T.void }; }
         if (INTR1[name]) { if (args.length !== 1) fail(name + " takes one argument", e); var x = rv(args[0]), d = newv(); emit({ op: "intr", name: INTR1[name], d: d, args: [x.v] }); return { v: d, t: T.uint }; }
         if (name === "__sdot4" || name === "__madd" || name === "__csel") {
@@ -926,7 +957,7 @@
       switch (o.op) {
         case "mov": case "un": return [o.a]; case "bin": case "cmp": return [o.a, o.b]; case "bini": return [o.a];
         case "ld": return [o.base]; case "ldx": return [o.base, o.idx]; case "st": return o.zero ? [o.base] : [o.v, o.base]; case "stx": return [o.v, o.base, o.idx];
-        case "br": return [o.a, o.b]; case "brz": case "brnz": case "bri": return [o.a]; case "call": return o.args; case "ret": return o.a >= 0 ? [o.a] : [];
+        case "br": return [o.a, o.b]; case "brz": case "brnz": case "bri": return [o.a]; case "call": return o.fn !== undefined ? [o.fn].concat(o.args) : o.args; case "ret": return o.a >= 0 ? [o.a] : [];
         case "intr": return o.args; case "print": return [o.a]; case "loop": return [o.cnt]; default: return [];
       }
     }
@@ -938,7 +969,7 @@
       }
     }
     function dce(ir) {                                    // remove pure operations whose result is never read
-      var PURE = { li: 1, mov: 1, bin: 1, bini: 1, cmp: 1, un: 1, lea_local: 1, lea_glob: 1, ld: 1, ldx: 1 };
+      var PURE = { li: 1, mov: 1, bin: 1, bini: 1, cmp: 1, un: 1, lea_local: 1, lea_glob: 1, lea_func: 1, ld: 1, ldx: 1 };
       for (;;) {
         var used = {}, removed = false;
         ir.forEach(function (o) {
@@ -946,7 +977,7 @@
           switch (o.op) {
             case "mov": case "un": u = [o.a]; break; case "bin": case "cmp": u = [o.a, o.b]; break; case "bini": u = [o.a]; break;
             case "ld": u = [o.base]; break; case "ldx": u = [o.base, o.idx]; break; case "st": u = o.zero ? [o.base] : [o.v, o.base]; break; case "stx": u = [o.v, o.base, o.idx]; break;
-            case "br": u = [o.a, o.b]; break; case "brz": case "brnz": case "bri": u = [o.a]; break; case "call": u = o.args; break; case "ret": u = o.a >= 0 ? [o.a] : []; break;
+            case "br": u = [o.a, o.b]; break; case "brz": case "brnz": case "bri": u = [o.a]; break; case "call": u = o.fn !== undefined ? [o.fn].concat(o.args) : o.args; break; case "ret": u = o.a >= 0 ? [o.a] : []; break;
             case "intr": u = o.args; break; case "print": u = [o.a]; break; case "loop": u = [o.cnt]; break;
           }
           u.forEach(function (v) { used[v] = true; });
@@ -989,7 +1020,8 @@
           case "bri": s = "if " + v(o.a) + " " + o.o + (o.u ? "u " : " ") + o.k + " goto " + o.l; break;
           case "brz": s = "if " + v(o.a) + " == 0 goto " + o.l; break;
           case "brnz": s = "if " + v(o.a) + " != 0 goto " + o.l; break;
-          case "call": s = v(o.d) + " = call " + o.f + "(" + o.args.map(v).join(", ") + ")"; break;
+          case "call": s = v(o.d) + " = call " + (o.fn !== undefined ? "*" + v(o.fn) : o.f) + "(" + o.args.map(v).join(", ") + ")"; break;
+          case "lea_func": s = v(o.d) + " = address of function " + o.sym; break;
           case "ret": s = o.a < 0 ? "return" : "return " + v(o.a); break;
           case "intr": s = v(o.d) + " = " + o.name + "(" + o.args.map(v).join(", ") + ")"; break;
           case "print": s = "print " + v(o.a); break;
@@ -1013,11 +1045,11 @@
       switch (o.op) {
         case "mov": case "un": return [o.a]; case "bin": case "cmp": return [o.a, o.b]; case "bini": return [o.a];
         case "ld": return [o.base]; case "ldx": return [o.base, o.idx]; case "st": return o.zero ? [o.base] : [o.v, o.base]; case "stx": return [o.v, o.base, o.idx];
-        case "br": return [o.a, o.b]; case "brz": case "brnz": case "bri": return [o.a]; case "call": return o.args; case "ret": return o.a >= 0 ? [o.a] : [];
+        case "br": return [o.a, o.b]; case "brz": case "brnz": case "bri": return [o.a]; case "call": return o.fn !== undefined ? [o.fn].concat(o.args) : o.args; case "ret": return o.a >= 0 ? [o.a] : [];
         case "intr": return o.args; case "print": return [o.a]; case "loop": return [o.cnt]; default: return [];
       }
     };
-    var defs = function (o) { return o.d !== undefined && ["li", "mov", "param", "bin", "bini", "cmp", "un", "ld", "ldx", "lea_local", "lea_glob", "call", "intr"].indexOf(o.op) >= 0 ? [o.d] : []; };
+    var defs = function (o) { return o.d !== undefined && ["li", "mov", "param", "bin", "bini", "cmp", "un", "ld", "ldx", "lea_local", "lea_glob", "lea_func", "call", "intr"].indexOf(o.op) >= 0 ? [o.d] : []; };
     var touch = function (v, p) { if (v < 0) return; if (p < start[v]) start[v] = p; if (p > end[v]) end[v] = p; };
     ir.forEach(function (o, p) { uses(o).forEach(function (v) { touch(v, p); }); defs(o).forEach(function (v) { touch(v, p); }); });
     var labelPos = {}; ir.forEach(function (o, p) { if (o.op === "label") labelPos[o.l] = p; });
@@ -1105,6 +1137,7 @@
           case "mov": a = srcReg(o.a, 0, c); d = dstReg(o.d); if (a !== d) P("    mov  " + d + ", " + a, c); dstDone(o.d, c); break;
           case "param": d = dstReg(o.d); if (loc[o.d]) { P("    mov  " + d + ", r" + (1 + o.i), c); dstDone(o.d, c); } break;
           case "lea_glob": d = dstReg(o.d); P("    la   " + d + ", " + o.sym, c); dstDone(o.d, c); break;
+          case "lea_func": d = dstReg(o.d); P("    lal  " + d + ", " + o.sym, c); dstDone(o.d, c); break;
           case "lea_local": d = dstReg(o.d); P("    addi " + d + ", sp, " + slotOff[o.slot], c); dstDone(o.d, c); break;
           case "un": {
             a = srcReg(o.a, 0, c); d = dstReg(o.d);
@@ -1157,7 +1190,7 @@
           case "brnz": a = srcReg(o.a, 0, c); P("    cbnz " + a + ", " + o.l, c); break;
           case "call": {
             o.args.forEach(function (v, i2) { var l = loc[v]; if (l && l.reg !== undefined) P("    mov  r" + (1 + i2) + ", r" + l.reg, c); else if (l) P("    lw   r" + (1 + i2) + ", [sp, " + (spillBase + 4 * l.spill) + "]", c); });
-            P("    bl   " + o.f, c); d = dstReg(o.d); if (loc[o.d]) { P("    mov  " + d + ", r1", c); dstDone(o.d, c); } break;
+            if (o.fn !== undefined) P("    blr  " + srcReg(o.fn, 0, c), c); else P("    bl   " + o.f, c); d = dstReg(o.d); if (loc[o.d]) { P("    mov  " + d + ", r1", c); dstDone(o.d, c); } break;
           }
           case "ret": {
             if (o.a >= 0) { a = srcReg(o.a, 0, c); if (a !== "r1") P("    mov  r1, " + a, c); }
@@ -1194,7 +1227,7 @@
       if (g.ext) return;                                  // defined in another file
       var dataLines = !opt.obj ? dataLines0 : !init ? bssLines : (g.cst && t.k !== "ptr") ? roLines : dataLines0;
       var dir = function (sz) { return sz === 4 ? ".word" : sz === 2 ? ".half" : ".byte"; };
-      var cv = function (e) { var c = constEval0(e); if (c === null) throw CErr("initializer of '" + nm + "' must be a constant", e.line, e.col); return c; };
+      var cv = function (e) { if (e.n === "id" && mod.funcs[e.name]) return e.name; if (e.n === "un" && e.o === "&" && e.a.n === "id" && mod.funcs[e.a.name]) return e.a.name; var c = constEval0(e); if (c === null) throw CErr("initializer of '" + nm + "' must be a constant", e.line, e.col); return c; };
       dataLines.push({ t: "    .align 2", c: 0 });
       dataLines.push({ t: nm + ":", c: g.tok.line });
       var hasStruct = function (ty) { return ty.k === "struct" || (ty.k === "arr" && hasStruct(ty.to)); };

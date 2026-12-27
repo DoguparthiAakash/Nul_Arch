@@ -325,6 +325,13 @@ Fabricated, Measured. Nothing here is Fabricated or Measured.</p>
 <li>Rejected with a message: struct returns, struct by value in calls, <code>?:</code> on structs, compound assignment on structs, structs of different types, brace elision with a non-zero value, non-constant or repeated enumerators.</li>
 <li><code>tools/test_structs.py</code> now has eight programs checked against host gcc at three optimization settings (copy of 1-, 2- and 4-byte-aligned structs and a 203-byte struct, copy through pointers and array elements) plus eleven rejection cases.</li>
 <li>Not done: unions, bit-fields, function pointers, 64-bit integers, structs passed or returned by value, more than four arguments.</li>
+</ul>
+<h2 id="2026-12-27-function-pointers-in-nulcc">2026-12-27 Function pointers in NULCC</h2>
+<ul>
+<li>Declarators <code>ret (*name)(params)</code>, arrays of function pointers, typedefs of them, struct members and parameters; <code>f</code> and <code>&amp;f</code> give an address, <code>fp(x)</code>, <code>(*fp)(x)</code>, <code>tab[i](x)</code> and <code>s-&gt;cb(x)</code> call through it (up to four arguments, argument count checked). Global tables of functions initialize in plain assembly (new: <code>.word codeLabel</code> fixups) and in objects (ABS32 relocations).</li>
+<li>IR: calls may carry a function register (<code>blr</code>), new <code>lea_func</code>.</li>
+<li><code>tools/test_fnptr.py</code>: five programs (basic, tables, members, four arguments with live values around the call, recursion through a pointer) and a two-file qsort-style callback program, all identical to host gcc at up to three optimization settings; four rejection cases.</li>
+<li>Not done: casts to function-pointer types, functions returning function pointers, varargs, unions, bit-fields, 64-bit integers.</li>
 </ul></div></section>
 <footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../verification.html">verification page</a>.</div>
 <div><a href="../verification.html">Verification</a><br><a href="../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

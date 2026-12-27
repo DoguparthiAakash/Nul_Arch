@@ -302,3 +302,10 @@ Fabricated, Measured. Nothing here is Fabricated or Measured.
 - Rejected with a message: struct returns, struct by value in calls, `?:` on structs, compound assignment on structs, structs of different types, brace elision with a non-zero value, non-constant or repeated enumerators.
 - `tools/test_structs.py` now has eight programs checked against host gcc at three optimization settings (copy of 1-, 2- and 4-byte-aligned structs and a 203-byte struct, copy through pointers and array elements) plus eleven rejection cases.
 - Not done: unions, bit-fields, function pointers, 64-bit integers, structs passed or returned by value, more than four arguments.
+
+## 2026-12-27 Function pointers in NULCC
+
+- Declarators `ret (*name)(params)`, arrays of function pointers, typedefs of them, struct members and parameters; `f` and `&f` give an address, `fp(x)`, `(*fp)(x)`, `tab[i](x)` and `s->cb(x)` call through it (up to four arguments, argument count checked). Global tables of functions initialize in plain assembly (new: `.word codeLabel` fixups) and in objects (ABS32 relocations).
+- IR: calls may carry a function register (`blr`), new `lea_func`.
+- `tools/test_fnptr.py`: five programs (basic, tables, members, four arguments with live values around the call, recursion through a pointer) and a two-file qsort-style callback program, all identical to host gcc at up to three optimization settings; four rejection cases.
+- Not done: casts to function-pointer types, functions returning function pointers, varargs, unions, bit-fields, 64-bit integers.
