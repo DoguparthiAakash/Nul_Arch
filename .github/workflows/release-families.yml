@@ -82,4 +82,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           N=${{ steps.b.outputs.name }}
-          gh release create "chip-$N" --prerelease --title "NUL chip families $N" --notes-file "$N/FAMILIES.md" "$N"*.tar.gz SHA256SUMS
+          gh release create "chip-$N" --latest --title "NUL chip families $N (pre-silicon: simulation and models)" --notes-file "$N/FAMILIES.md" "$N"*.tar.gz SHA256SUMS
