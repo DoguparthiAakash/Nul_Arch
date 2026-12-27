@@ -338,6 +338,8 @@ Fabricated, Measured. Nothing here is Fabricated or Measured.</p>
 <li>Design inspired by publicly stated Apple M-series ideas (two CPU classes, matrix units in GPU cores, neural engine, unified memory, fused dies), using only public figures and no Apple implementation. <code>NUL_NXS3.md</code>, floorplan SVG, <code>tools/nulnxs3.py</code> (tier arithmetic, die-to-die requirement, roofline with assumed inputs, memory interleave checked on 7 streams x 3 tiers with a failing control).</li>
 <li>The first interleave hash failed the stride check and was replaced by a field-folding XOR.</li>
 <li>Not done: any RTL for NUL-S1/E1/G/U, split-transaction coherence, FPGA prototype. No speed, power or area claims.</li>
-</ul></div></section>
+</ul>
+<h2 id="2026-12-27-release-of-the-latest-design-of-each-chip-family">2026-12-27: release of the latest design of each chip family</h2>
+<p>New workflow <code>release-families.yml</code> verifies each family (NXD-0/NUL-mini, NUL-P1 compile, NUL-N1 cosim, NUL-CLUSTER/PHM, NXS-2/3 models, NUL-Q) and publishes <code>chip-nul-families-&lt;date&gt;-&lt;sha&gt;</code> with one tarball per family, <code>FAMILIES.md</code> (evidence per family) and SHA256SUMS. NUL-P1 has no testbench yet; NXS engines have no RTL; nothing synthesized or measured by this release.</p></div></section>
 <footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../verification.html">verification page</a>.</div>
 <div><a href="../verification.html">Verification</a><br><a href="../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

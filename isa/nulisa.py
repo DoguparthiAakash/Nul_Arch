@@ -235,10 +235,10 @@ class PageFault(Exception):
 
 class Core:
     """Reference ISS. Misaligned or out-of-range accesses raise (reserved in v0.1)."""
-    def __init__(self, words, data=b""):
-        self.mem = bytearray(RAM_SIZE)
+    def __init__(self, words, data=b"", ram_size=RAM_SIZE):
+        self.ram_size = ram_size; self.mem = bytearray(ram_size)
         for i, w in enumerate(words): self.mem[4 * i:4 * i + 4] = w.to_bytes(4, "little")
-        o = DATA_BASE - BASE; assert o + len(data) <= RAM_SIZE, "data too large"
+        o = DATA_BASE - BASE; assert o + len(data) <= ram_size, "data too large"
         self.mem[o:o + len(data)] = data
         self.r = [0] * 32; self.pc = BASE; self.n = 0; self.halted = False
         self.hist = {}; self.taken = 0; self.loops = [None, None]; self.loop_jumps = 0
@@ -251,7 +251,7 @@ class Core:
         if (c["status"] & ST_K) or c["ptbase"] == 0: return va
         cause = {"x": CAUSE_IFAULT, "r": CAUSE_LFAULT, "w": CAUSE_SFAULT}[kind]
         def phys_word(pa):
-            o = pa - BASE; assert 0 <= o <= RAM_SIZE - 4 and pa % 4 == 0, f"bad page-table address {pa:#x}"
+            o = pa - BASE; assert 0 <= o <= self.ram_size - 4 and pa % 4 == 0, f"bad page-table address {pa:#x}"
             return int.from_bytes(self.mem[o:o + 4], "little")
         self.walks += 1
         p1 = phys_word(c["ptbase"] + 4 * (va >> 22))
@@ -263,13 +263,13 @@ class Core:
 
     def ld(self, a, size, signed, kind="r"):
         if a % size == 0: a = self.xlate(a, kind)
-        o = a - BASE; assert 0 <= o <= RAM_SIZE - size and a % size == 0, f"bad access {a:#x}"
+        o = a - BASE; assert 0 <= o <= self.ram_size - size and a % size == 0, f"bad access {a:#x}"
         v = int.from_bytes(self.mem[o:o + size], "little")
         return (sx(v, 8 * size) & M32) if signed else v
 
     def st(self, a, v, size):
         if a % size == 0: a = self.xlate(a, "w")
-        o = a - BASE; assert 0 <= o <= RAM_SIZE - size and a % size == 0, f"bad access {a:#x}"
+        o = a - BASE; assert 0 <= o <= self.ram_size - size and a % size == 0, f"bad access {a:#x}"
         assert not (o < 4 * ((self.prog_end - BASE) // 4)), "store into code"
         self.mem[o:o + size] = (v & ((1 << 8 * size) - 1)).to_bytes(size, "little")
 

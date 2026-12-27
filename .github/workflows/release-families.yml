@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/release-families.yml', 'rtl/nulmini.v', 'rtl/nulp1.v', 'rtl/nul_cluster.v', 'rtl/nul_phm.v']
+    paths: ['.github/workflows/release-families.yml', 'os/kern/**', 'os/nulinux/**', 'os/nubsd/**', 'rtl/nulmini.v', 'rtl/nulp1.v', 'rtl/nul_cluster.v', 'rtl/nul_phm.v']
 permissions:
   contents: write
 jobs:
@@ -38,13 +38,15 @@ jobs:
           python3 tools/nulsoc.py | tee b/nxs2.log
           python3 tools/nulcoh.py | tee b/coh.log
           python3 tools/nulnxs3.py | tee b/nxs3.log
+          # NUL-Linux / NUL-BSD kernels
+          python3 tools/test_unixos.py | tee b/os.log
           # NUL-Q
           node site/test_qsim.js | tee b/q.log
       - name: Bundle
         id: b
         run: |
           D=$(date -u +%Y%m%d); S=$(git rev-parse --short HEAD); N="nul-families-$D-$S"
-          mkdir -p "$N"/{nul-mini-nxd0,nul-p1,nul-n1,nul-cluster-phm,nxs-soc,nul-q}/logs
+          mkdir -p "$N"/{nul-mini-nxd0,nul-p1,nul-n1,nul-cluster-phm,nxs-soc,nul-q,nul-os}/logs
           cp rtl/nulmini.v rtl/nxd0_rom.v rtl/nxd0_soc.v rtl/nxd0_chip.v rtl/nxd0_top.v rtl/tb/tb_nxd0_chip.v prototype/prog.hex docs/architecture/NXD0_PROTOTYPE.md docs/architecture/NXD1_SPEC.md "$N/nul-mini-nxd0/"
           cp b/nxd0.log "$N/nul-mini-nxd0/logs/"
           cp rtl/nulp1.v rtl/nulp1_x8.v rtl/nulp1_x32.v prototype/pipe_check.py "$N/nul-p1/"; cp b/p1.log "$N/nul-p1/logs/"
@@ -55,6 +57,7 @@ jobs:
           cp b/phm.log b/hyst.log b/cl.log "$N/nul-cluster-phm/logs/"
           cp docs/architecture/NUL_{SOC,NXS2,NXS3,COHERENCE,HM}.md tools/nulsoc.py tools/nulcoh.py tools/nulnxs3.py "$N/nxs-soc/"
           cp b/nxs2.log b/coh.log b/nxs3.log "$N/nxs-soc/logs/"
+          cp -r os/hal os/kern os/nulinux os/nubsd os/userland tools/mkos.py tools/test_unixos.py docs/architecture/NUL_UNIX_OS.md "$N/nul-os/"; cp b/os.log "$N/nul-os/logs/"
           cp docs/architecture/NUL_Q.md site/test_qsim.js "$N/nul-q/"; cp b/q.log "$N/nul-q/logs/"
           cat > "$N/FAMILIES.md" <<M
           # NUL chip families, latest design of each ($D, $S)
@@ -65,11 +68,12 @@ jobs:
           | NUL-N1 | NUL-ISA core RTL, 83 instructions | Implemented, co-simulated against the Python model. Not synthesized: no speed, power or area numbers |
           | NUL-CLUSTER / PHM | cluster and power/thermal manager RTL | Implemented, testbenches PASS (including hysteresis). Not synthesized here |
           | NXS-1/2/3 SoCs | reference floorplans, coherence model, multi-die model | Specified and Modeled only. No RTL for the engines. NXS-3 is inspired by public facts about Apple M-series; no Apple design is used |
+          | NUL-Linux / NUL-BSD | two from-scratch Unix-style kernels, shells, userland | Implemented, booted on the reference simulator (test_unixos). Not Linux or BSD code; Linux or BSD software cannot run. Not run on RTL |
           | NUL-Q | quantum simulator spec and tests | Modeled |
           Nothing here is Fabricated or Measured. Logs of every check are in each family folder.
           M
           sed -i 's/^          //' "$N/FAMILIES.md"
-          for f in nul-mini-nxd0 nul-p1 nul-n1 nul-cluster-phm nxs-soc nul-q; do tar czf "$N-$f.tar.gz" -C "$N" "$f"; done
+          for f in nul-mini-nxd0 nul-p1 nul-n1 nul-cluster-phm nxs-soc nul-q nul-os; do tar czf "$N-$f.tar.gz" -C "$N" "$f"; done
           tar czf "$N-all.tar.gz" "$N"
           sha256sum "$N"*.tar.gz > SHA256SUMS
           echo "name=$N" >> "$GITHUB_OUTPUT"

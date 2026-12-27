@@ -1,0 +1,25 @@
+; NUL-BSD user start and system call stub. Failure: r1 = -1 and the error number is in r2, stored in errno here.
+; r2 is always saved in sys_r2 (pipe() returns the second descriptor there).
+        .text
+        .global _start
+        .extern main
+        .extern errno
+        .global sys
+        .global sys_r2
+_start: lw r1, [sp, 0]
+        addi r2, sp, 4
+        bl main
+        mov r2, r1
+        li r1, 1
+        syscall
+        hlt
+sys:    syscall
+        la r5, sys_r2
+        sw r2, [r5, 0]
+        li r6, -1
+        bne r1, r6, sdone
+        la r5, errno
+        sw r2, [r5, 0]
+sdone:  ret
+        .data
+sys_r2: .word 0

@@ -29,6 +29,7 @@ jobs:
           python3 tools/test_za.py
           python3 tools/test_nuld.py
           python3 tools/test_nucc.py
+          python3 tools/test_unixos.py
           python3 tools/nulsoc.py
           python3 tools/nulcoh.py
           python3 tools/nulnxs3.py
@@ -39,10 +40,10 @@ jobs:
           D=$(date -u +%Y%m%d); S=$(git rev-parse --short HEAD); N="nul-n1-rtl-$D-$S"
           mkdir -p "$N"
           cp -r rtl isa lib "$N"/
-          mkdir -p "$N/docs"; cp docs/architecture/NUL_{ISA,PRIV,ABI,ZMM,ZP,ZA,OBJECT,NXS2,NXS3,COHERENCE,HM}.md "$N/docs/"
+          mkdir -p "$N/docs"; cp docs/architecture/NUL_{ISA,PRIV,ABI,ZMM,ZP,ZA,OBJECT,NXS2,NXS3,COHERENCE,HM,UNIX_OS}.md "$N/docs/"
           mkdir -p "$N/tools" "$N/os" "$N/iso" "$N/sim"
-          cp tools/cosim_nulcore.py tools/build_nul_os.py tools/run_nul_os.py tools/nuld.py tools/nucc.py tools/nulelf.py tools/nulcc_cli.js tools/nulsoc.py tools/nulcoh.py tools/test_*.py "$N/tools/"
-          cp -r os/*.c os/*.h os/pkgs "$N/os/"
+          cp tools/cosim_nulcore.py tools/build_nul_os.py tools/run_nul_os.py tools/nuld.py tools/nucc.py tools/nulelf.py tools/nulcc_cli.js tools/nulsoc.py tools/nulcoh.py tools/mkos.py tools/test_*.py "$N/tools/"
+          cp -r os/*.c os/*.h os/pkgs os/hal os/kern os/nulinux os/nubsd os/userland "$N/os/"
           cp iso/nul-os-0.1.iso "$N/iso/"
           cp site/public/assets/nulcore.js site/public/assets/nulcc.js "$N/sim/"
           cp cosim.log "$N/cosim.log"
@@ -52,6 +53,7 @@ jobs:
           ISA: 83 instructions including extensions Zmm (ldm/stm), Zp (packed int8), Za (atomics), Zpriv. All extensions are unratified.
           Evidence: RTL simulated against the Python reference simulator in iverilog (cosim.log). Simulators agree with each other.
           NOT done: logic synthesis, place and route, GDS, timing, power, fabrication. No speed, power or area numbers exist for NUL-N1.
+          OS: NUL-Linux and NUL-BSD, two from-scratch Unix-style kernels (os/), boot on the reference simulator only (docs/NUL_UNIX_OS.md). They are not Linux or BSD.
           Previous synthesized design: NXD-0 (NUL-mini), see the gds-* releases.
           M
           sed -i 's/^          //' "$N/MANIFEST.md"

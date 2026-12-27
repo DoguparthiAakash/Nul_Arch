@@ -1,0 +1,114 @@
+; NUL kernel hardware layer (HAL): boot, trap entry/exit, control-register accessors. Generated pattern, hand-readable.
+; Frame (136 bytes): word i = register ri (r0 slot unused), word 32 (offset 128) = epc. The kernel points hal_frame at the process frame.
+        .text
+        .global _start
+        .extern kmain
+        .extern trap_c
+        .global hal_resume
+        .global hal_frame
+_start: li sp, 0x80030000
+        la r1, hal_trap
+        csrw tvec, r1
+        bl kmain
+        hlt
+hal_trap:
+        csrw scratch, r1
+        la r1, hal_frame
+        lw r1, [r1, 0]
+        sw r2, [r1, 8]
+        sw r3, [r1, 12]
+        sw r4, [r1, 16]
+        sw r5, [r1, 20]
+        sw r6, [r1, 24]
+        sw r7, [r1, 28]
+        sw r8, [r1, 32]
+        sw r9, [r1, 36]
+        sw r10, [r1, 40]
+        sw r11, [r1, 44]
+        sw r12, [r1, 48]
+        sw r13, [r1, 52]
+        sw r14, [r1, 56]
+        sw r15, [r1, 60]
+        sw r16, [r1, 64]
+        sw r17, [r1, 68]
+        sw r18, [r1, 72]
+        sw r19, [r1, 76]
+        sw r20, [r1, 80]
+        sw r21, [r1, 84]
+        sw r22, [r1, 88]
+        sw r23, [r1, 92]
+        sw r24, [r1, 96]
+        sw r25, [r1, 100]
+        sw r26, [r1, 104]
+        sw r27, [r1, 108]
+        sw r28, [r1, 112]
+        sw r29, [r1, 116]
+        sw r30, [r1, 120]
+        sw r31, [r1, 124]
+        csrr r2, scratch
+        sw r2, [r1, 4]
+        csrr r2, epc
+        sw r2, [r1, 128]
+        li sp, 0x80030000
+        bl trap_c
+hal_resume:
+        la r1, hal_frame
+        lw r1, [r1, 0]
+        lw r2, [r1, 128]
+        csrw epc, r2
+        li r2, 6
+        csrw status, r2
+        lw r2, [r1, 8]
+        lw r3, [r1, 12]
+        lw r4, [r1, 16]
+        lw r5, [r1, 20]
+        lw r6, [r1, 24]
+        lw r7, [r1, 28]
+        lw r8, [r1, 32]
+        lw r9, [r1, 36]
+        lw r10, [r1, 40]
+        lw r11, [r1, 44]
+        lw r12, [r1, 48]
+        lw r13, [r1, 52]
+        lw r14, [r1, 56]
+        lw r15, [r1, 60]
+        lw r16, [r1, 64]
+        lw r17, [r1, 68]
+        lw r18, [r1, 72]
+        lw r19, [r1, 76]
+        lw r20, [r1, 80]
+        lw r21, [r1, 84]
+        lw r22, [r1, 88]
+        lw r23, [r1, 92]
+        lw r24, [r1, 96]
+        lw r25, [r1, 100]
+        lw r26, [r1, 104]
+        lw r27, [r1, 108]
+        lw r28, [r1, 112]
+        lw r29, [r1, 116]
+        lw r30, [r1, 120]
+        lw r31, [r1, 124]
+        lw r1, [r1, 4]
+        eret
+        .global hal_cause
+hal_cause: csrr r1, cause
+        ret
+        .global hal_epc
+hal_epc: csrr r1, epc
+        ret
+        .global hal_tval
+hal_tval: csrr r1, tval
+        ret
+        .global hal_time
+hal_time: csrr r1, time
+        ret
+        .global hal_set_timer
+hal_set_timer: csrw timecmp, r1
+        ret
+        .global hal_set_ptbase
+hal_set_ptbase: csrw ptbase, r1
+        ret
+        .global hal_halt
+hal_halt: hlt
+        .data
+hal_frame: .word 0

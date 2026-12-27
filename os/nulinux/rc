@@ -1,0 +1,29 @@
+# NUL-Linux boot script, run by /bin/sh from init
+echo hello from the shell
+cat /etc/motd
+cat /proc/version
+cat /proc/cpuinfo
+ls /bin
+echo one two three | wc
+echo needle in haystack | grep needle
+echo abc > /tmp/f
+echo def >> /tmp/f
+cat /tmp/f
+cat /tmp/f | wc
+ls /tmp
+rm /tmp/f
+echo nothing > /dev/null
+forktest
+pingpong
+heap
+hello
+segv
+evil 1
+evil 2
+evil 3
+echo the shell still runs after the segmentation fault
+nosuchcommand
+forkmax
+cat /proc/self/status
+uname
+spin 2000

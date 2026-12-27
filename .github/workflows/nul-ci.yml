@@ -43,6 +43,7 @@ jobs:
           python3 tools/test_nucc.py
           python3 tools/test_structs.py
           python3 tools/test_fnptr.py
+          python3 tools/test_unixos.py
           python3 tools/nulsoc.py
           python3 tools/nulcoh.py
           python3 tools/nulnxs3.py

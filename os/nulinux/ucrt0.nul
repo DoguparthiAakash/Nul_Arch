@@ -1,0 +1,15 @@
+; NUL-Linux user start and system call stub: number in r1, arguments r2..r4 (the same registers as the C arguments of sys(n,a,b,c)), result r1 (-errno on failure).
+; Program start: argc at [sp], argv = sp+4; calls main(argc, argv), then exit(result) (system call 1).
+        .text
+        .global _start
+        .extern main
+        .global sys
+_start: lw r1, [sp, 0]
+        addi r2, sp, 4
+        bl main
+        mov r2, r1
+        li r1, 1
+        syscall
+        hlt
+sys:    syscall
+        ret

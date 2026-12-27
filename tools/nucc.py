@@ -11,18 +11,32 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.ins
 import nulasm, nuld, nulelf
 
 
-def compile_c(path, flags):
+def expand_includes(path, seen=None, inc=()):
+    """Textual #include "file" (quoted only, relative to the including file, each file once). NULCC itself ignores #include."""
+    import re
+    seen = set() if seen is None else seen
+    def sub(m):
+        f = os.path.normpath(os.path.join(os.path.dirname(path), m.group(1)))
+        for d in inc:
+            if not os.path.exists(f): f = os.path.normpath(os.path.join(d, m.group(1)))
+        if f in seen: return ""
+        seen.add(f); return expand_includes(f, seen, inc)
+    return re.sub(r'^[ \t]*#[ \t]*include[ \t]*"([^"]+)"[ \t]*$', sub, open(path).read(), flags=re.M)
+
+
+def compile_c(path, flags, inc=()):
     with tempfile.TemporaryDirectory() as td:
-        s = f"{td}/o.s"; r = subprocess.run(["node", ROOT + "/tools/nulcc_cli.js", path, s, "--obj"] + flags, capture_output=True, text=True)
-        if r.returncode: raise nulasm.AsmError(r.stderr.strip() or "NULCC failed")
+        src = f"{td}/in.c"; open(src, "w").write(expand_includes(path, None, inc))
+        s = f"{td}/o.s"; r = subprocess.run(["node", ROOT + "/tools/nulcc_cli.js", src, s, "--obj"] + flags, capture_output=True, text=True)
+        if r.returncode: raise nulasm.AsmError(os.path.basename(path) + ": " + (r.stderr.strip() or "NULCC failed"))
         return nuld.write_object(nulasm.assemble_object(open(s).read(), os.path.basename(path)))
 
 
-def build(sources, flags=(), stdlib=True, entry="_start"):
-    objs = [nuld.write_object(nulasm.assemble_object(open(ROOT + "/lib/crt0.nul").read(), "crt0.nul"))]
-    for f in sources: objs.append(compile_c(f, list(flags)) if f.endswith(".c") else open(f, "rb").read() if f.endswith(".o") else nuld.write_object(nulasm.assemble_object(open(f).read(), f)))
+def build(sources, flags=(), stdlib=True, entry="_start", inc=(), crt0=None, **kw):
+    objs = [nuld.write_object(nulasm.assemble_object(open(crt0 or ROOT + "/lib/crt0.nul").read(), "crt0.nul"))]
+    for f in sources: objs.append(compile_c(f, list(flags), inc) if f.endswith(".c") else open(f, "rb").read() if f.endswith(".o") else nuld.write_object(nulasm.assemble_object(open(f).read(), f)))
     if stdlib: objs.append(compile_c(ROOT + "/lib/libnul.c", list(flags)))
-    return nuld.link(objs, entry)
+    return nuld.link(objs, entry, **kw)
 
 
 def main(argv=None):
