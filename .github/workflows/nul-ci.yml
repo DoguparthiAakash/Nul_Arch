@@ -40,9 +40,9 @@ jobs:
           python3 tools/test_zp.py
           python3 tools/test_za.py
           python3 tools/test_nuld.py
-          python3 tools/test_nucc.py
-          python3 tools/test_structs.py
-          python3 tools/test_fnptr.py
+          python3 tools/test_nucc.py > t.log 2>&1 || { echo "::error::tools/test_nucc.py: $(tail -8 t.log | tr '\n' '|' | cut -c1-800)"; exit 1; }
+          python3 tools/test_structs.py > t.log 2>&1 || { echo "::error::tools/test_structs.py: $(tail -8 t.log | tr '\n' '|' | cut -c1-800)"; exit 1; }
+          python3 tools/test_fnptr.py > t.log 2>&1 || { echo "::error::tools/test_fnptr.py: $(tail -8 t.log | tr '\n' '|' | cut -c1-800)"; exit 1; }
           python3 tools/nulsoc.py
           python3 tools/nulcoh.py
           python3 tools/nulnxs3.py
