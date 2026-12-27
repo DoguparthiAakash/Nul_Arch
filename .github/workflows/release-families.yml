@@ -1,0 +1,81 @@
+name: Release chip families
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-families.yml', 'rtl/nulmini.v', 'rtl/nulp1.v', 'rtl/nul_cluster.v', 'rtl/nul_phm.v']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - name: Tools
+        run: sudo apt-get update && sudo apt-get install -y iverilog
+      - name: Verify each family
+        run: |
+          set -e
+          mkdir -p b
+          # NXD-0 / NUL-mini
+          iverilog -g2012 -o b/nxd0 rtl/nulmini.v rtl/nxd0_rom.v rtl/nxd0_soc.v rtl/nxd0_chip.v rtl/tb/tb_nxd0_chip.v
+          vvp b/nxd0 | tee b/nxd0.log; grep -q '^PASS' b/nxd0.log
+          # NUL-P1 (compile check only)
+          iverilog -g2012 -o b/p1 rtl/nulp1.v && echo "nulp1 compiles" | tee b/p1.log
+          # NUL-CLUSTER / PHM
+          iverilog -g2012 -o b/phm rtl/nul_phm.v rtl/tb/tb_nul_phm.v; vvp b/phm | tee b/phm.log; grep -q '^PASS' b/phm.log
+          iverilog -g2012 -o b/hyst rtl/nul_phm.v rtl/tb/tb_nul_phm_hyst.v; vvp b/hyst | tee b/hyst.log; grep -q '^PASS' b/hyst.log
+          iverilog -g2012 -o b/cl rtl/nul_phm.v rtl/nulmini.v rtl/nul_cluster.v rtl/tb/tb_nul_cluster.v; vvp b/cl | tee b/cl.log; grep -q '^PASS' b/cl.log
+          # NUL-N1
+          python3 isa/test_nulasm.py
+          python3 site/test_nulcore.py
+          python3 tools/cosim_nulcore.py --random 40 --no-mutants | tee b/n1.log
+          # NXS SoC family models
+          python3 tools/nulsoc.py | tee b/nxs2.log
+          python3 tools/nulcoh.py | tee b/coh.log
+          python3 tools/nulnxs3.py | tee b/nxs3.log
+          # NUL-Q
+          node site/test_qsim.js | tee b/q.log
+      - name: Bundle
+        id: b
+        run: |
+          D=$(date -u +%Y%m%d); S=$(git rev-parse --short HEAD); N="nul-families-$D-$S"
+          mkdir -p "$N"/{nul-mini-nxd0,nul-p1,nul-n1,nul-cluster-phm,nxs-soc,nul-q}/logs
+          cp rtl/nulmini.v rtl/nxd0_rom.v rtl/nxd0_soc.v rtl/nxd0_chip.v rtl/nxd0_top.v rtl/tb/tb_nxd0_chip.v prototype/prog.hex docs/architecture/NXD0_PROTOTYPE.md docs/architecture/NXD1_SPEC.md "$N/nul-mini-nxd0/"
+          cp b/nxd0.log "$N/nul-mini-nxd0/logs/"
+          cp rtl/nulp1.v rtl/nulp1_x8.v rtl/nulp1_x32.v prototype/pipe_check.py "$N/nul-p1/"; cp b/p1.log "$N/nul-p1/logs/"
+          cp -r rtl/nulcore.v isa lib "$N/nul-n1/"; cp docs/architecture/NUL_{ISA,PRIV,ABI,ZMM,ZP,ZA,OBJECT}.md "$N/nul-n1/"
+          cp tools/nuld.py tools/nucc.py tools/nulelf.py tools/nulcc_cli.js "$N/nul-n1/"; cp site/public/assets/nulcc.js site/public/assets/nulcore.js "$N/nul-n1/"
+          cp b/n1.log "$N/nul-n1/logs/"
+          cp rtl/nul_phm.v rtl/nul_cluster.v rtl/tb/tb_nul_phm.v rtl/tb/tb_nul_phm_hyst.v rtl/tb/tb_nul_cluster.v "$N/nul-cluster-phm/"
+          cp b/phm.log b/hyst.log b/cl.log "$N/nul-cluster-phm/logs/"
+          cp docs/architecture/NUL_{SOC,NXS2,NXS3,COHERENCE,HM}.md tools/nulsoc.py tools/nulcoh.py tools/nulnxs3.py "$N/nxs-soc/"
+          cp b/nxs2.log b/coh.log b/nxs3.log "$N/nxs-soc/logs/"
+          cp docs/architecture/NUL_Q.md site/test_qsim.js "$N/nul-q/"; cp b/q.log "$N/nul-q/logs/"
+          cat > "$N/FAMILIES.md" <<M
+          # NUL chip families, latest design of each ($D, $S)
+          | Family | Latest design | Evidence in this release |
+          |---|---|---|
+          | NUL-mini / NXD-0 | RTL, 8/32-bit, SoC wrapper | Implemented, simulated (testbench PASS). Synthesis numbers: NXD0_PROTOTYPE.md (from OpenLane runs, not re-run here) |
+          | NUL-P1 | 5-stage pipeline RTL, x8 and x32 | Implemented, compiles only. No testbench in this release. Equivalence script needs yosys |
+          | NUL-N1 | NUL-ISA core RTL, 83 instructions | Implemented, co-simulated against the Python model. Not synthesized: no speed, power or area numbers |
+          | NUL-CLUSTER / PHM | cluster and power/thermal manager RTL | Implemented, testbenches PASS (including hysteresis). Not synthesized here |
+          | NXS-1/2/3 SoCs | reference floorplans, coherence model, multi-die model | Specified and Modeled only. No RTL for the engines. NXS-3 is inspired by public facts about Apple M-series; no Apple design is used |
+          | NUL-Q | quantum simulator spec and tests | Modeled |
+          Nothing here is Fabricated or Measured. Logs of every check are in each family folder.
+          M
+          sed -i 's/^          //' "$N/FAMILIES.md"
+          for f in nul-mini-nxd0 nul-p1 nul-n1 nul-cluster-phm nxs-soc nul-q; do tar czf "$N-$f.tar.gz" -C "$N" "$f"; done
+          tar czf "$N-all.tar.gz" "$N"
+          sha256sum "$N"*.tar.gz > SHA256SUMS
+          echo "name=$N" >> "$GITHUB_OUTPUT"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          N=${{ steps.b.outputs.name }}
+          gh release create "chip-$N" --prerelease --title "NUL chip families $N" --notes-file "$N/FAMILIES.md" "$N"*.tar.gz SHA256SUMS

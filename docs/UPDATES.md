@@ -315,3 +315,6 @@ Fabricated, Measured. Nothing here is Fabricated or Measured.
 - Design inspired by publicly stated Apple M-series ideas (two CPU classes, matrix units in GPU cores, neural engine, unified memory, fused dies), using only public figures and no Apple implementation. `NUL_NXS3.md`, floorplan SVG, `tools/nulnxs3.py` (tier arithmetic, die-to-die requirement, roofline with assumed inputs, memory interleave checked on 7 streams x 3 tiers with a failing control).
 - The first interleave hash failed the stride check and was replaced by a field-folding XOR.
 - Not done: any RTL for NUL-S1/E1/G/U, split-transaction coherence, FPGA prototype. No speed, power or area claims.
+
+## 2026-12-27: release of the latest design of each chip family
+New workflow `release-families.yml` verifies each family (NXD-0/NUL-mini, NUL-P1 compile, NUL-N1 cosim, NUL-CLUSTER/PHM, NXS-2/3 models, NUL-Q) and publishes `chip-nul-families-<date>-<sha>` with one tarball per family, `FAMILIES.md` (evidence per family) and SHA256SUMS. NUL-P1 has no testbench yet; NXS engines have no RTL; nothing synthesized or measured by this release.
