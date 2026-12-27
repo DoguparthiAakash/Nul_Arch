@@ -1,0 +1,14 @@
+; user program start: argc at [sp], argv = sp+4; calls main(argc, argv), then exit(result) (syscall 1 in both NUL-Linux and NUL-BSD).
+        .text
+        .global _start
+        .extern main
+        .global sys
+_start: lw r1, [sp, 0]
+        addi r2, sp, 4
+        bl main
+        mov r2, r1
+        li r1, 1
+        syscall
+        hlt
+sys:    syscall
+        ret
