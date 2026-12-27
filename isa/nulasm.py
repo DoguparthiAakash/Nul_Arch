@@ -40,8 +40,12 @@ BIN = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast
        ast.Mod: operator.mod}
 
 
+CMP = {ast.Eq: operator.eq, ast.NotEq: operator.ne, ast.Lt: operator.lt, ast.LtE: operator.le, ast.Gt: operator.gt, ast.GtE: operator.ge}
+
+
 def evaluate(expr, syms):
     expr = expr.strip().lstrip("#")
+    expr = re.sub(r"!(?!=)", " not ", expr.replace("&&", " and ").replace("||", " or "))      # C-style logic operators
     try: tree = ast.parse(expr, mode="eval")
     except SyntaxError: raise ValueError(f"cannot parse expression {expr!r}")
 
@@ -53,6 +57,10 @@ def evaluate(expr, syms):
             near = difflib.get_close_matches(n.id, list(syms), 1)
             raise ValueError(f"unknown symbol {n.id!r}" + (f" (did you mean {near[0]!r}?)" if near else ""))
         if isinstance(n, ast.BinOp) and type(n.op) in BIN: return BIN[type(n.op)](ev(n.left), ev(n.right))
+        if isinstance(n, ast.Compare) and len(n.ops) == 1 and type(n.ops[0]) in CMP: return int(CMP[type(n.ops[0])](ev(n.left), ev(n.comparators[0])))
+        if isinstance(n, ast.BoolOp): 
+            vs = [ev(x) for x in n.values]; return int(all(vs) if isinstance(n.op, ast.And) else any(vs))
+        if isinstance(n, ast.UnaryOp) and isinstance(n.op, ast.Not): return int(not ev(n.operand))
         if isinstance(n, ast.UnaryOp):
             v = ev(n.operand)
             if isinstance(n.op, ast.USub): return -v
@@ -114,6 +122,7 @@ class Program:
 def preprocess(text, filename):
     """Expand macros; return list of (file, line, text)."""
     lines = [(filename, i + 1, strip_comment(l), l) for i, l in enumerate(text.splitlines())]
+    lines = flow(lines, dict(DEFINES), filename)               # .include, .if/.ifdef/.else/.endif, .rept (macro bodies are left alone)
     macros, out, uid, i = {}, [], [0], 0
 
     def expand(ls, depth=0):
@@ -144,7 +153,94 @@ def preprocess(text, filename):
                 else: res.append((f, n, t, raw))
             k += 1
         return res
-    return expand(lines)
+    return local_labels(flow(expand(lines), dict(DEFINES), filename))
+
+
+DEFINES = {}          # -D NAME=VALUE from the command line (or set by a caller before assembling)
+
+
+def flow(ls, defs, filename, depth=0):
+    """Assembly-time control: .include "file", .if expr / .ifdef / .ifndef / .else / .endif, .rept n / .endr, .error "msg".
+    .macro ... .endm blocks are copied through untouched (they are expanded later, then flow runs again on the result)."""
+    out, k, stack = [], 0, []                                  # stack of [parent_active, this_branch_taken, active]
+    active = lambda: all(x[2] for x in stack)
+    while k < len(ls):
+        f, n, t, raw = ls[k]
+        lm = re.match(r"((?:[A-Za-z_][\w.]*:\s*)+)(\.(?:if|ifdef|ifndef|else|endif|rept|endr|include|error)\b.*)$", t, re.I)
+        if lm:                                                  # a label in front of a control directive: keep the label as its own line
+            if active(): out.append((f, n, lm[1].strip(), raw))
+            t = lm[2]
+        m = re.match(r"\.(\w+)\s*(.*)$", t)
+        d = m[1].lower() if m else ""
+        if d == "macro":
+            j = k
+            while j < len(ls) and not re.match(r"\.endm\b", ls[j][2], re.I): j += 1
+            if active(): out += ls[k:j + 1]
+            k = j + 1; continue
+        if d in ("if", "ifdef", "ifndef"):
+            if active():
+                try:
+                    c = (m[2].strip() in defs) if d == "ifdef" else (m[2].strip() not in defs) if d == "ifndef" else bool(evaluate(m[2], defs))
+                except ValueError as ex: raise AsmError(f".if: {ex}", f, n, raw)
+            else: c = False
+            stack.append([active(), c, c]); k += 1; continue
+        if d == "else":
+            if not stack: raise AsmError(".else without .if", f, n, raw)
+            st = stack[-1]; st[2] = st[0] and not st[1]; k += 1; continue
+        if d == "endif":
+            if not stack: raise AsmError(".endif without .if", f, n, raw)
+            stack.pop(); k += 1; continue
+        if not active(): k += 1; continue
+        if d == "include":
+            mm = re.fullmatch(r'"(.+)"', m[2].strip())
+            if not mm: raise AsmError('expected .include "file"', f, n, raw)
+            if depth > 10: raise AsmError("includes nested too deeply", f, n, raw)
+            path = os.path.join(os.path.dirname(f) if f != "<input>" else ".", mm[1])
+            try: txt = open(path).read()
+            except OSError: raise AsmError(f"cannot open include file {mm[1]!r}", f, n, raw)
+            out += flow([(path, i + 1, strip_comment(l), l) for i, l in enumerate(txt.splitlines())], defs, path, depth + 1)
+        elif d == "rept":
+            cnt = evaluate(m[2], defs); j, lvl = k + 1, 1
+            while j < len(ls):
+                dj = re.match(r"\.(\w+)", ls[j][2]); dj = dj[1].lower() if dj else ""
+                lvl += dj == "rept"; lvl -= dj == "endr"
+                if lvl == 0: break
+                j += 1
+            if j >= len(ls): raise AsmError(".rept has no .endr", f, n, raw)
+            out += flow(ls[k + 1:j] * cnt, defs, filename, depth + 1); k = j
+        elif d == "error": raise AsmError(".error: " + m[2].strip().strip('"'), f, n, raw)
+        else:
+            mm = re.match(r"\.(equ|set)\s+(\w+)\s*,\s*(.+)$", t, re.I)
+            if mm:
+                try: defs[mm[2]] = evaluate(mm[3], defs)
+                except ValueError: pass
+            out.append((f, n, t, raw))
+        k += 1
+    if stack: raise AsmError(".if without .endif", filename, 0, "")
+    return out
+
+
+def local_labels(ls):
+    """Numeric local labels: `1:` defines one, `1b` is the nearest one behind, `1f` the nearest one ahead. Each gets a unique name."""
+    defs, names = {}, {}
+    for idx, (f, n, t, raw) in enumerate(ls):
+        m = re.match(r"(\d+):", t)
+        if m: defs.setdefault(m[1], []).append(idx); names[(m[1], idx)] = f".Lnum{m[1]}_{len(defs[m[1]])}"
+    if not defs: return ls
+    out = []
+    for idx, (f, n, t, raw) in enumerate(ls):
+        m = re.match(r"(\d+):\s*(.*)$", t)
+        head = ""
+        if m: head, t = names[(m[1], idx)] + ":", m[2]
+        def ref(mm):
+            num, way = mm[1], mm[2]
+            if num not in defs: return mm[0]
+            cand = [i for i in defs[num] if (i <= idx if way == "b" else i > idx)]
+            if not cand: raise AsmError(f"no local label {num}{way} reachable", f, n, raw)
+            return names[(num, cand[-1] if way == "b" else cand[0])]
+        t = re.sub(r"(?<![\w.#])(\d+)([bf])\b", ref, t)
+        out.append((f, n, (head + " " + t).strip() if head else t, raw))
+    return out
 
 
 def assemble_source(text, filename="<input>", optimize=False, base=None, data_base=None):
@@ -217,7 +313,7 @@ def assemble_source(text, filename="<input>", optimize=False, base=None, data_ba
         if dn == "text": section = "text"
         elif dn in ("rodata", "bss") and _OBJ is None: section = "data"        # plain assembly keeps one flat data area
         elif dn in ("data", "rodata", "bss"): section = dn; data = bufs[dn]
-        elif dn in ("equ", "set", "global", "globl", "extern"): continue
+        elif dn in ("equ", "set", "global", "globl", "extern", "error"): continue
         elif section in DSEC:
             if section == "bss" and dn not in ("space", "align"): err(f".{dn} cannot hold initialized data in .bss (use .space)", f, n, raw)
             if dn in ("word", "half", "byte"):
@@ -233,13 +329,17 @@ def assemble_source(text, filename="<input>", optimize=False, base=None, data_ba
             elif dn == "align":
                 a = 1 << val(rest, f, n, raw)
                 while len(data) % a: data.append(0)
-            elif dn in ("ascii", "asciz"):
+            elif dn == "fill":
+                a_ = split_ops(rest); cnt = val(a_[0], f, n, raw); sz = val(a_[1], f, n, raw) if len(a_) > 1 else 1; v_ = val(a_[2], f, n, raw) if len(a_) > 2 else 0
+                if sz not in (1, 2, 4): err(".fill size must be 1, 2 or 4", f, n, raw)
+                data += (v_ & ((1 << 8 * sz) - 1)).to_bytes(sz, "little") * cnt
+            elif dn in ("ascii", "asciz", "string"):
                 m = re.fullmatch(r'"(.*)"', rest.strip())
                 if not m: err("expected a quoted string", f, n, raw)
-                data += bytes(m[1].encode().decode("unicode_escape"), "latin1") + (b"\0" if dn == "asciz" else b"")
+                data += bytes(m[1].encode().decode("unicode_escape"), "latin1") + (b"\0" if dn in ("asciz", "string") else b"")
             else: err(f"unknown directive .{dn}", f, n, raw)
         else:
-            if dn in ("word", "half", "byte", "space", "ascii", "asciz", "align"): err(f".{dn} is only allowed in a .data section", f, n, raw)
+            if dn in ("word", "half", "byte", "space", "ascii", "asciz", "string", "fill", "align"): err(f".{dn} is only allowed in a .data section", f, n, raw)
             err(f"unknown directive .{dn}", f, n, raw)
     # code pass
     section = "text"; data = bufs["data"]
@@ -653,22 +753,53 @@ def assemble_object(text, filename="<input>"):
     finally: _OBJ = None
 
 
+def lint(pr, text):
+    """Warnings for likely mistakes: labels nobody uses, writes to r0 (discarded), code that can never run. Returns (file, line, message) tuples."""
+    out, nop = [], assemble("nop").words[0]
+    used = lambda name: len(re.findall(r"(?<![\w.])" + re.escape(name) + r"(?![\w.])", text)) > 1
+    at = lambda i: pr.src_of[i] if i < len(pr.src_of) else ("<input>", 0, "")
+    labelled = set(pr.labels.values())
+    for name, i in sorted(pr.labels.items(), key=lambda kv: kv[1]):
+        if name.startswith((".L", "_")) or name in ("main", "start") or used(name): continue
+        out.append((*at(i)[:2], f"label {name!r} is never used"))
+    for i, it in enumerate(pr.items):
+        if pr.words[i] != nop and it.get("rd") == 0 and N.ISA[it["mn"]][0] in ("R", "RV", "R4", "U", "BF", "I", "MOVHI", "LD", "LDX"):
+            out.append((*at(i)[:2], f"{it['mn']} writes r0, the result is discarded"))
+        if i and i not in labelled and pr.items[i - 1]["mn"] in ("b", "jr", "hlt", "eret"):
+            out.append((*at(i)[:2], "unreachable code (follows an unconditional jump, return or halt and has no label)"))
+    return out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="NUL assembler")
     ap.add_argument("src", nargs="?"); ap.add_argument("-O", action="store_true", help="optimize and report")
     ap.add_argument("--list", action="store_true"); ap.add_argument("--map", action="store_true"); ap.add_argument("--run", action="store_true")
     ap.add_argument("--energy", action="store_true", help="run on the simulator and print relative energy (assumed weights)")
     ap.add_argument("--hex"); ap.add_argument("--bin"); ap.add_argument("--disasm", metavar="BIN")
+    ap.add_argument("-D", action="append", default=[], metavar="NAME[=VALUE]", help="define a symbol for .if/.ifdef (value defaults to 1)")
+    ap.add_argument("--lint", action="store_true", help="warn about unused labels, writes to r0 and unreachable code")
+    ap.add_argument("--stats", action="store_true", help="instruction mix and code size")
     a = ap.parse_args(argv)
     if a.disasm:
         b = open(a.disasm, "rb").read()
         for i in range(0, len(b) - 3, 4): print(f"{N.BASE + i:08x}  {int.from_bytes(b[i:i + 4], 'little'):08x}  {disasm(int.from_bytes(b[i:i + 4], 'little'), N.BASE + i)}")
         return 0
     if not a.src: ap.error("source file required")
-    try: pr = assemble(open(a.src).read(), a.src, a.O)
+    for d in a.D:
+        k, _, v = d.partition("="); DEFINES[k] = int(v, 0) if v else 1
+    src_text = open(a.src).read()
+    try: pr = assemble(src_text, a.src, a.O)
     except AsmError as e: print(e, file=sys.stderr); return 1
     print(f"{a.src}: {len(pr.words)} instructions ({4 * len(pr.words)} bytes), {len(pr.data)} bytes of data")
     for n in pr.notes: print("  opt:", n)
+    if a.lint:
+        w = lint(pr, src_text)
+        for f_, n_, m_ in w: print(f"{a.src}:{n_}: warning: {m_}")
+        print(f"lint: {len(w)} warning(s)")
+    if a.stats:
+        mix = {}
+        for it in pr.items: mix[klass(it["mn"])] = mix.get(klass(it["mn"]), 0) + 1
+        print("  code:", ", ".join(f"{k} {v}" for k, v in sorted(mix.items(), key=lambda kv: -kv[1])))
     if a.list: print(listing(pr))
     if a.map:
         for l, i in sorted(pr.labels.items(), key=lambda kv: kv[1]): print(f"  {N.BASE + 4 * i:08x}  {l}")

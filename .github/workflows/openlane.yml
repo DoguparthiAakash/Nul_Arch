@@ -6,7 +6,7 @@ name: openlane
 on:
   push:
     branches: [main]
-    paths: ['rtl/**', 'prototype/prog.hex', 'prototype/openlane/**', '.github/workflows/openlane.yml']
+    paths: ['rtl/nulcore.v', 'rtl/nulmini.v', 'rtl/nulp1*.v', 'rtl/nxd0*.v', 'rtl/nul_*.v', 'prototype/prog.hex', 'prototype/openlane/**', '.github/workflows/openlane.yml']
   workflow_dispatch:
 permissions:
   contents: write      # lets the job publish GDS releases (rollback points)
@@ -30,6 +30,10 @@ jobs:
           - {tag: p1x32, cfg: p1x32_config.json, period: 5}
           - {tag: p1x8, cfg: p1x8_config.json, period: 5}
           - {tag: p1x8, cfg: p1x8_config.json, period: 3}
+          # NUL-N1 core only (nulcore: no memories, instruction and data ports are outputs/inputs); first back-end runs for N1
+          - {tag: n1core, cfg: n1_config.json, period: 20, publish: true}
+          - {tag: n1core, cfg: n1_config.json, period: 12}
+          - {tag: n1core, cfg: n1_config.json, period: 8}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -99,4 +103,4 @@ jobs:
                     "magic__drc_error__count", "klayout__drc_error__count", "design__lvs_error__count", "antenna__violating__nets"]:
               print(f"- {k}: {g(k)}")
           PY
-          gh release create "$T" pub/* --title "$T" --notes-file notes.md --target ${{ github.sha }}
+          gh release create "$T" pub/* ${{ matrix.tag == 'n1core' && '--prerelease' || '' }} --title "$T" --notes-file notes.md --target ${{ github.sha }}

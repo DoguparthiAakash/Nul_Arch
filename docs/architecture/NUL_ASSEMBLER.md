@@ -14,6 +14,7 @@ python3 isa/nulasm.py prog.nul --list --run          assemble, show listing, run
 python3 isa/nulasm.py prog.nul -O --energy           optimize (with a report), run, print relative energy
 python3 isa/nulasm.py prog.nul --map --hex out.hex   symbol map, write a hex image (one 32-bit word per line)
 python3 isa/nulasm.py --disasm out.bin               disassemble a binary
+python3 isa/nulasm.py prog.nul -D FAST --lint --stats  define a symbol; warn about unused labels, writes to r0, unreachable code; instruction mix
 ```
 Errors name the file, line and source text, and suggest a fix where possible, for example `unknown instruction 'addd' (did you mean 'add'?)`.
 
@@ -27,6 +28,12 @@ Errors name the file, line and source text, and suggest a fix where possible, fo
 | Macros | `.macro name a, b` ... `.endm`; use `\a` for an argument and `\@` for a number unique to each use |
 | Register names | `r0` to `r31`, `zero`, `lr`, `sp`, `a0`-`a3` (r1-r4), `t0`-`t10` (r5-r15), `s0`-`s7` (r16-r23), `s8` (r29) |
 | Immediates | `#5` or just `5`; expressions allowed |
+| Include | `.include "file"` (path relative to the including file, nested up to 10 deep) |
+| Conditional assembly | `.if expr`, `.ifdef NAME`, `.ifndef NAME`, `.else`, `.endif`; expressions may use `== != < <= > >=`, `&& \|\| !`; symbols come from `.equ` and `-D NAME[=VALUE]` |
+| Repeat | `.rept n` ... `.endr` (nesting allowed) |
+| Local labels | `1:` defines, `1b` is the nearest one behind, `1f` the nearest one ahead (reusable numbers) |
+| More data | `.string "s"` (same as `.asciz`), `.fill count, size, value` |
+| Stop the build | `.error "message"` (only when its branch is active) |
 Registers r24 to r28 are used as scratch and loop counters by the QEMU cross-check translator; keep them free in programs that are cross-checked.
 
 ## Shortcuts (each expands to real instructions)

@@ -1,0 +1,29 @@
+; Exercises the assembler's assembly-time features: .include, .if/.ifdef/.else/.endif, .rept, numeric local labels, .fill, .string, comparisons in expressions.
+; Result: r1 = 2 (or 1 with -D FAST), r2 = 7, r3 = 3 (three .rept additions), r4 = 0 after the local-label loop, r5 = 0x1234 from .fill, r6 = 'h'.
+        .include "asm_features_inc.nul"
+        .data
+msg:    .string "hi"
+        .align 2
+tab:    .fill 3, 2, 0x1234
+        .text
+main:   .ifdef FAST
+        li r1, 1
+        .else
+        li r1, 2
+        .endif
+        .if LIMIT > 2 && LIMIT < 9
+        li r2, 7
+        .endif
+        .rept 3
+        addi r3, r3, 1
+        .endr
+        li r4, 3
+1:      dec r4
+        cbnz r4, 1b
+        la r7, tab
+        lhu r5, [r7, 2]
+        la r7, msg
+        lbu r6, [r7, 0]
+        b 2f
+        hlt
+2:      hlt

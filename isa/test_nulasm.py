@@ -88,4 +88,22 @@ ie:
 oe:
 hlt""")
 check("loop: zero count skips; 3 x 4 nested loops with a shared end", c.r[2] == 0 and c.r[5] == 12 and c.r[3] == 3 and c.r[4] == 4, str(c.r[:8]))
+
+# 7. assembly-time features: .include, conditionals, .rept, numeric local labels, .fill, .string, lint
+src = open(f"{HERE}/programs_ext/asm_features.nul").read()
+pr = nulasm.assemble(src, f"{HERE}/programs_ext/asm_features.nul"); c = N.Core(pr.words, pr.data); c.run()
+check("asm features: include, .if, .rept, local labels, .fill, .string", (c.r[1], c.r[2], c.r[3], c.r[4], c.r[5], c.r[6]) == (2, 7, 3, 0, 0x1234, 0x68), str(c.r[:8]))
+nulasm.DEFINES["FAST"] = 1
+pr = nulasm.assemble(src, f"{HERE}/programs_ext/asm_features.nul"); c = N.Core(pr.words, pr.data); c.run(); del nulasm.DEFINES["FAST"]
+check("-D FAST selects the other branch", c.r[1] == 1, str(c.r[1]))
+def fails_with(text, frag):
+    try: nulasm.assemble(text, "t"); return False
+    except nulasm.AsmError as e: return frag in str(e)
+check(".if without .endif is an error", fails_with(".if 1\nhlt", ".if without .endif"))
+check(".error stops the build", fails_with(".error \"no good\"\nhlt", "no good"))
+check("unknown local label reference is an error", fails_with("b 3f\nhlt", "undefined label") or fails_with("b 3f\nhlt", "3f"))
+check("nested .rept", nulasm.assemble(".rept 2\n.rept 3\nnop\n.endr\n.endr\nhlt").words.__len__() == 7)
+w = nulasm.lint(nulasm.assemble("main: li r1, 1\nadd r0, r1, r1\nb done\nli r2, 2\nspare: nop\ndone: hlt"), "main: li r1, 1\nadd r0, r1, r1\nb done\nli r2, 2\nspare: nop\ndone: hlt")
+msgs = " | ".join(m for _, _, m in w)
+check("lint finds r0 write, unreachable code and an unused label", "writes r0" in msgs and "unreachable" in msgs and "'spare'" in msgs, msgs)
 print("ALL OK" if not fails else f"{fails} FAILED"); sys.exit(1 if fails else 0)

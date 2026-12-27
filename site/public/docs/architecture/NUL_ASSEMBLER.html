@@ -16,6 +16,7 @@ reports what it did, a disassembler, and a relative-energy report.</p>
 python3 isa/nulasm.py prog.nul -O --energy           optimize (with a report), run, print relative energy
 python3 isa/nulasm.py prog.nul --map --hex out.hex   symbol map, write a hex image (one 32-bit word per line)
 python3 isa/nulasm.py --disasm out.bin               disassemble a binary
+python3 isa/nulasm.py prog.nul -D FAST --lint --stats  define a symbol; warn about unused labels, writes to r0, unreachable code; instruction mix
 </code></pre>
 <p>Errors name the file, line and source text, and suggest a fix where possible, for example <code>unknown instruction 'addd' (did you mean 'add'?)</code>.</p>
 <h2 id="language">Language</h2>
@@ -54,6 +55,30 @@ python3 isa/nulasm.py --disasm out.bin               disassemble a binary
 <tr>
 <td>Immediates</td>
 <td><code>#5</code> or just <code>5</code>; expressions allowed</td>
+</tr>
+<tr>
+<td>Include</td>
+<td><code>.include "file"</code> (path relative to the including file, nested up to 10 deep)</td>
+</tr>
+<tr>
+<td>Conditional assembly</td>
+<td><code>.if expr</code>, <code>.ifdef NAME</code>, <code>.ifndef NAME</code>, <code>.else</code>, <code>.endif</code>; expressions may use <code>== != &lt; &lt;= &gt; &gt;=</code>, <code>&amp;&amp; \|\| !</code>; symbols come from <code>.equ</code> and <code>-D NAME[=VALUE]</code></td>
+</tr>
+<tr>
+<td>Repeat</td>
+<td><code>.rept n</code> ... <code>.endr</code> (nesting allowed)</td>
+</tr>
+<tr>
+<td>Local labels</td>
+<td><code>1:</code> defines, <code>1b</code> is the nearest one behind, <code>1f</code> the nearest one ahead (reusable numbers)</td>
+</tr>
+<tr>
+<td>More data</td>
+<td><code>.string "s"</code> (same as <code>.asciz</code>), <code>.fill count, size, value</code></td>
+</tr>
+<tr>
+<td>Stop the build</td>
+<td><code>.error "message"</code> (only when its branch is active)</td>
 </tr>
 <tr>
 <td>Registers r24 to r28 are used as scratch and loop counters by the QEMU cross-check translator; keep them free in programs that are cross-checked.</td>
