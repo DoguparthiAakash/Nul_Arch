@@ -43,10 +43,13 @@ jobs:
           python3 tools/test_nucc.py
           python3 tools/test_structs.py
           python3 tools/test_fnptr.py
-          python3 tools/test_unixos.py
           python3 tools/nulsoc.py
           python3 tools/nulcoh.py
           python3 tools/nulnxs3.py
+      - name: NUL-Linux and NUL-BSD kernels boot and pass
+        run: |
+          python3 tools/test_unixos.py > unixos.log 2>&1 || { echo "::error::$(tail -12 unixos.log | tr '\n' '|' | cut -c1-900)"; exit 1; }
+          cat unixos.log
       - name: NUL-OS (shell, packages, both simulators agree)
         run: python3 tools/test_nul_os.py
       - name: RTL co-simulation (no fault injection)
