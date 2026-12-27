@@ -309,3 +309,9 @@ Fabricated, Measured. Nothing here is Fabricated or Measured.
 - IR: calls may carry a function register (`blr`), new `lea_func`.
 - `tools/test_fnptr.py`: five programs (basic, tables, members, four arguments with live values around the call, recursion through a pointer) and a two-file qsort-style callback program, all identical to host gcc at up to three optimization settings; four rejection cases.
 - Not done: casts to function-pointer types, functions returning function pointers, varargs, unions, bit-fields, 64-bit integers.
+
+## 2026-12-27 NXS-3: unified-memory multi-die family
+
+- Design inspired by publicly stated Apple M-series ideas (two CPU classes, matrix units in GPU cores, neural engine, unified memory, fused dies), using only public figures and no Apple implementation. `NUL_NXS3.md`, floorplan SVG, `tools/nulnxs3.py` (tier arithmetic, die-to-die requirement, roofline with assumed inputs, memory interleave checked on 7 streams x 3 tiers with a failing control).
+- The first interleave hash failed the stride check and was replaced by a field-folding XOR.
+- Not done: any RTL for NUL-S1/E1/G/U, split-transaction coherence, FPGA prototype. No speed, power or area claims.

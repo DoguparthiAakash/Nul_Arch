@@ -45,6 +45,7 @@ jobs:
           python3 tools/test_fnptr.py
           python3 tools/nulsoc.py
           python3 tools/nulcoh.py
+          python3 tools/nulnxs3.py
       - name: NUL-OS (shell, packages, both simulators agree)
         run: python3 tools/test_nul_os.py
       - name: RTL co-simulation (no fault injection)

@@ -31,6 +31,7 @@ jobs:
           python3 tools/test_nucc.py
           python3 tools/nulsoc.py
           python3 tools/nulcoh.py
+          python3 tools/nulnxs3.py
           python3 tools/cosim_nulcore.py --random 40 --no-mutants | tee cosim.log
       - name: Bundle
         id: b
@@ -38,7 +39,7 @@ jobs:
           D=$(date -u +%Y%m%d); S=$(git rev-parse --short HEAD); N="nul-n1-rtl-$D-$S"
           mkdir -p "$N"
           cp -r rtl isa lib "$N"/
-          mkdir -p "$N/docs"; cp docs/architecture/NUL_{ISA,PRIV,ABI,ZMM,ZP,ZA,OBJECT,NXS2,COHERENCE,HM}.md "$N/docs/"
+          mkdir -p "$N/docs"; cp docs/architecture/NUL_{ISA,PRIV,ABI,ZMM,ZP,ZA,OBJECT,NXS2,NXS3,COHERENCE,HM}.md "$N/docs/"
           mkdir -p "$N/tools" "$N/os" "$N/iso" "$N/sim"
           cp tools/cosim_nulcore.py tools/build_nul_os.py tools/run_nul_os.py tools/nuld.py tools/nucc.py tools/nulelf.py tools/nulcc_cli.js tools/nulsoc.py tools/nulcoh.py tools/test_*.py "$N/tools/"
           cp -r os/*.c os/*.h os/pkgs "$N/os/"

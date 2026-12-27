@@ -1,0 +1,119 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NXS-3: a unified-memory, multi-die family (inspired by Apple's M-series ideas): NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../../favicon.ico" sizes="any"><link rel="icon" href="../../favicon-32.png" type="image/png" sizes="32x32"><link rel="icon" href="../../icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../../index.html">Overview</a><a href="../../how-it-works.html">How it works</a><a href="../../architecture.html">Architecture</a><a href="../../soc.html">SoC</a><a href="../../deep-dives.html">Deep dives</a><a href="../../isa.html">ISA</a><a href="../../assembler.html">Assembler</a><a href="../../compiler.html">Compiler</a><a href="../../simulator.html">Simulator</a><a href="../../chip.html">Chip</a><a href="../../quantum.html">Quantum</a><a href="../../os.html">OS</a><a href="../../nulos.html">NUL-OS</a><a href="../../resilience.html">Resilience</a><a href="../../silicon.html">Silicon</a><a href="../../materials.html">Materials</a><a href="../../research.html">Research</a><a href="../../reference.html">Reference</a><a href="../../docs/index.html" aria-current=page>Docs</a><a href="../../contribute.html">Contribute</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../../docs/index.html">All documents</a></p><h1 id="nxs-3-a-unified-memory-multi-die-family-inspired-by-apples-m-series-ideas">NXS-3: a unified-memory, multi-die family (inspired by Apple's M-series ideas)</h1>
+<p>Status: <strong>Specified</strong> (architecture) and <strong>Modeled</strong> (<code>tools/nulnxs3.py</code>). No RTL for any block except the NUL-N1 core's instruction set; nothing synthesized; no speed, power or area figure is claimed. Clock rates and array sizes below are <strong>assumed inputs</strong>, not results.</p>
+<h2 id="what-this-borrows-and-what-it-does-not">What this borrows, and what it does not</h2>
+<p>Apple's M-series designs are proprietary. This page uses only what Apple has said publicly, and takes ideas, not implementations. Public facts used (from Apple's announcements for the <a href="https://www.apple.com/newsroom/2026/03/apple-debuts-m5-pro-and-m5-max-to-supercharge-the-most-demanding-pro-workflows/">M5 Pro and M5 Max</a> and the <a href="https://www.macrumors.com/2026/08/25/apple-debuts-m5-ultra/">M5 Ultra</a>): two CPU core classes in one chip (6 "super" plus 12 performance cores), a GPU with a neural accelerator in every GPU core, a 16-core Neural Engine, one pool of unified memory shared by everything (up to 307 GB/s and 614 GB/s on the Pro and Max, up to 1.2 TB/s and 512 GB on the Ultra), media engines, and two or four dies joined by a die-to-die interconnect so that they act as one processor.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Idea (public)</th>
+<th>NXS-3 version</th>
+<th>Why it is worth having</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Unified memory, no copies between CPU, GPU, neural engine</td>
+<td>One physical address space and one coherent fabric (NUL-XB) for every agent; accelerators use the descriptor interface from <a href="../../docs/architecture/NUL_NXS2.html">NXS-2</a> on shared virtual addresses</td>
+<td>No staging copies; large models fit in the same memory the CPU uses</td>
+</tr>
+<tr>
+<td>Two CPU classes</td>
+<td>NUL-S1 (super: wide, for single-thread speed, planned), NUL-P1 (performance), NUL-E1 (efficiency, from the NUL-mini lineage) sharing an L2 per class</td>
+<td>Background work stays on the small cores; heat and battery follow</td>
+</tr>
+<tr>
+<td>Matrix hardware inside each GPU core</td>
+<td>NUL-G core = vector lanes + a matrix tile (the same engine interface and int8 <code>matmul</code> as NUL-T)</td>
+<td>One programming model for graphics and AI work</td>
+</tr>
+<tr>
+<td>Separate neural engine</td>
+<td>NUL-U neural cores (systolic MAC arrays + local SRAM)</td>
+<td>Lowest energy per operation for fixed-pattern AI</td>
+</tr>
+<tr>
+<td>Fused dies</td>
+<td>NUL-FUSE: a coherent die-to-die link; two dies (NXS-3D) or four (NXS-3Q) with one memory map</td>
+<td>Scale from one die without a new design</td>
+</tr>
+<tr>
+<td>Per-port I/O controllers, secure enclave, media engines</td>
+<td>Same split: one controller per port, NUL-SE enclave, video blocks per die</td>
+<td>Isolation and predictable throughput</td>
+</tr>
+</tbody>
+</table></div>
+<p>Not borrowed: any Apple instruction set, microarchitecture, circuit, layout or name. NUL-ISA is its own RISC-style ISA with hybrid extensions, and the cores here are NUL cores.</p>
+<h2 id="the-die-and-the-family">The die and the family</h2>
+<p>One die: 2 NUL-S1, 4 NUL-P1, 4 NUL-E1; 10 NUL-G cores; 8 NUL-U cores; 16 LPDDR5X channels of 16 bits (256-bit); 16 MiB of system level cache; media engine; secure enclave; display and I/O controllers. These counts are design targets chosen for the model, not benchmarks of anything.</p>
+<p><img alt="NXS-3D: two fused dies" src="../../assets/img/nxs3_fused.svg" /></p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Tier</th>
+<th>Dies</th>
+<th>S/P/E cores</th>
+<th>GPU cores</th>
+<th>Neural cores</th>
+<th>Memory bus</th>
+<th>Peak memory bandwidth*</th>
+<th>SLC</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NXS-3</td>
+<td>1</td>
+<td>2/4/4</td>
+<td>10</td>
+<td>8</td>
+<td>256-bit</td>
+<td>273 GB/s</td>
+<td>16 MiB</td>
+</tr>
+<tr>
+<td>NXS-3D</td>
+<td>2</td>
+<td>4/8/8</td>
+<td>20</td>
+<td>16</td>
+<td>512-bit</td>
+<td>546 GB/s</td>
+<td>32 MiB</td>
+</tr>
+<tr>
+<td>NXS-3Q</td>
+<td>4</td>
+<td>8/16/16</td>
+<td>40</td>
+<td>32</td>
+<td>1024-bit</td>
+<td>1,092 GB/s</td>
+<td>64 MiB</td>
+</tr>
+</tbody>
+</table></div>
+<p>* bus width / 8 x transfer rate, assuming LPDDR5X-8533 (8,533 MT/s). Apple's published bandwidths (307, 614 and about 1,200 GB/s) work out to the same bus widths at 9,600 MT/s, which shows the arithmetic; whether NUL ever reaches those rates depends on memory parts and PHY IP we do not have.</p>
+<h2 id="memory-interleave-checked">Memory interleave (checked)</h2>
+<p>Memory traffic is spread over every channel of every die in 64-byte lines, so no single channel or die becomes the limit. The mapping is a pure function of the address (all dies agree without talking): the line number is split into <code>log2(channels)</code>-bit fields and XORed together; the result picks die and channel. <code>tools/nulnxs3.py</code> checks balance on sequential, random and power-of-two-stride streams (128 bytes up to 1 MiB) on all three tiers, and also runs a plain-modulo control, which is <strong>15x off</strong> for a 1 KiB stride, so the test can fail. A first version of the hash (XOR of shifted copies) failed this check at strides of 128, 256 and 4096 bytes and was replaced; that is the reason the check exists.</p>
+<p>With uniform interleave across D dies, a fraction (D-1)/D of a die's accesses go to another die. At full memory load the link must carry, per direction per die, 137 GB/s (two dies) and 205 GB/s (four dies); the target is 1.5x that. Apple states an inter-die bandwidth above 4.4 TB/s for its four-die part; the NUL numbers are a modeled requirement, and delivering them needs advanced packaging that is not part of this project yet.</p>
+<h2 id="roofline-note-assumed-inputs">Roofline note (assumed inputs)</h2>
+<p>With assumed 16x16 int8 arrays at 1 GHz, one die's neural cores peak at about 4.1 TOPS and have 273 GB/s of memory behind them: about 0.07 bytes per operation. A matrix multiply must reuse each byte about 15 times to be compute-bound; that is the argument for the local SRAM and the SLC. These are formulas, not measurements.</p>
+<h2 id="coherence-and-ordering">Coherence and ordering</h2>
+<p>The cluster protocol is MESI (<a href="../../docs/architecture/NUL_COHERENCE.html">coherence model</a>). Across dies a directory in the SLC slices tracks sharers (modeled size: one bit per CPU cluster plus state, about 14 bits per 64-byte line on four dies). The split-transaction states, the memory-ordering rules (needed before multi-core Linux; <code>cas</code>/<code>amo</code> exist already, see <a href="../../docs/architecture/NUL_ZA.html">Za</a>) and accelerator coherence are <strong>not done</strong>.</p>
+<h2 id="order-of-work">Order of work</h2>
+<ol>
+<li>Split-transaction coherence model with a directory and two dies.</li>
+<li>NUL-E1: a small core derived from the frozen NUL-mini RTL, in the NUL-ISA subset (the only part of this family that could be synthesized soon).</li>
+<li>NUL-S1 / NUL-P1 microarchitecture study (decode width, out-of-order window) with the cycle model in the simulator.</li>
+<li>NUL-G and NUL-U engines in RTL behind the existing descriptor interface.</li>
+<li>FPGA prototype of one NUL-E1 + memory controller; only then any speed or power statement.</li>
+</ol></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../verification.html">verification page</a>.</div>
+<div><a href="../../verification.html">Verification</a><br><a href="../../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>
