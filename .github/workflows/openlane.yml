@@ -54,6 +54,15 @@ jobs:
         working-directory: prototype/openlane
         # OpenLane starts its container with a TTY; CI has none, so provide one via `script`
         run: script -qec "openlane --dockerized config_run.json" /dev/null
+      - name: Explain the failure (annotation with the failing flow step)
+        if: failure()
+        run: |
+          r=$(ls -d prototype/openlane/runs/*/ 2>/dev/null | tail -1)
+          if [ -z "$r" ]; then echo "::error::${{ matrix.tag }} ${{ matrix.period }}ns: no run directory"; exit 0; fi
+          d=$(ls -d "$r"[0-9]*/ 2>/dev/null | tail -1)
+          msg="$(basename "$d"): $(cat "$d"/*.log 2>/dev/null | grep -i -E "error|violat|fail|cannot|unable|no such|undefined" | tail -8 | cut -c1-200 | tr '\n' '|')"
+          [ -f "$r/error.log" ] && msg="$msg ERRORLOG: $(tail -5 "$r/error.log" | cut -c1-200 | tr '\n' '|')"
+          echo "::error::${{ matrix.tag }} ${{ matrix.period }}ns failed at ${msg:0:1400}"
       - name: Headline metrics (${{ matrix.tag }}, period ${{ matrix.period }} ns)
         if: always()
         run: |
