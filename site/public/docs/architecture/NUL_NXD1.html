@@ -5,7 +5,7 @@
 <link rel="stylesheet" href="../../assets/site.css"></head><body>
 <header class="top"><div class="wrap"><a href="../../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../../index.html">Overview</a><a href="../../how-it-works.html">How it works</a><a href="../../architecture.html">Architecture</a><a href="../../soc.html">SoC</a><a href="../../deep-dives.html">Deep dives</a><a href="../../isa.html">ISA</a><a href="../../assembler.html">Assembler</a><a href="../../compiler.html">Compiler</a><a href="../../simulator.html">Simulator</a><a href="../../chip.html">Chip</a><a href="../../quantum.html">Quantum</a><a href="../../os.html">OS</a><a href="../../nulos.html">NUL-OS</a><a href="../../resilience.html">Resilience</a><a href="../../silicon.html">Silicon</a><a href="../../materials.html">Materials</a><a href="../../research.html">Research</a><a href="../../reference.html">Reference</a><a href="../../docs/index.html" aria-current=page>Docs</a><a href="../../contribute.html">Contribute</a></nav></div></header>
 <section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../../docs/index.html">All documents</a></p><h1 id="nxd-1-the-first-full-chip-on-nul-n1">NXD-1: the first full chip on NUL-N1</h1>
-<p><strong>Status: Specified and Implemented (RTL), simulated end to end. Not synthesized as a whole, no layout, nothing fabricated.</strong></p>
+<p><strong>Status: Specified, Implemented (RTL), simulated end to end, and Synthesized + placed + routed once with open tools (SKY130, OpenLane) at a 40 ns clock. Not signed off, nothing fabricated or measured.</strong></p>
 <p>NXD-1 is the first complete system built around our own core, <strong>NUL-N1 (NUL-ISA)</strong>, not the RISC-V based NUL-mini/NXD-0. It is one core plus memory plus the small task-specific engines from <a href="../../docs/architecture/NUL_ASIC.html">NUL_ASIC.md</a>, so a program compiled by our own C compiler (NULCC) runs on it from reset.</p>
 <pre><code>            +-------------------------------+
  gpio_in --&gt;|            NXD-1              |--&gt; gpio_out[7:0]
@@ -65,8 +65,65 @@
 <li>No interrupt controller; the DMA completion flag is polled. No UART receiver, no caches, no paging in RTL.</li>
 <li>The ROM holds the demo program only; there is no boot loader, and initialised <code>.data</code> is not copied (RAM starts at zero).</li>
 <li>No fault-tolerance logic beyond the watchdog yet (no parity/ECC, no lockstep).</li>
-<li>No area, timing or power numbers: the whole-chip OpenLane run (<code>nxd1</code> in <code>.github/workflows/openlane.yml</code>) is configured at 40 ns and 30 ns but has not completed yet. NUL-N1 alone also has no back-end result yet; see <a href="../../docs/architecture/NUL_SCORECARD.html">NUL_SCORECARD.md</a>.</li>
 <li>Synthesis tool quirk found on the way: yosys mis-parsed a comment in <code>nulcore.v</code> as a divider; all RTL comments are now free of such text.</li>
-</ul></div></section>
+</ul>
+<h2 id="back-end-result-openlane-2-sky130a-40-ns-clock-tool-reported-run-on-commit-4677379">Back-end result (OpenLane 2, SKY130A, 40 ns clock; tool-reported, run on commit 4677379)</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th></th>
+<th>NUL-N1 core alone</th>
+<th>NXD-1 whole chip</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Standard cells (logic + flops, excl. fill/tap)</td>
+<td>33,801 (1,624 flops)</td>
+<td>72,579 (6,274 flops)</td>
+</tr>
+<tr>
+<td>Cell area</td>
+<td>0.249 mm²</td>
+<td>0.567 mm²</td>
+</tr>
+<tr>
+<td>Die (relative sizing, 40 % / 35 % utilisation)</td>
+<td>790 x 800 µm</td>
+<td>1,240 x 1,251 µm</td>
+</tr>
+<tr>
+<td>Setup slack, typical corner (25 °C, 1.8 V)</td>
+<td>+10.3 ns</td>
+<td>+16.4 ns</td>
+</tr>
+<tr>
+<td>Setup slack, slow corner (100 °C, 1.6 V)</td>
+<td><strong>-3.0 ns (35 violations)</strong></td>
+<td><strong>-5.1 ns (3,699 violations)</strong></td>
+</tr>
+<tr>
+<td>Hold slack (worst)</td>
+<td>+0.11 ns, 0 violations</td>
+<td>+0.11 ns, 0 violations</td>
+</tr>
+<tr>
+<td>Tool-estimated power at 25 MHz, default activity</td>
+<td>22 mW</td>
+<td>151 mW</td>
+</tr>
+<tr>
+<td>LVS errors / illegal overlaps</td>
+<td>0 / 0</td>
+<td>0 / 0</td>
+</tr>
+<tr>
+<td>Antenna violating nets</td>
+<td><strong>99</strong></td>
+<td><strong>169</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>What this says: both designs go from RTL to a routed layout with our flow. At 40 ns the slow corner fails, so the honest clock target is about 45-50 ns (20-22 MHz) for the worst case, roughly 30 MHz at the typical corner. The single-cycle 32-bit multiplier and four-way dot product set that limit; this core is an area-first baseline, not a fast one. Antenna violations mean the layout is not clean. The power figures come from a default switching-activity guess, not from simulation of the demo, so they are not usable for a power claim, and no comparison with other chips is made or implied. Next steps: a pipelined or multi-cycle multiplier, a RAM macro instead of 4,096 flops (about 5.8 k of the chip's flops are RAM), antenna repair, and a 50 ns re-run. GDS files are in the pre-releases <code>gds-n1core-40ns-4677379</code> and <code>gds-nxd1-40ns-4677379</code>.</p></div></section>
 <footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../verification.html">verification page</a>.</div>
 <div><a href="../../verification.html">Verification</a><br><a href="../../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

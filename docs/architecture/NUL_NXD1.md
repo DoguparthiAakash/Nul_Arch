@@ -1,6 +1,6 @@
 # NXD-1: the first full chip on NUL-N1
 
-**Status: Specified and Implemented (RTL), simulated end to end. Not synthesized as a whole, no layout, nothing fabricated.**
+**Status: Specified, Implemented (RTL), simulated end to end, and Synthesized + placed + routed once with open tools (SKY130, OpenLane) at a 40 ns clock. Not signed off, nothing fabricated or measured.**
 
 NXD-1 is the first complete system built around our own core, **NUL-N1 (NUL-ISA)**, not the RISC-V based NUL-mini/NXD-0. It is one core plus memory plus the small task-specific engines from [NUL_ASIC.md](NUL_ASIC.md), so a program compiled by our own C compiler (NULCC) runs on it from reset.
 
@@ -40,5 +40,20 @@ NULCC's `print()` is a post-incrementing store through `r28`; the NXD-1 start-up
 - No interrupt controller; the DMA completion flag is polled. No UART receiver, no caches, no paging in RTL.
 - The ROM holds the demo program only; there is no boot loader, and initialised `.data` is not copied (RAM starts at zero).
 - No fault-tolerance logic beyond the watchdog yet (no parity/ECC, no lockstep).
-- No area, timing or power numbers: the whole-chip OpenLane run (`nxd1` in `.github/workflows/openlane.yml`) is configured at 40 ns and 30 ns but has not completed yet. NUL-N1 alone also has no back-end result yet; see [NUL_SCORECARD.md](NUL_SCORECARD.md).
 - Synthesis tool quirk found on the way: yosys mis-parsed a comment in `nulcore.v` as a divider; all RTL comments are now free of such text.
+
+## Back-end result (OpenLane 2, SKY130A, 40 ns clock; tool-reported, run on commit 4677379)
+
+| | NUL-N1 core alone | NXD-1 whole chip |
+|---|---|---|
+| Standard cells (logic + flops, excl. fill/tap) | 33,801 (1,624 flops) | 72,579 (6,274 flops) |
+| Cell area | 0.249 mm² | 0.567 mm² |
+| Die (relative sizing, 40 % / 35 % utilisation) | 790 x 800 µm | 1,240 x 1,251 µm |
+| Setup slack, typical corner (25 °C, 1.8 V) | +10.3 ns | +16.4 ns |
+| Setup slack, slow corner (100 °C, 1.6 V) | **-3.0 ns (35 violations)** | **-5.1 ns (3,699 violations)** |
+| Hold slack (worst) | +0.11 ns, 0 violations | +0.11 ns, 0 violations |
+| Tool-estimated power at 25 MHz, default activity | 22 mW | 151 mW |
+| LVS errors / illegal overlaps | 0 / 0 | 0 / 0 |
+| Antenna violating nets | **99** | **169** |
+
+What this says: both designs go from RTL to a routed layout with our flow. At 40 ns the slow corner fails, so the honest clock target is about 45-50 ns (20-22 MHz) for the worst case, roughly 30 MHz at the typical corner. The single-cycle 32-bit multiplier and four-way dot product set that limit; this core is an area-first baseline, not a fast one. Antenna violations mean the layout is not clean. The power figures come from a default switching-activity guess, not from simulation of the demo, so they are not usable for a power claim, and no comparison with other chips is made or implied. Next steps: a pipelined or multi-cycle multiplier, a RAM macro instead of 4,096 flops (about 5.8 k of the chip's flops are RAM), antenna repair, and a 50 ns re-run. GDS files are in the pre-releases `gds-n1core-40ns-4677379` and `gds-nxd1-40ns-4677379`.
