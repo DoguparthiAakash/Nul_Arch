@@ -4,6 +4,7 @@
 // Memory interface: combinational instruction read and word-aligned combinational data read (as in rtl/nulmini.v),
 // byte strobes on writes. Purpose: be the golden RTL for NUL-ISA (checked against isa/nulisa.py by tools/cosim_nulcore.py).
 // Not a speed or power claim: a one-cycle 32-bit multiply and four-way dot product make this a slow-clock, area-first baseline.
+// Divide (Zdiv) is iterative: 33 cycles per divide (x/0 answers at once), the instruction retires once. Other instructions take one cycle (ldm/stm one per register).
 // Reserved encodings (illegal opcode/function, reserved fields) set `trap` and halt the core; misaligned accesses ignore the low
 // address bits (reserved in v0.1, the reference simulator raises an error there, so tests never do it).
 module nulcore (
@@ -72,11 +73,19 @@ module nulcore (
     wire [63:0] rorv_w = {ra, ra} >> vn;                     // rotate right by a register amount: low 32 bits
     wire signed [31:0] sa = ra, sx_ = x;
     wire [31:0] p_mul  = ra * x;
-    // division (separate signed wires: inside a ?: with an unsigned arm Verilog would silently make the divide unsigned)
-    wire signed [31:0] s_q = $signed(ra) / $signed(x == 0 ? 32'd1 : x);
-    wire signed [31:0] s_r = $signed(ra) % $signed(x == 0 ? 32'd1 : x);
-    wire [31:0] u_q = ra / (x == 0 ? 32'd1 : x);
-    wire [31:0] u_r = ra % (x == 0 ? 32'd1 : x);
+    // Zdiv: iterative restoring divider, one quotient bit per cycle (32 cycles plus one to start), instead of four combinational dividers.
+    // The instruction stays in place until done; a divide by zero is answered at once (x/0 = 0, x%0 = x, selected in the result mux).
+    wire        is_div  = (op == 6'h00) && (fn4 >= 4'd10) && (fn4 <= 4'd13);
+    wire        div_sgn = (fn4 == 4'd11) || (fn4 == 4'd13);
+    wire [31:0] div_d   = (x == 0) ? 32'd1 : x;
+    reg         dbusy, dneg_q, dneg_r; reg [5:0] dcnt; reg [31:0] dq, dden; reg [31:0] drm;
+    wire        div_ready = dbusy && dcnt == 6'd0;
+    wire        div_stall = is_div && (x != 0) && !div_ready;
+    wire [32:0] d_t   = {drm, dq[31]};
+    wire        d_ge  = d_t >= {1'b0, dden};
+    wire [31:0] div_q = dneg_q ? -dq : dq;
+    wire [31:0] div_r = dneg_r ? -drm : drm;
+    wire [31:0] s_q = div_q, s_r = div_r, u_q = div_q, u_r = div_r;
     wire        sdiv_ovf = (ra == 32'h8000_0000) && (x == 32'hFFFF_FFFF);
     wire [31:0] p_madd = rc + ra * rb;
     // four-way signed int8 dot product with accumulate
@@ -310,18 +319,27 @@ module nulcore (
     // ---------------------------------------------------------------- state update
     always @(posedge clk) begin
         if (rst) begin
-            mbusy <= 0; m_idx <= 0; mb <= 0;
+            mbusy <= 0; m_idx <= 0; mb <= 0; dbusy <= 0; dcnt <= 0;
             pc <= RESET_PC; halted <= 0; trap <= 0; retired <= 0; loopbacks <= 0;
             lv0 <= 0; lv1 <= 0; lc0 <= 0; lc1 <= 0; ls0 <= 0; ls1 <= 0; le0 <= 0; le1 <= 0;
             c_status <= 4'b0100; c_cause <= 0; c_epc <= 0; c_tvec <= 0; c_scratch <= 0; c_timecmp <= 32'hFFFF_FFFF;
         end else if (!halted && irq) begin
+            dbusy <= 0;
             c_epc <= pc; c_cause <= 32'h8000_0001; c_status <= {c_status[2], 1'b1, c_status[0], 1'b0} | 4'b0100;   // PK=K, K=1, PIE=IE, IE=0
             pc <= c_tvec;
         end else if (!halted && is_mm && !mm_bad && !m_last) begin   // middle of ldm/stm: move one word, stay on this instruction
             mbusy <= 1; mb <= m_base; m_idx <= m_idx + 6'd1;
             if (is_ldm && m_reg != 0) rf[m_reg] <= dmem_rdata;
+        end else if (!halted && div_stall) begin                     // iterative divide in progress: stay on this instruction
+            if (!dbusy) begin
+                dbusy <= 1; dcnt <= 6'd32; drm <= 0;
+                dq <= (div_sgn && ra[31]) ? -ra : ra; dden <= (div_sgn && div_d[31]) ? -div_d : div_d;
+                dneg_q <= div_sgn && (ra[31] ^ div_d[31]); dneg_r <= div_sgn && ra[31];
+            end else begin
+                drm <= d_ge ? d_t[31:0] - dden : d_t[31:0]; dq <= {dq[30:0], d_ge}; dcnt <= dcnt - 6'd1;
+            end
         end else if (!halted) begin
-            mbusy <= 0; m_idx <= 0;
+            mbusy <= 0; m_idx <= 0; dbusy <= 0;
             if (is_mm && !mm_bad) begin
                 if (is_ldm && m_reg != 0) rf[m_reg] <= dmem_rdata;
                 if (m_wb && fs1 != 0) rf[fs1] <= is_stm ? m_base : m_base + {24'b0, m_n, 2'b00};
