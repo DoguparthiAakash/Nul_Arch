@@ -345,3 +345,6 @@ The RTL had four combinational 32-bit dividers (the first NUL-N1 OpenLane runs d
 
 ## 2026-12-29 — NUL-N1 and NXD-1 completed the OpenLane flow
 - n1core and nxd1 (40 and 30 ns) now finish RTL to GDS. NUL-N1: 33.8k cells, 0.249 mm2 cell area, +10.3 ns typical / -3.0 ns slow-corner setup slack at 40 ns. NXD-1: 72.6k cells, 0.567 mm2, +16.4 / -5.1 ns. LVS clean; antenna violations remain (99 / 169 nets), so not clean. Power is a default-activity estimate only. Details in NUL_NXD1.md. The slow-corner failure sets a realistic target of about 50 ns until the multiplier is pipelined.
+
+## 2026-12-29 — Roadmap toward high-end CPU/GPU class at low power
+- New `NUL_ROADMAP_M5.md`: owner goal (M-series-class CPU, Nvidia-class GPU, low heat/power) recorded as a goal with eight staged milestones, metrics and evidence labels, a gap analysis (process node, micro-architecture, memory system, silicon tuning) and what will not be claimed. Next: S1, NXD-1 timing and antenna fixes.

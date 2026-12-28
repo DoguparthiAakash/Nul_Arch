@@ -1,0 +1,86 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Roadmap: from NXD-1 toward high-end CPU and GPU class, at low power: NUL docs</title><meta name="description" content="NUL is an open processor architecture built to keep working when parts of it fail and to power only what it needs."><link rel="icon" href="../../favicon.ico" sizes="any"><link rel="icon" href="../../favicon-32.png" type="image/png" sizes="32x32"><link rel="icon" href="../../icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css"></head><body>
+<header class="top"><div class="wrap"><a href="../../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)" aria-label="NUL home"><svg viewBox="80 305 315 230" width="34" height="25" aria-hidden="true"><g fill="var(--blue)"><polygon points="90,375 183,458 183,522 90,522"/><polygon points="88,318 165,318 384,521 300,521"/><polygon points="281,317 370,317 370,460 281,380"/></g></svg><span style="font:800 1.5rem Archivo,sans-serif;font-stretch:125%;letter-spacing:.02em">NUL</span></a><nav class="main" aria-label="Main"><a href="../../index.html">Overview</a><a href="../../how-it-works.html">How it works</a><a href="../../architecture.html">Architecture</a><a href="../../soc.html">SoC</a><a href="../../deep-dives.html">Deep dives</a><a href="../../isa.html">ISA</a><a href="../../assembler.html">Assembler</a><a href="../../compiler.html">Compiler</a><a href="../../simulator.html">Simulator</a><a href="../../chip.html">Chip</a><a href="../../quantum.html">Quantum</a><a href="../../os.html">OS</a><a href="../../nulos.html">NUL-OS</a><a href="../../resilience.html">Resilience</a><a href="../../silicon.html">Silicon</a><a href="../../materials.html">Materials</a><a href="../../research.html">Research</a><a href="../../reference.html">Reference</a><a href="../../docs/index.html" aria-current=page>Docs</a><a href="../../contribute.html">Contribute</a></nav></div></header>
+<section><div class="wrap" style="max-width:860px"><p style="font-size:14px"><a href="../../docs/index.html">All documents</a></p><h1 id="roadmap-from-nxd-1-toward-high-end-cpu-and-gpu-class-at-low-power">Roadmap: from NXD-1 toward high-end CPU and GPU class, at low power</h1>
+<p><strong>Goal set by the project owner:</strong> a chip that performs as powerfully as Apple's newest M-series CPU and an Nvidia-class GPU, with very low heat and power.
+<strong>Status: a goal, not a result. Nothing here is a claim that it has been or will be reached.</strong></p>
+<h2 id="where-nxd-1-stands-implemented-tool-reported-sky130-at-40-ns">Where NXD-1 stands (Implemented, tool-reported, SKY130 at 40 ns)</h2>
+<p>One in-order core, one instruction per clock, no pipeline, no caches, about 20-30 MHz, about 0.25 mm² of cells. The GPU side does not exist yet (only the Zp packed int8 instructions).</p>
+<h2 id="why-the-gap-cannot-be-closed-by-rtl-work-alone">Why the gap cannot be closed by RTL work alone</h2>
+<p>Modern flagship chips combine four things we do not have and cannot get from open tools:
+1. <strong>Process:</strong> a leading-edge node (a few nm, billions of transistors, GHz clocks). Our open flow targets SKY130 (130 nm): roughly 100x slower gates and far larger area. Even a perfect design cannot reach GHz there.
+2. <strong>Micro-architecture:</strong> deep out-of-order cores with wide issue, large caches, branch prediction, prefetch. We have a single-issue core.
+3. <strong>Memory system:</strong> unified high-bandwidth memory, coherent caches, big last-level cache.
+4. <strong>Years of silicon tuning:</strong> measured on real chips by large teams. We cannot measure anything without fabricated silicon.</p>
+<p>What we <strong>can</strong> do honestly: build the architecture and RTL step by step, measure with open tools on a fixed node, and compare <strong>designs against our own earlier designs</strong>, plus architecture-level ratios (instructions per cycle, energy per instruction at equal node) that do not depend on the process. A claim of "as powerful as M5/Nvidia" stays out of the docs until it is shown by equal-conditions measurement on real hardware; that needs fabrication and a licensed process, which is outside this repository today.</p>
+<h2 id="stages-each-has-a-metric-and-evidence-label-none-is-verified-until-measured">Stages (each has a metric and evidence label; none is Verified until measured)</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Build</th>
+<th>Metric to report</th>
+<th>Today</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>S1</td>
+<td>Fix NXD-1 timing: pipeline/split the 32x32 multiplier and dot product, antenna repair, RAM macro</td>
+<td>slow-corner slack &gt;= 0 at 40 ns, 0 antenna nets</td>
+<td>-5.1 ns, 169 nets</td>
+</tr>
+<tr>
+<td>S2</td>
+<td>5-stage pipeline with bypass, branch predictor, I/D caches</td>
+<td>IPC on the NULCC benchmark set (ISS-independent RTL counters)</td>
+<td>1.0 CPI-bound by design, no caches</td>
+</tr>
+<tr>
+<td>S3</td>
+<td>Dual-issue (superscalar) in-order, then out-of-order window</td>
+<td>IPC, area, energy per instruction vs S2 at the same node</td>
+<td>not started</td>
+</tr>
+<tr>
+<td>S4</td>
+<td>NUL-CLUSTER: big/little cores with the PHM power manager, per-core power gating</td>
+<td>perf per watt vs a single core, same workload</td>
+<td>PHM + cluster RTL exist, tested at model level</td>
+</tr>
+<tr>
+<td>S5</td>
+<td>NUL-G: many-lane SIMT/vector engine for graphics and AI (int8/fp16 MACs, tensor tile), shared memory, DMA</td>
+<td>MACs per cycle, MACs per joule (tool estimate)</td>
+<td>not started (Zp int8 only)</td>
+</tr>
+<tr>
+<td>S6</td>
+<td>Coherent fabric + memory controller model, unified memory</td>
+<td>bandwidth per watt in simulation</td>
+<td>not started</td>
+</tr>
+<tr>
+<td>S7</td>
+<td>Power features: clock gating everywhere, DVFS table, retention gating, thermal sensors in the PHM loop</td>
+<td>measured-in-simulation energy at fixed work</td>
+<td>clock enable in PHM only</td>
+</tr>
+<tr>
+<td>S8</td>
+<td>Tape-out path: a real PDK shuttle (e.g. open 130 nm or 180 nm) for a small test chip</td>
+<td>silicon measurement</td>
+<td>not possible here yet</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="low-power-and-heat-the-levers-we-will-use-in-order-of-payoff">Low power and heat: the levers we will use, in order of payoff</h2>
+<p>Race-to-idle with power gating; clock gating by default; narrow datapaths for AI (int8/fp16) instead of fp32; fewer data movements (DMA, scratchpad, tensor tiles) because moving data costs more energy than computing it; heterogeneous cores matched to the load; DVFS from the thermal manager. Each lever is reported as an energy-per-task ratio against our own previous stage, not against a competitor.</p>
+<h2 id="what-will-not-be-claimed">What will not be claimed</h2>
+<p>No statement that NUL equals or beats M-series or Nvidia products; no benchmark scores copied from elsewhere; no power numbers from default-activity estimates presented as measurements. Apple and Nvidia designs are proprietary; only publicly described ideas (big/little clusters, unified memory, SIMT, tensor tiles) inform ours.</p>
+<p>Next concrete step: <strong>S1</strong> (the multiplier and dot-product timing path, then antenna repair), because it is measured every push by the OpenLane flow.</p></div></section>
+<footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../verification.html">verification page</a>.</div>
+<div><a href="../../verification.html">Verification</a><br><a href="../../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>
