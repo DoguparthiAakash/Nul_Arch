@@ -327,3 +327,6 @@ NULASM: `.include`, conditional assembly (`.if/.ifdef/.ifndef/.else/.endif` with
 
 ## 2026-12-28: compiler intrinsics for Zp and Za
 NULCC: `__padd8 __psub8 __paddsat8 __pmax8 __phsum8`, `__cas __amoadd __amoswap`. `tools/test_intrinsics.py` compiles and runs a program using all of them and compares against values computed from the definitions.
+
+## 2026-12-28: NUL-N1 objectives, scorecard, task-specific engines
+`NUL_OBJECTIVES.md` states the six objectives (performance, power, heat, performance per watt, fault tolerance, small task-specific engines), how each is measured, and what will not be claimed (no comparison with other companies' chips). `tools/nul_score.py` generates `NUL_SCORECARD.md` (ISS counts and assumed-weight relative energy; back-end rows stay "not run yet" until OpenLane numbers exist). New tiny engines in `rtl/asic/`: `nul_crc32` (CRC-32), `nul_wdt` (watchdog), `nul_dma` (memory-to-memory copy), testbench `rtl/tb/tb_nul_asic.v` passes; OpenLane configs and workflow entries added (pre-release GDS publication). Layout previews of the RISC-V-based NUL-mini and NXD-0 added (`LAYOUT_PREVIEW.md`). NUL-N1 has no layout yet.
