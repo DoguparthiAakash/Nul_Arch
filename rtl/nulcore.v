@@ -74,7 +74,7 @@ module nulcore (
     wire signed [31:0] sa = ra, sx_ = x;
     wire [31:0] p_mul  = ra * x;
     // Zdiv: iterative restoring divider, one quotient bit per cycle (32 cycles plus one to start), instead of four combinational dividers.
-    // The instruction stays in place until done; a divide by zero is answered at once (x/0 = 0, x%0 = x, selected in the result mux).
+    // The instruction stays in place until done; a divide by zero is answered at once (x div 0, selected in the result mux).
     wire        is_div  = (op == 6'h00) && (fn4 >= 4'd10) && (fn4 <= 4'd13);
     wire        div_sgn = (fn4 == 4'd11) || (fn4 == 4'd13);
     wire [31:0] div_d   = (x == 0) ? 32'd1 : x;

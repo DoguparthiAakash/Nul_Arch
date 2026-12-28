@@ -333,3 +333,7 @@ NULCC: `__padd8 __psub8 __paddsat8 __pmax8 __phsum8`, `__cas __amoadd __amoswap`
 
 ## 2026-12-28: NUL-N1 divide is iterative
 The RTL had four combinational 32-bit dividers (the first NUL-N1 OpenLane runs did not finish in a reasonable time, which is the likely reason; the failure was not read from logs). Replaced by one iterative restoring divider in `rtl/nulcore.v`: 33 cycles per divide, one retirement, x/0 answered at once, an interrupt aborts and later re-executes the divide. Co-simulation against the reference simulator: all programs including `divrem` and 40 random programs identical (the mutant section was cut short after 9 of the mutants, all caught). Smaller area, shorter critical path and less power are expected, not yet measured.
+
+## 2026-12-28 — NUL-N1 synthesis blocker found
+- yosys inferred a phantom `$div`/`$mod` from the text `x/0 = 0, x%0 = x` inside a comment on one line of `rtl/nulcore.v` (read_verilog quirk). Reworded the comment; the word-level netlist no longer has a divider. Behaviour unchanged (cosim identical).
+- Local `yosys synth -flatten` of nulcore now runs to the abc stage in ~30 s; about 35k gates before abc (32x32 multiplier, madd, 4-way dot product dominate). No area/timing/power numbers yet (evidence level: Implemented, not Synthesized).
