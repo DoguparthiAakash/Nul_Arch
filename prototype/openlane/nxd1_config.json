@@ -1,0 +1,20 @@
+{
+  "DESIGN_NAME": "nxd1_soc",
+  "VERILOG_FILES": [
+    "dir::../../rtl/nxd1_soc.v",
+    "dir::../../rtl/soc/nxd1_rom.v",
+    "dir::../../rtl/nulcore.v",
+    "dir::../../rtl/asic/nul_crc32.v",
+    "dir::../../rtl/asic/nul_wdt.v",
+    "dir::../../rtl/asic/nul_dma.v",
+    "dir::../../rtl/asic/nul_console.v",
+    "dir::../../rtl/asic/nul_uart_tx.v"
+  ],
+  "CLOCK_PORT": "clk",
+  "CLOCK_PERIOD": 40,
+  "PNR_SDC_FILE": "dir::chip.sdc",
+  "SIGNOFF_SDC_FILE": "dir::chip.sdc",
+  "FP_SIZING": "relative",
+  "FP_CORE_UTIL": 35,
+  "RUN_LINTER": true
+}

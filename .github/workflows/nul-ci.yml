@@ -41,6 +41,8 @@ jobs:
           python3 tools/test_za.py
           python3 tools/test_intrinsics.py
           iverilog -g2012 -o asic rtl/asic/*.v rtl/tb/tb_nul_asic.v && vvp asic | tee asic.log && grep -q '^PASS' asic.log
+          python3 tools/build_nxd1_rom.py && git diff --exit-code rtl/soc/nxd1_rom.v
+          iverilog -g2012 -o soc rtl/tb/tb_nxd1_soc.v rtl/nxd1_soc.v rtl/soc/nxd1_rom.v rtl/nulcore.v rtl/asic/*.v && vvp soc | tee soc.log && grep -q '^PASS' soc.log
           python3 tools/nul_score.py > /dev/null
           python3 tools/test_nuld.py
           python3 tools/test_nucc.py > t.log 2>&1 || { echo "::error::tools/test_nucc.py: $(tail -8 t.log | tr '\n' '|' | cut -c1-800)"; exit 1; }

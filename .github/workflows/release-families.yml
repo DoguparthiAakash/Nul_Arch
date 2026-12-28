@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/release-families.yml', 'os/kern/**', 'os/nulinux/**', 'os/nubsd/**', 'rtl/nulmini.v', 'rtl/nulp1.v', 'rtl/nul_cluster.v', 'rtl/nul_phm.v']
+    paths: ['.github/workflows/release-families.yml', 'os/kern/**', 'os/nulinux/**', 'os/nubsd/**', 'rtl/nulmini.v', 'rtl/nulp1.v', 'rtl/nul_cluster.v', 'rtl/nul_phm.v', 'rtl/nxd1_soc.v', 'rtl/soc/**', 'rtl/asic/**']
 permissions:
   contents: write
 jobs:
@@ -32,6 +32,7 @@ jobs:
           iverilog -g2012 -o b/cl rtl/nul_phm.v rtl/nulmini.v rtl/nul_cluster.v rtl/tb/tb_nul_cluster.v; vvp b/cl | tee b/cl.log; grep -q '^PASS' b/cl.log
           # NUL-N1 and its task-specific engines
           iverilog -g2012 -o b/asic rtl/asic/*.v rtl/tb/tb_nul_asic.v; vvp b/asic | tee b/asic.log; grep -q '^PASS' b/asic.log
+          iverilog -g2012 -o b/soc rtl/tb/tb_nxd1_soc.v rtl/nxd1_soc.v rtl/soc/nxd1_rom.v rtl/nulcore.v rtl/asic/*.v; vvp b/soc | tee b/soc.log; grep -q '^PASS' b/soc.log
           python3 isa/test_nulasm.py
           python3 site/test_nulcore.py
           python3 tools/cosim_nulcore.py --random 40 --no-mutants | tee b/n1.log
@@ -51,7 +52,7 @@ jobs:
           cp rtl/nulmini.v rtl/nxd0_rom.v rtl/nxd0_soc.v rtl/nxd0_chip.v rtl/nxd0_top.v rtl/tb/tb_nxd0_chip.v prototype/prog.hex docs/architecture/NXD0_PROTOTYPE.md docs/architecture/NXD1_SPEC.md "$N/nul-mini-nxd0/"
           cp b/nxd0.log "$N/nul-mini-nxd0/logs/"
           cp rtl/nulp1.v rtl/nulp1_x8.v rtl/nulp1_x32.v prototype/pipe_check.py "$N/nul-p1/"; cp b/p1.log "$N/nul-p1/logs/"
-          cp -r rtl/nulcore.v rtl/asic isa lib "$N/nul-n1/"; cp rtl/tb/tb_nul_asic.v docs/architecture/NUL_OBJECTIVES.md docs/architecture/NUL_SCORECARD.md docs/architecture/NUL_ASIC.md "$N/nul-n1/"; cp docs/architecture/NUL_{ISA,PRIV,ABI,ZMM,ZP,ZA,OBJECT}.md "$N/nul-n1/"
+          cp -r rtl/nulcore.v rtl/nxd1_soc.v rtl/soc rtl/asic isa lib "$N/nul-n1/"; cp rtl/tb/tb_nxd1_soc.v docs/architecture/NUL_NXD1.md "$N/nul-n1/"; cp rtl/tb/tb_nul_asic.v docs/architecture/NUL_OBJECTIVES.md docs/architecture/NUL_SCORECARD.md docs/architecture/NUL_ASIC.md "$N/nul-n1/"; cp docs/architecture/NUL_{ISA,PRIV,ABI,ZMM,ZP,ZA,OBJECT}.md "$N/nul-n1/"
           cp tools/nuld.py tools/nucc.py tools/nulelf.py tools/nulcc_cli.js "$N/nul-n1/"; cp site/public/assets/nulcc.js site/public/assets/nulcore.js "$N/nul-n1/"
           cp b/n1.log "$N/nul-n1/logs/"
           cp rtl/nul_phm.v rtl/nul_cluster.v rtl/tb/tb_nul_phm.v rtl/tb/tb_nul_phm_hyst.v rtl/tb/tb_nul_cluster.v "$N/nul-cluster-phm/"

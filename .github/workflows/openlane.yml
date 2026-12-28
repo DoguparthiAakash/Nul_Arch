@@ -6,14 +6,14 @@ name: openlane
 on:
   push:
     branches: [main]
-    paths: ['rtl/nulcore.v', 'rtl/nulmini.v', 'rtl/nulp1*.v', 'rtl/nxd0*.v', 'rtl/nul_*.v', 'rtl/asic/*.v', 'prototype/prog.hex', 'prototype/openlane/**', '.github/workflows/openlane.yml']
+    paths: ['rtl/nulcore.v', 'rtl/nxd1_soc.v', 'rtl/soc/*.v', 'rtl/nulmini.v', 'rtl/nulp1*.v', 'rtl/nxd0*.v', 'rtl/nul_*.v', 'rtl/asic/*.v', 'prototype/prog.hex', 'prototype/openlane/**', '.github/workflows/openlane.yml']
   workflow_dispatch:
 permissions:
   contents: write      # lets the job publish GDS releases (rollback points)
 jobs:
   harden:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 330
     strategy:
       fail-fast: false
       matrix:
@@ -31,9 +31,10 @@ jobs:
           - {tag: p1x8, cfg: p1x8_config.json, period: 5}
           - {tag: p1x8, cfg: p1x8_config.json, period: 3}
           # NUL-N1 core only (nulcore: no memories, instruction and data ports are outputs/inputs); first back-end runs for N1
-          - {tag: n1core, cfg: n1_config.json, period: 20, publish: true}
-          - {tag: n1core, cfg: n1_config.json, period: 12}
-          - {tag: n1core, cfg: n1_config.json, period: 8}
+          - {tag: n1core, cfg: n1_config.json, period: 40, publish: true}
+          - {tag: n1core, cfg: n1_config.json, period: 30}
+          - {tag: nxd1, cfg: nxd1_config.json, period: 40, publish: true}
+          - {tag: nxd1, cfg: nxd1_config.json, period: 30}
           # task-specific engines (tiny, one job each)
           - {tag: asic-crc32, cfg: nul_crc32_config.json, period: 10, publish: true}
           - {tag: asic-wdt, cfg: nul_wdt_config.json, period: 10, publish: true}
@@ -59,7 +60,7 @@ jobs:
         # OpenLane starts its container with a TTY; CI has none, so provide one via `script`
         run: script -qec "openlane --dockerized config_run.json" /dev/null
       - name: Explain the failure (annotation with the failing flow step)
-        if: failure()
+        if: failure() || cancelled()
         run: |
           r=$(ls -d prototype/openlane/runs/*/ 2>/dev/null | tail -1)
           if [ -z "$r" ]; then echo "::error::${{ matrix.tag }} ${{ matrix.period }}ns: no run directory"; exit 0; fi
@@ -116,4 +117,4 @@ jobs:
                     "magic__drc_error__count", "klayout__drc_error__count", "design__lvs_error__count", "antenna__violating__nets"]:
               print(f"- {k}: {g(k)}")
           PY
-          gh release create "$T" pub/* ${{ (matrix.tag == 'n1core' || startsWith(matrix.tag, 'asic')) && '--prerelease' || '' }} --title "$T" --notes-file notes.md --target ${{ github.sha }}
+          gh release create "$T" pub/* ${{ (matrix.tag == 'n1core' || matrix.tag == 'nxd1' || startsWith(matrix.tag, 'asic')) && '--prerelease' || '' }} --title "$T" --notes-file notes.md --target ${{ github.sha }}

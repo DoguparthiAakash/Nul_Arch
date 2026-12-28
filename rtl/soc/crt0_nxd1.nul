@@ -1,0 +1,8 @@
+; NXD-1 start-up: stack at the top of the 512-byte RAM, r28 = console window (print() is `swp r, [r28], 4`, a store into the console engine).
+.extern main
+.global _start
+_start:
+    li   sp, 0x80010200
+    li   r28, 0xF0001000
+    bl   main
+    hlt

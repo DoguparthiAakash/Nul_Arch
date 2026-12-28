@@ -5,7 +5,7 @@
 // byte strobes on writes. Purpose: be the golden RTL for NUL-ISA (checked against isa/nulisa.py by tools/cosim_nulcore.py).
 // Not a speed or power claim: a one-cycle 32-bit multiply and four-way dot product make this a slow-clock, area-first baseline.
 // Divide (Zdiv) is iterative: 33 cycles per divide (x/0 answers at once), the instruction retires once. Other instructions take one cycle (ldm/stm one per register).
-// Reserved encodings (illegal opcode/function, reserved fields) set `trap` and halt the core; misaligned accesses ignore the low
+// Reserved encodings (illegal opcode/function, reserved fields) set trap and halt the core; misaligned accesses ignore the low
 // address bits (reserved in v0.1, the reference simulator raises an error there, so tests never do it).
 module nulcore (
     input             clk,

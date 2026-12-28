@@ -457,6 +457,7 @@ SECTIONS = [
     ("architecture/NUL_SCORECARD.md","NUL-N1 scorecard"),
     ("architecture/NUL_ASIC.md","Task-specific engines"),
     ("architecture/NUL_UNIX_OS.md","NUL-Linux and NUL-BSD kernels"),
+    ("architecture/NUL_NXD1.md","NXD-1 full chip"),
     ("architecture/NUL_ABI.md","NUL ABI v0.1: types, registers, calls, frames"),("architecture/NUL_PACKAGING.md","Packaging plan: from nupkg to a distribution package manager"),("architecture/NUL_PRIV.md","NUL-PRIV: modes, traps and a timer"),("architecture/NUL_LINUX_PORT.md","Plan: Linux on NUL-ISA"),("architecture/NUL_HYBRID_PLAN.md","NUL as a hybrid: what each ancestor contributes"),("architecture/ARCH_SURVEY.md","What NUL takes from other architectures"),("architecture/ABI_AND_MEMORY_MAP.md","Registers, calling convention, memory map"),("architecture/CHIP_MAP.md","How to read the layout"),("architecture/NXD0_PROTOTYPE.md","The NXD-0 prototype chip"),("NUL_X_SPEC.md","NUL-X family specification")]),
  ("Specifications", [("specifications/ISA_SPEC.md","Instruction set"),("specifications/MEMORY_SPEC.md","Memory"),("specifications/POWER_SPEC.md","Power"),("specifications/INTERFACE_SPEC.md","Interfaces"),("specifications/VERIFICATION_REQUIREMENTS.md","Verification requirements"),("specifications/NUL_XE_SPEC.md","NUL-XE class extension")]),
  ("Programming", [("PROGRAMMERS_GUIDE.md","Registers, syntax, running code"),("NUL_ISA_V0.md","Earlier NUL ISA, version 0"),("NUL_ISA_V1.md","Earlier NUL ISA, version 1"),("QEMU_NUL_BRINGUP.md","Plan for a QEMU target")]),
