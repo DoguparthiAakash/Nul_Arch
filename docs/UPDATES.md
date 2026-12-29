@@ -348,3 +348,7 @@ The RTL had four combinational 32-bit dividers (the first NUL-N1 OpenLane runs d
 
 ## 2026-12-29 — Roadmap toward high-end CPU/GPU class at low power
 - New `NUL_ROADMAP_M5.md`: owner goal (M-series-class CPU, Nvidia-class GPU, low heat/power) recorded as a goal with eight staged milestones, metrics and evidence labels, a gap analysis (process node, micro-architecture, memory system, silicon tuning) and what will not be claimed. Next: S1, NXD-1 timing and antenna fixes.
+
+## 2026-12-29 — Roadmap stage S1 started: two-cycle multiply class
+- `mul`, `madd` and `sdot` in NUL-N1 now take two cycles (first registers 32x16 and 16x16 partial products, or two int8 pair sums; second adds them). Results identical: cosim vs ISS passes all programs, 30 random programs, 9 mutants caught; NXD-1 demo and both kernels pass. Architectural change: these instructions are 2 cycles, not 1 (retirement count unchanged).
+- Why: the post-route netlist's longest path (53 logic levels) runs from the instruction input through decode, register read, execute and write-back; the multiplier shares it. Effect on slow-corner slack unknown until the OpenLane run on this commit finishes; no claim until then.

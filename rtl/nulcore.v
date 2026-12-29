@@ -3,7 +3,7 @@
 // registers, syscall, eret and one timer interrupt (docs/architecture/NUL_PRIV.md).
 // Memory interface: combinational instruction read and word-aligned combinational data read (as in rtl/nulmini.v),
 // byte strobes on writes. Purpose: be the golden RTL for NUL-ISA (checked against isa/nulisa.py by tools/cosim_nulcore.py).
-// Not a speed or power claim: a one-cycle 32-bit multiply and four-way dot product make this a slow-clock, area-first baseline.
+// Not a speed or power claim: multiply, madd and the four-way dot product take two cycles (partial products are registered), which shortens the critical path; still an area-first baseline.
 // Divide (Zdiv) is iterative: 33 cycles per divide (x/0 answers at once), the instruction retires once. Other instructions take one cycle (ldm/stm one per register).
 // Reserved encodings (illegal opcode/function, reserved fields) set trap and halt the core; misaligned accesses ignore the low
 // address bits (reserved in v0.1, the reference simulator raises an error there, so tests never do it).
@@ -72,7 +72,15 @@ module nulcore (
     wire [4:0]  vn = rb[4:0];
     wire [63:0] rorv_w = {ra, ra} >> vn;                     // rotate right by a register amount: low 32 bits
     wire signed [31:0] sa = ra, sx_ = x;
-    wire [31:0] p_mul  = ra * x;
+    // Multiply class (mul, madd, sdot) takes two cycles: the first registers the partial products, the second adds them (shorter critical path).
+    wire        is_mulc = ((op == 6'h00) && (fn4 == 4'd9)) || ((op == 6'h02) && (inst[5:0] == 6'd1 || inst[5:0] == 6'd2));
+    reg         mdone; reg [31:0] m_p0, m_p1;
+    wire        mul_stall = is_mulc && !mdone;
+    wire [31:0] mop = (op == 6'h02) ? rb : x;
+    wire [31:0] mlo = ra * {16'b0, mop[15:0]};
+    wire [31:0] mhi = {16'b0, ra[15:0]} * {16'b0, mop[31:16]};
+    wire [31:0] mmul = m_p0 + {m_p1[15:0], 16'b0};
+    wire [31:0] p_mul  = mmul;
     // Zdiv: iterative restoring divider, one quotient bit per cycle (32 cycles plus one to start), instead of four combinational dividers.
     // The instruction stays in place until done; a divide by zero is answered at once (x div 0, selected in the result mux).
     wire        is_div  = (op == 6'h00) && (fn4 >= 4'd10) && (fn4 <= 4'd13);
@@ -87,7 +95,7 @@ module nulcore (
     wire [31:0] div_r = dneg_r ? -drm : drm;
     wire [31:0] s_q = div_q, s_r = div_r, u_q = div_q, u_r = div_r;
     wire        sdiv_ovf = (ra == 32'h8000_0000) && (x == 32'hFFFF_FFFF);
-    wire [31:0] p_madd = rc + ra * rb;
+    wire [31:0] p_madd = rc + mmul;
     // four-way signed int8 dot product with accumulate
     wire signed [7:0] a0 = ra[7:0], a1 = ra[15:8], a2 = ra[23:16], a3 = ra[31:24];
     // Zp: four signed 8-bit lanes
@@ -103,8 +111,8 @@ module nulcore (
     wire [31:0] zp_max = {smax8(pa3, pb3), smax8(pa2, pb2), smax8(pa1, pb1), smax8(pa0, pb0)};
     wire [31:0] zp_hsum = {{24{pa0[7]}}, pa0} + {{24{pa1[7]}}, pa1} + {{24{pa2[7]}}, pa2} + {{24{pa3[7]}}, pa3};
     wire signed [7:0] b0 = rb[7:0], b1 = rb[15:8], b2 = rb[23:16], b3 = rb[31:24];
-    wire signed [31:0] dot = a0 * b0 + a1 * b1 + a2 * b2 + a3 * b3;
-    wire [31:0] p_sdot = rc + dot;
+    wire signed [31:0] dot01 = a0 * b0 + a1 * b1, dot23 = a2 * b2 + a3 * b3;
+    wire [31:0] p_sdot = rc + m_p0 + m_p1;
 
     // unary bit operations
     reg [31:0] clz_v, ctz_v, pop_v;
@@ -319,17 +327,21 @@ module nulcore (
     // ---------------------------------------------------------------- state update
     always @(posedge clk) begin
         if (rst) begin
-            mbusy <= 0; m_idx <= 0; mb <= 0; dbusy <= 0; dcnt <= 0;
+            mbusy <= 0; m_idx <= 0; mb <= 0; dbusy <= 0; dcnt <= 0; mdone <= 0;
             pc <= RESET_PC; halted <= 0; trap <= 0; retired <= 0; loopbacks <= 0;
             lv0 <= 0; lv1 <= 0; lc0 <= 0; lc1 <= 0; ls0 <= 0; ls1 <= 0; le0 <= 0; le1 <= 0;
             c_status <= 4'b0100; c_cause <= 0; c_epc <= 0; c_tvec <= 0; c_scratch <= 0; c_timecmp <= 32'hFFFF_FFFF;
         end else if (!halted && irq) begin
-            dbusy <= 0;
+            dbusy <= 0; mdone <= 0;
             c_epc <= pc; c_cause <= 32'h8000_0001; c_status <= {c_status[2], 1'b1, c_status[0], 1'b0} | 4'b0100;   // PK=K, K=1, PIE=IE, IE=0
             pc <= c_tvec;
         end else if (!halted && is_mm && !mm_bad && !m_last) begin   // middle of ldm/stm: move one word, stay on this instruction
             mbusy <= 1; mb <= m_base; m_idx <= m_idx + 6'd1;
             if (is_ldm && m_reg != 0) rf[m_reg] <= dmem_rdata;
+        end else if (!halted && mul_stall) begin                     // multiply class, first cycle: register the partial products
+            mdone <= 1;
+            if (op == 6'h02 && inst[5:0] == 6'd2) begin m_p0 <= dot01; m_p1 <= dot23; end
+            else begin m_p0 <= mlo; m_p1 <= mhi; end
         end else if (!halted && div_stall) begin                     // iterative divide in progress: stay on this instruction
             if (!dbusy) begin
                 dbusy <= 1; dcnt <= 6'd32; drm <= 0;
@@ -339,7 +351,7 @@ module nulcore (
                 drm <= d_ge ? d_t[31:0] - dden : d_t[31:0]; dq <= {dq[30:0], d_ge}; dcnt <= dcnt - 6'd1;
             end
         end else if (!halted) begin
-            mbusy <= 0; m_idx <= 0; dbusy <= 0;
+            mbusy <= 0; m_idx <= 0; dbusy <= 0; mdone <= 0;
             if (is_mm && !mm_bad) begin
                 if (is_ldm && m_reg != 0) rf[m_reg] <= dmem_rdata;
                 if (m_wb && fs1 != 0) rf[fs1] <= is_stm ? m_base : m_base + {24'b0, m_n, 2'b00};
