@@ -361,3 +361,6 @@ The RTL had four combinational 32-bit dividers (the first NUL-N1 OpenLane runs d
 
 ## 2026-12-30 — S1 measured
 - OpenLane on 00304f1: NUL-N1 32,170 cells (-5 %), typical +11.1 ns, slow corner -4.1 ns (was -3.0); NXD-1 70,838 cells, slow -5.7 ns (was -5.1). Multiplier was not the limiting path; next step is the pipeline (S2). Recorded in NUL_NXD1.md.
+
+## 2026-12-30 — S2 first step: instruction register in NUL-N1
+- NUL-N1 now reads the next instruction during the current cycle (at the address pc will have, `pc_n`) and registers it (`ir`), so the instruction input no longer starts the 53-level decode/execute path and, in NXD-1, the ROM lookup is no longer in it. No bubbles, same cycle counts; cosim vs ISS identical (all programs, 25 random, mutants caught), NXD-1 testbench passes. Rule added: a store into the very next instruction word is not seen. Effect on timing is unknown until OpenLane finishes on this commit.

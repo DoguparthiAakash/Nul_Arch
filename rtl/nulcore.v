@@ -1,7 +1,7 @@
 // NUL-N1: first NUL-ISA v0.1 core in RTL. All 75 instructions (incl. Zmm ldm/stm, which take one cycle per register), two zero-overhead hardware loops (loop0/loop1).
 // Single-cycle, in-order, one instruction per clock, no pipeline, no caches. NUL-PRIV level 1 (Zpriv): kernel/user mode, control
 // registers, syscall, eret and one timer interrupt (docs/architecture/NUL_PRIV.md).
-// Memory interface: combinational instruction read and word-aligned combinational data read (as in rtl/nulmini.v),
+// Memory interface: combinational instruction read (of the NEXT pc, registered inside the core) and word-aligned combinational data read (as in rtl/nulmini.v),
 // byte strobes on writes. Purpose: be the golden RTL for NUL-ISA (checked against isa/nulisa.py by tools/cosim_nulcore.py).
 // Not a speed or power claim: multiply, madd and the four-way dot product take two cycles (partial products are registered), which shortens the critical path; still an area-first baseline.
 // Divide (Zdiv) is iterative: 33 cycles per divide (x/0 answers at once), the instruction retires once. Other instructions take one cycle (ldm/stm one per register).
@@ -34,10 +34,17 @@ module nulcore (
     reg        mbusy;
     reg [5:0]  m_idx;
     reg [31:0] mb;
-    assign imem_addr = pc;
+    // Instruction register: the word for the next cycle is read now, at the address pc will have after this cycle (pc_n), and registered,
+    // so the instruction input no longer starts the long decode/execute path. Behaviour is unchanged except that a store into the very next
+    // instruction word is not seen (that word has already been fetched); the reference simulator does not model this and tests avoid it.
+    reg [31:0] ir;
+    wire       commit_c = !halted && !irq && !(is_mm && !mm_bad && !m_last) && !wfi_sleep && !mul_stall && !div_stall;
+    wire [31:0] pc_n = rst ? RESET_PC : (!halted && irq) ? c_tvec : commit_c ? nxt2 : pc;
+    assign imem_addr = pc_n;
+    always @(posedge clk) ir <= imem_data;
 
     // ---------------------------------------------------------------- decode
-    wire [31:0] inst = imem_data;
+    wire [31:0] inst = ir;
     wire [5:0]  op   = inst[31:26];
     wire [4:0]  fd   = inst[25:21];          // rd, or first source of B / CB / loop, or store data
     wire [4:0]  fs1  = inst[20:16];
