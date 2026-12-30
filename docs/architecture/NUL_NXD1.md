@@ -60,3 +60,14 @@ NULCC's `print()` is a post-incrementing store through `r28`; the NXD-1 start-up
 | Antenna violating nets | **99** | **169** |
 
 What this says: both designs go from RTL to a routed layout with our flow. At 40 ns the slow corner fails, so the honest clock target is about 45-50 ns (20-22 MHz) for the worst case, roughly 30 MHz at the typical corner. The single-cycle 32-bit multiplier and four-way dot product set that limit; this core is an area-first baseline, not a fast one. Antenna violations mean the layout is not clean. The power figures come from a default switching-activity guess, not from simulation of the demo, so they are not usable for a power claim, and no comparison with other chips is made or implied. Next steps: a pipelined or multi-cycle multiplier, a RAM macro instead of 4,096 flops (about 5.8 k of the chip's flops are RAM), antenna repair, and a 50 ns re-run. GDS files are in the pre-releases `gds-n1core-40ns-4677379` and `gds-nxd1-40ns-4677379`.
+
+## S1 result: two-cycle multiply class (commit 00304f1, same flow, 40 ns, tool-reported)
+
+| | NUL-N1 before | after | NXD-1 before | after |
+|---|---|---|---|---|
+| Cells | 33,801 | 32,170 | 72,579 | 70,838 |
+| Typical-corner setup slack | +10.3 ns | +11.1 ns | +16.4 ns | +17.8 ns |
+| Slow-corner setup slack | -3.0 ns | **-4.1 ns** | -5.1 ns | **-5.7 ns** |
+| Antenna violating nets | 99 | 96 | 169 | 208 |
+
+Conclusion: the change saved about 5 % of the cells and moved the typical-corner slack by about 1 ns, but did **not** fix the slow corner (it moved by about 1 ns the wrong way, within what the placement tool changes from run to run). The multiplier is not the limiting path. The longest path is instruction input -> decode -> register read -> execute -> write-back (53 logic levels in the post-route netlist). The next real fix is a pipeline (roadmap S2), not further arithmetic tuning. The two-cycle multiply stays because it is correct and smaller.

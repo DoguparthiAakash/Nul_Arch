@@ -358,3 +358,6 @@ The RTL had four combinational 32-bit dividers (the first NUL-N1 OpenLane runs d
 - NXD-1 firmware v0.1 (self-test, banner, trap handler, application, wfi idle) in the ROM; testbench checks 13 console words including a watchdog reset and reboot, and that the sleep pin was high.
 - `tools/nul_linux_iso.py`: ISO 9660 with the NUL-Linux and NUL-BSD kernels as NUL-ELF files; `boot` reads a kernel from the ISO and runs it (verified: NUL-Linux boots to "no more processes"). CI builds it and uploads it as an artifact. Still our own kernels, not the Linux kernel.
 - Assembler: `--crc`, `--max-words`, `--rom-verilog`; helper functions tested.
+
+## 2026-12-30 — S1 measured
+- OpenLane on 00304f1: NUL-N1 32,170 cells (-5 %), typical +11.1 ns, slow corner -4.1 ns (was -3.0); NXD-1 70,838 cells, slow -5.7 ns (was -5.1). Multiplier was not the limiting path; next step is the pipeline (S2). Recorded in NUL_NXD1.md.

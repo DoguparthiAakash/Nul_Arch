@@ -381,6 +381,10 @@ Fabricated, Measured. Nothing here is Fabricated or Measured.</p>
 <li>NXD-1 firmware v0.1 (self-test, banner, trap handler, application, wfi idle) in the ROM; testbench checks 13 console words including a watchdog reset and reboot, and that the sleep pin was high.</li>
 <li><code>tools/nul_linux_iso.py</code>: ISO 9660 with the NUL-Linux and NUL-BSD kernels as NUL-ELF files; <code>boot</code> reads a kernel from the ISO and runs it (verified: NUL-Linux boots to "no more processes"). CI builds it and uploads it as an artifact. Still our own kernels, not the Linux kernel.</li>
 <li>Assembler: <code>--crc</code>, <code>--max-words</code>, <code>--rom-verilog</code>; helper functions tested.</li>
+</ul>
+<h2 id="2026-12-30-s1-measured">2026-12-30 — S1 measured</h2>
+<ul>
+<li>OpenLane on 00304f1: NUL-N1 32,170 cells (-5 %), typical +11.1 ns, slow corner -4.1 ns (was -3.0); NXD-1 70,838 cells, slow -5.7 ns (was -5.1). Multiplier was not the limiting path; next step is the pipeline (S2). Recorded in NUL_NXD1.md.</li>
 </ul></div></section>
 <footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../verification.html">verification page</a>.</div>
 <div><a href="../verification.html">Verification</a><br><a href="../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../docs/UPDATES.html">Update log</a></div></div></footer></body></html>
