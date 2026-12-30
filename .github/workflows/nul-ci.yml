@@ -80,6 +80,16 @@ jobs:
           isoinfo -l -i build/nul-os-0.1.iso
           xorriso -indev build/nul-os-0.1.iso -find 2>&1 | tail -12
           python3 tools/run_nul_os.py build/nul-os-0.1.iso "nupkg install hello" "hello" "halt" | grep -q "Hello from a package"
+      - name: Build the NUL-Linux / NUL-BSD kernel ISO and boot a kernel from it
+        run: |
+          python3 tools/nul_linux_iso.py build --out build/nul-linux-0.1.iso
+          isoinfo -l -i build/nul-linux-0.1.iso
+          python3 tools/nul_linux_iso.py boot build/nul-linux-0.1.iso nulinux | tee build/boot.log
+          grep -q "init: no more processes" build/boot.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nul-linux-kernel-iso
+          path: build/nul-linux-0.1.iso
       - uses: actions/upload-artifact@v4
         with:
           name: nul-os-test-iso

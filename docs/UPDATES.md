@@ -352,3 +352,9 @@ The RTL had four combinational 32-bit dividers (the first NUL-N1 OpenLane runs d
 ## 2026-12-29 — Roadmap stage S1 started: two-cycle multiply class
 - `mul`, `madd` and `sdot` in NUL-N1 now take two cycles (first registers 32x16 and 16x16 partial products, or two int8 pair sums; second adds them). Results identical: cosim vs ISS passes all programs, 30 random programs, 9 mutants caught; NXD-1 demo and both kernels pass. Architectural change: these instructions are 2 cycles, not 1 (retirement count unchanged).
 - Why: the post-route netlist's longest path (53 logic levels) runs from the instruction input through decode, register read, execute and write-back; the multiplier shares it. Effect on slow-corner slack unknown until the OpenLane run on this commit finishes; no claim until then.
+
+## 2026-12-30 — wfi, NXD-1 firmware, NUL-Linux ISO, assembler firmware options
+- Architecture: new instruction `wfi` (opcode 0x3C, Zpriv, kernel only; 84 instructions). Sleeps until the timer compare value, then takes the timer interrupt with `epc` at the next instruction; no-op if interrupts are off, no timer is set or inside a hardware loop. RTL output `sleep` (for clock gating, not wired to a gate yet). ISS, RTL, browser simulator, assembler, ISA reference and NUL_PRIV agree (test `priv_wfi`, cosim identical).
+- NXD-1 firmware v0.1 (self-test, banner, trap handler, application, wfi idle) in the ROM; testbench checks 13 console words including a watchdog reset and reboot, and that the sleep pin was high.
+- `tools/nul_linux_iso.py`: ISO 9660 with the NUL-Linux and NUL-BSD kernels as NUL-ELF files; `boot` reads a kernel from the ISO and runs it (verified: NUL-Linux boots to "no more processes"). CI builds it and uploads it as an artifact. Still our own kernels, not the Linux kernel.
+- Assembler: `--crc`, `--max-words`, `--rom-verilog`; helper functions tested.

@@ -104,3 +104,9 @@ Every program above runs identically in the simulator, a Python model and QEMU (
 ## Limits
 No object file format or linker (single flat image); no `.include`; expressions cannot use code labels (use `call` and branches); macros are text substitution;
 the energy weights are assumed; the optimizer is peephole only (no instruction scheduling, no register allocation, no compiler).
+
+## Firmware options (v0.2)
+- `--crc`: prints the CRC-32 (IEEE) of the code image, little-endian words: the same value the on-chip CRC engine computes, so firmware can check its own ROM.
+- `--max-words N`: fails the build if the image is larger than N words (ROM budget).
+- `--rom-verilog NAME:DEPTH:FILE`: writes the image as a combinational Verilog ROM module (`nulasm.rom_verilog`); `tools/build_nxd1_rom.py` uses it for the NXD-1 boot ROM.
+- Instruction `wfi` (sleep until the timer interrupt; see NUL_PRIV.md).

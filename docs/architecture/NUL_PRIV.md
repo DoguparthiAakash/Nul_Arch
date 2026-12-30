@@ -28,6 +28,7 @@ The core is in **kernel** mode or **user** mode. It resets in kernel mode with i
 | `csrw csr, rs` | op 0x37, rs in [20:16], register number in [15:0] | control register = rs |
 | `syscall` | op 0x38 | trap with cause 1; `epc` is the next instruction |
 | `eret` | op 0x39 | return from trap |
+| `wfi` | op 0x3C | sleep until the timer interrupt (kernel only) |
 
 In the assembler, register names (`status`, `cause`, `epc`, `tvec`, `scratch`, `time`, `timecmp`) can be used instead of numbers, and `lal rd, label` loads the address of a code label (two instructions, patched after layout).
 
@@ -73,3 +74,6 @@ An interrupt is held off while a hardware loop is active, because the loop regis
 ## Multi-register instructions and traps (Zmm)
 
 `stm` and `ldm` (`NUL_ZMM.md`) are not interrupted: a timer interrupt is taken before they start or after they end. A page fault on any word is taken before any register or memory word changes, with `epc` at the instruction and `tval` at the first faulting address, so the instruction restarts cleanly.
+
+## wfi: sleep for low power
+`wfi` (kernel mode only, otherwise illegal-instruction trap) lets the core idle instead of spinning. If interrupts are enabled, `timecmp` is set (not `0xFFFFFFFF`) and `time < timecmp`, the core stops fetching: `time` keeps counting one per idle cycle (the reference simulator jumps it straight to `timecmp`), the RTL output `sleep` is high so the clock can be gated, and when `time` reaches `timecmp` the timer interrupt is taken with **`epc` = the instruction after the `wfi`**, so an idle loop continues after `eret`. In every other case (interrupts off, no timer, inside a hardware loop) `wfi` is a no-op. Only a timer wakes it; there are no other interrupt sources yet. RTL, reference simulator and browser simulator agree on the test `priv_wfi`. Clock gating itself is not implemented in the chip yet: `sleep` is only the pin that enables it.

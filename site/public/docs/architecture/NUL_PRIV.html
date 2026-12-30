@@ -95,6 +95,11 @@
 <td>op 0x39</td>
 <td>return from trap</td>
 </tr>
+<tr>
+<td><code>wfi</code></td>
+<td>op 0x3C</td>
+<td>sleep until the timer interrupt (kernel only)</td>
+</tr>
 </tbody>
 </table></div>
 <p>In the assembler, register names (<code>status</code>, <code>cause</code>, <code>epc</code>, <code>tvec</code>, <code>scratch</code>, <code>time</code>, <code>timecmp</code>) can be used instead of numbers, and <code>lal rd, label</code> loads the address of a code label (two instructions, patched after layout).</p>
@@ -142,6 +147,8 @@
 </tbody>
 </table></div>
 <h2 id="multi-register-instructions-and-traps-zmm">Multi-register instructions and traps (Zmm)</h2>
-<p><code>stm</code> and <code>ldm</code> (<code>NUL_ZMM.md</code>) are not interrupted: a timer interrupt is taken before they start or after they end. A page fault on any word is taken before any register or memory word changes, with <code>epc</code> at the instruction and <code>tval</code> at the first faulting address, so the instruction restarts cleanly.</p></div></section>
+<p><code>stm</code> and <code>ldm</code> (<code>NUL_ZMM.md</code>) are not interrupted: a timer interrupt is taken before they start or after they end. A page fault on any word is taken before any register or memory word changes, with <code>epc</code> at the instruction and <code>tval</code> at the first faulting address, so the instruction restarts cleanly.</p>
+<h2 id="wfi-sleep-for-low-power">wfi: sleep for low power</h2>
+<p><code>wfi</code> (kernel mode only, otherwise illegal-instruction trap) lets the core idle instead of spinning. If interrupts are enabled, <code>timecmp</code> is set (not <code>0xFFFFFFFF</code>) and <code>time &lt; timecmp</code>, the core stops fetching: <code>time</code> keeps counting one per idle cycle (the reference simulator jumps it straight to <code>timecmp</code>), the RTL output <code>sleep</code> is high so the clock can be gated, and when <code>time</code> reaches <code>timecmp</code> the timer interrupt is taken with <strong><code>epc</code> = the instruction after the <code>wfi</code></strong>, so an idle loop continues after <code>eret</code>. In every other case (interrupts off, no timer, inside a hardware loop) <code>wfi</code> is a no-op. Only a timer wakes it; there are no other interrupt sources yet. RTL, reference simulator and browser simulator agree on the test <code>priv_wfi</code>. Clock gating itself is not implemented in the chip yet: <code>sleep</code> is only the pin that enables it.</p></div></section>
 <footer><div class="wrap"><div style="max-width:46ch">NUL is an open research architecture. Nothing here has been built in silicon. Every claim carries an evidence label, listed on the <a href="../../verification.html">verification page</a>.</div>
 <div><a href="../../verification.html">Verification</a><br><a href="../../roadmap.html">Roadmap</a><br><a href="https://github.com/DoguparthiAakash/Nul_Arch">Source repository</a><br><a href="../../docs/REFERENCES_AND_TRADEMARKS.html">References and trademarks</a><br><a href="../../docs/UPDATES.html">Update log</a></div></div></footer></body></html>

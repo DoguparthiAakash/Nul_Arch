@@ -890,6 +890,16 @@ pc = t
 <pre><code>pc = epc; IE = PIE; PIE = 1; kernel mode = previous mode
 </code></pre>
 <p>Kernel mode only; in user mode it traps with cause 2.</p>
+<h3 id="wfi">wfi</h3>
+<p>Status: <strong>Unratified</strong>  ·  Format: SYS  ·  Opcode: <code>0x3C</code></p>
+<pre><code>wfi
+</code></pre>
+<p>Encoding: <code>op</code></p>
+<p>Example: <code>wfi</code> assembles to <code>0xF0000000</code>.</p>
+<p>Operation:</p>
+<pre><code>if IE and timecmp set and time &lt; timecmp: sleep until time = timecmp, then take the timer interrupt (epc = next instruction)
+</code></pre>
+<p>Kernel mode only; no-op if interrupts are off, no timer is set, or inside a hardware loop. The sleep output pin lets the clock be gated.</p>
 <h2 id="hardware-loop-semantics-loop0-loop1-unratified">Hardware loop semantics (loop0, loop1) — Unratified</h2>
 <p><code>loopN rs, end</code> runs the code from the next instruction up to, but not including, <code>end</code> a number of times given by <code>rs</code> at the moment <code>loopN</code> executes.</p>
 <ol>

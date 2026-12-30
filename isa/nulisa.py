@@ -36,6 +36,7 @@ ISA["stm"] = ("MM", 0x3A, 0); ISA["ldm"] = ("MM", 0x3B, 0)   # extension Zmm: st
 ISA["hlt"] = ("SYS", 0x3F, 0)
 # NUL-PRIV level 1 (extension Zpriv): control registers, system call, trap return. See docs/architecture/NUL_PRIV.md
 ISA["csrr"] = ("CSRR", 0x36, 0); ISA["csrw"] = ("CSRW", 0x37, 0); ISA["syscall"] = ("SYS", 0x38, 0); ISA["eret"] = ("SYS", 0x39, 0)
+ISA["wfi"] = ("SYS", 0x3C, 0)   # Zpriv: sleep until the timer interrupt (kernel only; no-op if interrupts are off, no timer is set, or inside a hardware loop)
 CSR = {"status": 0, "cause": 1, "epc": 2, "tvec": 3, "scratch": 4, "time": 5, "timecmp": 6, "ptbase": 7, "tval": 8}
 CSR_NAMES = ("status", "cause", "epc", "tvec", "scratch", "time", "timecmp", "ptbase", "tval")
 CAUSE_IFAULT, CAUSE_LFAULT, CAUSE_SFAULT = 3, 4, 5
@@ -243,7 +244,7 @@ class Core:
         self.r = [0] * 32; self.pc = BASE; self.n = 0; self.halted = False
         self.hist = {}; self.taken = 0; self.loops = [None, None]; self.loop_jumps = 0
         self.prog_end = BASE + 4 * len(words)
-        self.csr = dict(status=ST_K, cause=0, epc=0, tvec=0, scratch=0, timecmp=M32, ptbase=0, tval=0); self.traps = 0; self.walks = 0; self.extra_cycles = 0; self.mm_words = 0
+        self.csr = dict(status=ST_K, cause=0, epc=0, tvec=0, scratch=0, timecmp=M32, ptbase=0, tval=0); self.traps = 0; self.idle_cycles = 0; self.slept = False; self.walks = 0; self.extra_cycles = 0; self.mm_words = 0
 
     def xlate(self, va, kind):
         """User-mode address translation: two levels, 10+10+12 bits. Kernel mode and ptbase = 0 use physical addresses."""
@@ -286,7 +287,7 @@ class Core:
     def step_inner(self):
         c = self.csr
         if c["status"] & ST_IE and (self.n & M32) >= c["timecmp"] and self.loops == [None, None]:
-            self.trap(CAUSE_TIMER, self.pc); return          # asynchronous: taken between instructions, not retired
+            self.trap(CAUSE_TIMER, (self.pc + 4) & M32 if self.slept else self.pc); self.slept = False; return          # asynchronous: taken between instructions, not retired
         w = self.ld(self.pc, 4, False, "x"); d = decode(w); mn = d["mn"]; R = self.r
         rd, a, b = d["rd"], R[d["rs1"]], R[d["rs2"]]; nxt = (self.pc + 4) & M32; wr = None
         if mn in ("add", "sub", "and", "or", "xor", "andn", "orn", "slt", "sltu", "mul", "udiv", "sdiv", "urem", "srem"):
@@ -374,13 +375,17 @@ class Core:
             if cnt == 0: nxt = end
             else: self.loops[int(mn[-1])] = [cnt, self.pc + 4, end]
         elif mn == "hlt": self.halted = True
-        elif mn in ("csrr", "csrw", "eret", "syscall"):
+        elif mn in ("csrr", "csrw", "eret", "syscall", "wfi"):
             k = bool(c["status"] & ST_K)
             if mn == "syscall":
                 assert self.loops == [None, None], "syscall inside a hardware loop is reserved"
                 self.trap(CAUSE_SYSCALL, nxt); nxt = self.pc
             elif not k or (mn == "eret" and False) or (mn in ("csrr", "csrw") and d["imm"] > 8):
                 self.trap(CAUSE_ILLEGAL, self.pc); nxt = self.pc          # user mode or unknown register: illegal instruction
+            elif mn == "wfi":
+                tc = c["timecmp"]
+                if c["status"] & ST_IE and tc != M32 and (self.n & M32) < tc and self.loops == [None, None]:
+                    self.idle_cycles += tc - (self.n & M32); self.n = tc - 1; nxt = self.pc; self.slept = True     # sleep: time jumps to the compare value, the interrupt is taken next
             elif mn == "eret":
                 st = c["status"]; nxt = c["epc"]
                 st = (st & ~(ST_IE | ST_PIE | ST_K | ST_PK)) | (ST_IE if st & ST_PIE else 0) | ST_PIE | (ST_K if st & ST_PK else 0)

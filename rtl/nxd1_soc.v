@@ -12,7 +12,7 @@ module nxd1_soc #(
     input clk, input rst,
     input  [7:0] gpio_in, output [7:0] gpio_out,
     output uart_tx,
-    output halted, output trap, output con_overflow, output dma_done
+    output halted, output trap, output sleeping, output con_overflow, output dma_done
 );
     localparam MW = $clog2(RAM_WORDS);
     wire [31:0] ia, id, da, dw; wire [3:0] we; reg [31:0] dr; wire [31:0] retired, loopbacks;
@@ -21,7 +21,7 @@ module nxd1_soc #(
     always @(posedge clk) begin wdt_q <= rst ? 1'b0 : wdt_req; if (rst) wd_seen <= 0; else if (wdt_q) wd_seen <= 1; end
 
     nulcore core (.clk(clk), .rst(rst_core), .imem_addr(ia), .imem_data(id), .dmem_addr(da), .dmem_wdata(dw), .dmem_we(we),
-                  .dmem_rdata(dr), .halted(halted), .trap(trap), .retired(retired), .loopbacks(loopbacks));
+                  .dmem_rdata(dr), .halted(halted), .trap(trap), .sleep(sleeping), .retired(retired), .loopbacks(loopbacks));
 
     // ROM
     wire [31:0] rom_i, rom_d;

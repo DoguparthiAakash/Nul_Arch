@@ -1713,6 +1713,26 @@ pc = epc; IE = PIE; PIE = 1; kernel mode = previous mode
 
 Kernel mode only; in user mode it traps with cause 2.
 
+### wfi
+
+Status: **Unratified**  ·  Format: SYS  ·  Opcode: `0x3C`
+
+```
+wfi
+```
+
+Encoding: `op`
+
+Example: `wfi` assembles to `0xF0000000`.
+
+Operation:
+
+```
+if IE and timecmp set and time < timecmp: sleep until time = timecmp, then take the timer interrupt (epc = next instruction)
+```
+
+Kernel mode only; no-op if interrupts are off, no timer is set, or inside a hardware loop. The sleep output pin lets the clock be gated.
+
 ## Hardware loop semantics (loop0, loop1) — Unratified
 
 `loopN rs, end` runs the code from the next instruction up to, but not including, `end` a number of times given by `rs` at the moment `loopN` executes.

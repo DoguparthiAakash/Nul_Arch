@@ -19,6 +19,7 @@ module nulcore (
     output reg        halted,        // hlt executed (or trap)
     output reg        trap,          // reserved encoding executed
     output reg [31:0] retired,       // instructions executed (the hlt counts, as in the reference simulator)
+    output            sleep,         // high while a wfi is waiting for the timer: the clock may be gated
     output reg [31:0] loopbacks      // loop-backs taken by the hardware loop controller (no instruction fetched for them)
 );
     parameter RESET_PC = 32'h8000_0000;
@@ -231,18 +232,22 @@ module nulcore (
             6'h3A, 6'h3B: begin if (mm_bad) illegal = 1; end   // stm, ldm: registers are written in the state update
             6'h20, 6'h21, 6'h22, 6'h23, 6'h24, 6'h25, 6'h26, 6'h27, 6'h28, 6'h2A, 6'h2C, 6'h2D, 6'h3F: ;
             6'h36: begin wr_en = 1; wr = csr_rd; end          // csrr
-            6'h37, 6'h38, 6'h39: ;                            // csrw, syscall, eret
+            6'h37, 6'h38, 6'h39, 6'h3C: ;                     // csrw, syscall, eret, wfi
             6'h30, 6'h31, 6'h32, 6'h33, 6'h34, 6'h35: ;
             6'h29: begin wr_en = 1; wr = pc + 4; end        // bl (written to r30 below)
             6'h2B: begin wr_en = 1; wr = pc + 4; end        // blr
             default: illegal = 1;
         endcase
     end
-    wire is_priv_op = (op == 6'h36) || (op == 6'h37) || (op == 6'h39);
+    wire is_priv_op = (op == 6'h36) || (op == 6'h37) || (op == 6'h39) || (op == 6'h3C);
     wire csr_bad    = (op == 6'h36 || op == 6'h37) && (imm[15:3] != 0 || imm[2:0] == 3'd7);
     wire priv_ill   = is_priv_op && (!c_status[2] || csr_bad);      // user mode or unknown register: illegal-instruction trap
     wire is_sysc    = (op == 6'h38);
     wire irq        = c_status[0] && (retired >= c_timecmp) && !lv0 && !lv1 && !mbusy;   // a multi-register instruction is not interrupted
+    // wfi: wait (time keeps counting one per idle cycle) until the compare value is reached; then the timer interrupt is taken.
+    reg slept;                                // the interrupt that ends a wfi returns to the instruction after it
+    wire wfi_sleep  = (op == 6'h3C) && !priv_ill && c_status[0] && (c_timecmp != 32'hFFFF_FFFF) && (retired < c_timecmp) && !lv0 && !lv1 && !halted;
+    assign sleep    = wfi_sleep;
     wire arch_trap  = irq || priv_ill || is_sysc;
     wire is_link = (op == 6'h29) || (op == 6'h2B);
     wire [4:0] waddr = is_link ? 5'd30 : fd;
@@ -327,17 +332,19 @@ module nulcore (
     // ---------------------------------------------------------------- state update
     always @(posedge clk) begin
         if (rst) begin
-            mbusy <= 0; m_idx <= 0; mb <= 0; dbusy <= 0; dcnt <= 0; mdone <= 0;
+            mbusy <= 0; m_idx <= 0; mb <= 0; dbusy <= 0; dcnt <= 0; mdone <= 0; slept <= 0;
             pc <= RESET_PC; halted <= 0; trap <= 0; retired <= 0; loopbacks <= 0;
             lv0 <= 0; lv1 <= 0; lc0 <= 0; lc1 <= 0; ls0 <= 0; ls1 <= 0; le0 <= 0; le1 <= 0;
             c_status <= 4'b0100; c_cause <= 0; c_epc <= 0; c_tvec <= 0; c_scratch <= 0; c_timecmp <= 32'hFFFF_FFFF;
         end else if (!halted && irq) begin
             dbusy <= 0; mdone <= 0;
-            c_epc <= pc; c_cause <= 32'h8000_0001; c_status <= {c_status[2], 1'b1, c_status[0], 1'b0} | 4'b0100;   // PK=K, K=1, PIE=IE, IE=0
+            c_epc <= slept ? pc + 4 : pc; slept <= 0; c_cause <= 32'h8000_0001; c_status <= {c_status[2], 1'b1, c_status[0], 1'b0} | 4'b0100;   // PK=K, K=1, PIE=IE, IE=0
             pc <= c_tvec;
         end else if (!halted && is_mm && !mm_bad && !m_last) begin   // middle of ldm/stm: move one word, stay on this instruction
             mbusy <= 1; mb <= m_base; m_idx <= m_idx + 6'd1;
             if (is_ldm && m_reg != 0) rf[m_reg] <= dmem_rdata;
+        end else if (!halted && wfi_sleep) begin                      // asleep: no instruction, only the time counter runs
+            retired <= retired + 1; slept <= 1;
         end else if (!halted && mul_stall) begin                     // multiply class, first cycle: register the partial products
             mdone <= 1;
             if (op == 6'h02 && inst[5:0] == 6'd2) begin m_p0 <= dot01; m_p1 <= dot23; end

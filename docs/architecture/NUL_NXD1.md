@@ -30,9 +30,12 @@ NXD-1 is the first complete system built around our own core, **NUL-N1 (NUL-ISA)
 
 NULCC's `print()` is a post-incrementing store through `r28`; the NXD-1 start-up file (`rtl/soc/crt0_nxd1.nul`) points `r28` at the console window, so unmodified C programs print on the UART.
 
+## Firmware (v0.1)
+`rtl/soc/nxd1_fw.c` + `crt0_nxd1.nul` are the boot firmware, compiled by NULCC and stored in the ROM. At reset it: sets the stack, console pointer and trap vector; runs a power-on self-test (RAM pattern and complement test, CRC-32 engine check against the known value, DMA engine copy check); prints `NXD1`, version `1` and the self-test result word (0 = good, bit0 RAM, bit1 CRC, bit2 DMA) over the console; stops if the self-test failed; otherwise runs the application (`nxd1_demo.c`); then idles with `wfi` (the `sleeping` pin goes high) until a timer tick and halts. The trap handler ignores the timer tick used for sleeping and prints cause, `epc` and `0xDEAD0001` on any fault, then stops. After a watchdog reset the firmware simply boots again (RAM keeps its contents). Firmware size: 250 of 512 ROM words. Not yet: boot from external flash/UART, firmware update, secure boot, interrupt-driven drivers.
+
 ## What was verified
 
-`rtl/tb/tb_nxd1_soc.v` runs `rtl/soc/nxd1_demo.c` (compiled by NULCC, linked at the ROM address) and decodes the serial line. It checks seven printed words: multiply, divide and remainder (iterative divider), CRC-32 of `123456789` = `0xCBF43926`, an 8-word DMA copy summed in software, the GPIO input pins, and the message printed after the watchdog (armed, never kicked) resets the chip; also GPIO output, no trap, no FIFO overflow, and the final halt. Output: `PASS nxd1_soc`. A deliberately wrong CRC input makes the test fail, so the check is live. Runs in CI.
+`rtl/tb/tb_nxd1_soc.v` runs `rtl/soc/nxd1_demo.c` (compiled by NULCC, linked at the ROM address) and decodes the serial line. It checks thirteen printed words (banner, self-test, the demo's results, the watchdog reset and second boot): multiply, divide and remainder (iterative divider), CRC-32 of `123456789` = `0xCBF43926`, an 8-word DMA copy summed in software, the GPIO input pins, and the message printed after the watchdog (armed, never kicked) resets the chip; also GPIO output, no trap, no FIFO overflow, and the final halt. Output: `PASS nxd1_soc`. A deliberately wrong CRC input makes the test fail, so the check is live. Runs in CI.
 
 ## Limits (honest)
 

@@ -82,6 +82,7 @@ P = "Privileged (extension Zpriv, Unratified)"
 d(P, "csrr", "csrr rd, csr", "csrr r1, status", "rd = control register csr", "Kernel mode only; in user mode it traps with cause 2. csr is a name or a number 0 to 8. See NUL-PRIV.")
 d(P, "csrw", "csrw csr, rs", "csrw tvec, r1", "control register csr = rs", "Kernel mode only. Writes to `time` are ignored; `status` keeps only its four low bits.")
 d(P, "syscall", "syscall", "syscall", "epc = pc + 4; cause = 1; enter kernel mode; pc = tvec", "Enters the trap handler. Reserved inside a hardware loop body.")
+d(P, "wfi", "wfi", "wfi", "if IE and timecmp set and time < timecmp: sleep until time = timecmp, then take the timer interrupt (epc = next instruction)", "Kernel mode only; no-op if interrupts are off, no timer is set, or inside a hardware loop. The sleep output pin lets the clock be gated.")
 d(P, "eret", "eret", "eret", "pc = epc; IE = PIE; PIE = 1; kernel mode = previous mode", "Kernel mode only; in user mode it traps with cause 2.")
 M = "Multi-register (extension Zmm, Unratified)"
 d(M, "stm", "stm rb[!], first, last", "stm r9, r1, r4", "store registers first..last to consecutive words from rb", "One instruction, one word per cycle. first must not be above last. With ! the base is lowered by 4 x count first (a push) and written back. A base inside the list with ! is reserved. Base must be word aligned. `pushm first, last` is `stm sp!, first, last`. See NUL-ZMM.")
@@ -96,7 +97,7 @@ d("Packed int8 (extension Zp, Unratified)", "pmax8", "pmax8 rd, rs1, rs2", "pmax
 d("Packed int8 (extension Zp, Unratified)", "phsum8", "phsum8 rd, rs1", "phsum8 r2, r1", "sum of the four signed lanes of rs1", "Result is sign extended to 32 bits.")
 missing = [m for m in N.ISA if m not in D]; extra = [m for m in D if m not in N.ISA]
 assert not missing and not extra, (missing, extra)
-UNR = {"cas", "amoadd", "amoswap", "padd8", "psub8", "paddsat8", "pmax8", "phsum8", "stm", "ldm", "csrr", "csrw", "syscall", "eret", "loop0", "loop1", "udiv", "sdiv", "urem", "srem", "beqi", "bnei", "blti", "bgei", "bltui", "bgeui"}
+UNR = {"cas", "amoadd", "amoswap", "padd8", "psub8", "paddsat8", "pmax8", "phsum8", "stm", "ldm", "csrr", "csrw", "syscall", "eret", "wfi", "loop0", "loop1", "udiv", "sdiv", "urem", "srem", "beqi", "bnei", "blti", "bgei", "bltui", "bgeui"}
 FMT = {"R": "R", "RV": "R (variable shift)", "R4": "R4", "U": "U", "BF": "BF", "I": "I", "MOVHI": "I (rs1 unused)", "LD": "I", "ST": "I (rd is the source)", "LDX": "X", "STX": "X (rd is the source)",
        "LDP": "I", "STP": "I (rd is the source)", "B": "B", "CB": "CB", "BI": "BI", "J": "J", "JR": "JR", "SYS": "SYS", "CSRR": "CSR read", "CSRW": "CSR write", "MM": "MM"}
 FIELDS = {"R": "op[31:26] rd[25:21] rs1[20:16] rs2[15:11] st[10:9] sh[8:4] fn[3:0]", "RV": "op rd rs1 rs2 fn[1:0]", "R4": "op rd rs1 rs2 rc[10:6] fn[5:0]",

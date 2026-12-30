@@ -1,0 +1,23 @@
+; NUL-PRIV: wfi (sleep until the timer interrupt). Idle loop: arm the timer 500 ticks ahead, sleep, count the wake-ups.
+; Result: r3 = wake-ups (expect 5), r4 = time at the end, r6 = 1 if wfi with interrupts off was a no-op.
+        lal     r1, handler
+        csrw    tvec, r1
+        li      r3, 0
+        wfi                      ; kernel mode, interrupts off: no-op
+        li      r6, 1
+        csrr    r5, time
+        addi    r5, r5, 100
+        csrw    timecmp, r5
+        li      r1, 5           ; IE | KERNEL
+        csrw    status, r1
+idle:   wfi
+        li      r8, 5
+        blt     r3, r8, idle
+        csrr    r4, time
+        hlt
+handler:
+        addi    r3, r3, 1
+        csrr    r5, time
+        addi    r5, r5, 100
+        csrw    timecmp, r5
+        eret

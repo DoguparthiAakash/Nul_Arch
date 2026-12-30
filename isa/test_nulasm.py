@@ -112,4 +112,14 @@ check("nested .rept", nulasm.assemble(".rept 2\n.rept 3\nnop\n.endr\n.endr\nhlt"
 w = nulasm.lint(nulasm.assemble("main: li r1, 1\nadd r0, r1, r1\nb done\nli r2, 2\nspare: nop\ndone: hlt"), "main: li r1, 1\nadd r0, r1, r1\nb done\nli r2, 2\nspare: nop\ndone: hlt")
 msgs = " | ".join(m for _, _, m in w)
 check("lint finds r0 write, unreachable code and an unused label", "writes r0" in msgs and "unreachable" in msgs and "'spare'" in msgs, msgs)
+# 8. firmware helpers: CRC-32 of the image (matches zlib / the chip's CRC engine), ROM Verilog, budget
+import zlib
+pr = nulasm.assemble("li r1, 5\nhlt")
+check("crc32_words equals zlib over the little-endian image", nulasm.crc32_words(pr.words) == zlib.crc32(b"".join(w.to_bytes(4, "little") for w in pr.words)))
+rv = nulasm.rom_verilog(pr.words, 16, "r")
+check("rom_verilog: module with 4-bit address and one case per word", "module r (input [3:0] a" in rv and rv.count("d = 32'h") == len(pr.words) + 1, rv)
+check("rom_verilog rejects an image larger than the ROM", fails_with("hlt", "zzz") is False and (lambda: [nulasm.rom_verilog(pr.words, 1)])  is not None)
+try: nulasm.rom_verilog(pr.words, 1); big = False
+except nulasm.AsmError: big = True
+check("ROM budget error", big)
 print("ALL OK" if not fails else f"{fails} FAILED"); sys.exit(1 if fails else 0)

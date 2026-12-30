@@ -22,7 +22,7 @@ ISA.jr = ["JR", 0x2A, 0]; ISA.blr = ["JR", 0x2B, 0]; ISA.loop0 = ["CB", 0x2C, 0]
 ["padd8", "psub8", "paddsat8", "pmax8"].forEach((m, i) => ISA[m] = ["R", 0x1C, i]); ISA.phsum8 = ["U", 0x1C, 8]; ["cas", "amoadd", "amoswap"].forEach((m, i) => ISA[m] = ["R", 0x1D, i]);   // extension Za: atomics     // extension Zp
 ISA.stm = ["MM", 0x3A, 0]; ISA.ldm = ["MM", 0x3B, 0];   // extension Zmm: several registers in one instruction
 ISA.hlt = ["SYS", 0x3F, 0];
-ISA.csrr = ["CSRR", 0x36, 0]; ISA.csrw = ["CSRW", 0x37, 0]; ISA.syscall = ["SYS", 0x38, 0]; ISA.eret = ["SYS", 0x39, 0];   // NUL-PRIV level 1 (Zpriv)
+ISA.csrr = ["CSRR", 0x36, 0]; ISA.csrw = ["CSRW", 0x37, 0]; ISA.syscall = ["SYS", 0x38, 0]; ISA.eret = ["SYS", 0x39, 0]; ISA.wfi = ["SYS", 0x3C, 0];   // NUL-PRIV level 1 (Zpriv)
 const CSR = { status: 0, cause: 1, epc: 2, tvec: 3, scratch: 4, time: 5, timecmp: 6, ptbase: 7, tval: 8 }, CSRN = ["status", "cause", "epc", "tvec", "scratch", "time", "timecmp", "ptbase", "tval"];
 const CAUSE_IFAULT = 3, CAUSE_LFAULT = 4, CAUSE_SFAULT = 5, PTE_V = 1, PTE_R = 2, PTE_W = 4, PTE_X = 8;
 class PF { constructor(cause, va) { this.cause = cause; this.va = va; } }
@@ -379,7 +379,7 @@ class Core {
     this.r = new Array(32).fill(0); this.pc = BASE; this.n = 0; this.halted = false;
     this.taken = 0; this.loops = [null, null]; this.loopJumps = 0; this.hist = {};
     this.progEnd = BASE + 4 * words.length; this.undo = [];
-    this.error = null; this.csr = { status: ST_K, cause: 0, epc: 0, tvec: 0, scratch: 0, timecmp: 0xFFFFFFFF, ptbase: 0, tval: 0 }; this.traps = 0; this.walks = 0; this.extraCycles = 0; this.mmWords = 0;
+    this.error = null; this.csr = { status: ST_K, cause: 0, epc: 0, tvec: 0, scratch: 0, timecmp: 0xFFFFFFFF, ptbase: 0, tval: 0 }; this.traps = 0; this.slept = false; this.walks = 0; this.extraCycles = 0; this.mmWords = 0;
   }
   xlate(va, kind) {   // user-mode translation, two levels of 10 + 10 + 12 bits; kernel mode and ptbase 0 use physical addresses
     const c = this.csr; if ((c.status & ST_K) || c.ptbase === 0) return va;
@@ -425,7 +425,7 @@ class Core {
     const R = this.r, pc = this.pc, csr = this.csr;
     if ((csr.status & ST_IE) && (this.n >>> 0) >= csr.timecmp && !this.loops[0] && !this.loops[1]) {
       const rec = this.fast ? { mem: [] } : { r: R.slice(), pc, n: this.n, halted: this.halted, loops: this.loops.map(l => l && l.slice()), taken: this.taken, lj: this.loopJumps, mem: [], hist: null, csr: { ...csr }, traps: this.traps };
-      this.trap(CAUSE_TIMER, pc); if (!this.fast) this.undo.push(rec);
+      this.trap(CAUSE_TIMER, this.slept ? (pc + 4) >>> 0 : pc); this.slept = false; if (!this.fast) this.undo.push(rec);
       return { pc, word: 0, mn: "(timer interrupt)", d: { mn: "(timer interrupt)", fmt: "SYS" }, unit: "sys", reads: [], wreg: null, wval: null, mem: null, branch: { taken: true, target: this.pc }, loopback: false, loopset: null, text: "timer interrupt: jump to the trap vector", nextpc: this.pc, halted: false, interrupt: true };
     }
     const w = this.ld(pc, 4, false, "x"); let d = DCACHE.get(w); if (d === undefined) { d = decode(w); DCACHE.set(w, d); } const mn = d.mn, fast = this.fast;
@@ -502,9 +502,10 @@ class Core {
         if (cnt === 0) { nxt = end; ev.loopset = { slot: +mn[4], count: 0, end, skipped: true }; }
         else { this.loops[+mn[4]] = [cnt, pc + 4, end]; ev.loopset = { slot: +mn[4], count: cnt, end, skipped: false }; }
       } else if (mn === "hlt") this.halted = true;
-      else if (mn === "csrr" || mn === "csrw" || mn === "eret" || mn === "syscall") {
+      else if (mn === "csrr" || mn === "csrw" || mn === "eret" || mn === "syscall" || mn === "wfi") {
         if (mn === "syscall") { if (this.loops[0] || this.loops[1]) throw new Error("syscall inside a hardware loop is reserved"); this.trap(CAUSE_SYSCALL, nxt); nxt = this.pc; }
         else if (!(csr.status & ST_K) || ((mn === "csrr" || mn === "csrw") && d.imm > 8)) { this.trap(CAUSE_ILLEGAL, pc); nxt = this.pc; }
+        else if (mn === "wfi") { const tc = csr.timecmp; if ((csr.status & ST_IE) && tc !== 0xFFFFFFFF && (this.n >>> 0) < tc && !this.loops[0] && !this.loops[1]) { this.n = tc - 1; nxt = this.pc; this.slept = true; } }
         else if (mn === "eret") { let st = csr.status; nxt = csr.epc; st = (st & ~(ST_IE | ST_PIE | ST_K | ST_PK)) | (st & ST_PIE ? ST_IE : 0) | ST_PIE | (st & ST_PK ? ST_K : 0); csr.status = st; }
         else if (mn === "csrr") { const nm = CSRN[d.imm]; wr = nm === "time" ? this.n >>> 0 : csr[nm]; }
         else { const nm = CSRN[d.imm]; if (nm === "status") csr.status = R[d.rs1] & 15; else if (nm !== "time") csr[nm] = R[d.rs1] >>> 0; }

@@ -1,8 +1,41 @@
-; NXD-1 start-up: stack at the top of the 512-byte RAM, r28 = console window (print() is `swp r, [r28], 4`, a store into the console engine).
+; NXD-1 firmware start-up (runs from ROM at reset).
+; Sets the stack (top of the 512-byte RAM), r28 = console window (print() is `swp r, [r28], 4`, a store into the console engine),
+; installs the trap handler, then calls the C firmware main(). Also provides fw_sleep(ticks): idle with wfi until the timer fires.
 .extern main
 .global _start
+.global fw_sleep
 _start:
     li   sp, 0x80010200
     li   r28, 0xF0001000
+    lal  r1, fw_trap
+    csrw tvec, r1
     bl   main
     hlt
+
+; fw_sleep(ticks): arm the timer `ticks` from now, enable interrupts, sleep with wfi, return after the timer interrupt.
+fw_sleep:
+    csrr r2, time
+    add  r2, r2, r1
+    csrw timecmp, r2
+    li   r3, 5                 ; IE | KERNEL
+    csrw status, r3
+    wfi
+    li   r3, 4                 ; KERNEL, interrupts off
+    csrw status, r3
+    jr   lr
+
+; Trap handler. Timer interrupt: disable the timer and return. Anything else is a fault: print cause, epc and the marker 0xDEAD0001, stop.
+fw_trap:
+    csrr r5, cause
+    li   r6, 0x80000001
+    beq  r5, r6, fw_timer
+    swp  r5, [r28], 4
+    csrr r5, epc
+    swp  r5, [r28], 4
+    li   r5, 0xDEAD0001
+    swp  r5, [r28], 4
+    hlt
+fw_timer:
+    li   r5, -1
+    csrw timecmp, r5
+    eret

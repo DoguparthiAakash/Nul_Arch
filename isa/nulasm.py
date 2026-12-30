@@ -3,6 +3,7 @@
 
   python3 isa/nulasm.py prog.nul [-O] [--list] [--map] [--energy] [--run] [--hex out.hex] [--bin out.bin]
   python3 isa/nulasm.py --disasm out.bin
+  python3 isa/nulasm.py prog.nul --crc --max-words 512 --rom-verilog rom:512:rom.v     (firmware: image checksum, ROM budget, Verilog ROM)
 
 Source language (superset of the plain syntax used in isa/programs):
   ; comment      // comment
@@ -770,6 +771,22 @@ def lint(pr, text):
     return out
 
 
+def crc32_words(words):
+    """CRC-32 (IEEE, as zlib and the nul_crc32 engine) of the code image, little-endian bytes."""
+    import zlib
+    return zlib.crc32(b"".join(w.to_bytes(4, "little") for w in words)) & 0xFFFFFFFF
+
+
+def rom_verilog(words, depth, name="rom"):
+    """A combinational ROM module (case statement) holding the code image; unused words read 0. Used for on-chip boot ROMs."""
+    if len(words) > depth: raise AsmError(f"image has {len(words)} words, ROM holds {depth}")
+    aw = max(1, (depth - 1).bit_length())
+    L = [f"module {name} (input [{aw - 1}:0] a, output reg [31:0] d);", "    always @* case (a)"]
+    L += [f"        {aw}'d{i}: d = 32'h{w:08x};" for i, w in enumerate(words)]
+    L += ["        default: d = 32'h0;", "    endcase", "endmodule", ""]
+    return "\n".join(L)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="NUL assembler")
     ap.add_argument("src", nargs="?"); ap.add_argument("-O", action="store_true", help="optimize and report")
@@ -779,6 +796,9 @@ def main(argv=None):
     ap.add_argument("-D", action="append", default=[], metavar="NAME[=VALUE]", help="define a symbol for .if/.ifdef (value defaults to 1)")
     ap.add_argument("--lint", action="store_true", help="warn about unused labels, writes to r0 and unreachable code")
     ap.add_argument("--stats", action="store_true", help="instruction mix and code size")
+    ap.add_argument("--crc", action="store_true", help="print the CRC-32 of the code image (what the on-chip CRC engine computes)")
+    ap.add_argument("--max-words", type=int, metavar="N", help="fail if the code image is larger than N words (ROM budget)")
+    ap.add_argument("--rom-verilog", metavar="NAME:DEPTH:FILE", help="write the code image as a Verilog ROM module")
     a = ap.parse_args(argv)
     if a.disasm:
         b = open(a.disasm, "rb").read()
@@ -804,6 +824,10 @@ def main(argv=None):
     if a.map:
         for l, i in sorted(pr.labels.items(), key=lambda kv: kv[1]): print(f"  {N.BASE + 4 * i:08x}  {l}")
         for l, v in sorted(pr.syms.items(), key=lambda kv: kv[1]): print(f"  {v & 0xFFFFFFFF:08x}  {l}  (constant or data)")
+    if a.max_words is not None and len(pr.words) > a.max_words: print(f"error: image is {len(pr.words)} words, budget is {a.max_words}", file=sys.stderr); return 1
+    if a.crc: print(f"crc32 of {len(pr.words)} words: {crc32_words(pr.words):#010x}")
+    if a.rom_verilog:
+        nm, dp, fn = a.rom_verilog.split(":", 2); open(fn, "w").write(rom_verilog(pr.words, int(dp), nm)); print(f"wrote {fn}: module {nm}, {len(pr.words)} of {dp} words")
     if a.hex: open(a.hex, "w").write("".join(f"{w:08x}\n" for w in pr.words))
     if a.bin: open(a.bin, "wb").write(b"".join(w.to_bytes(4, "little") for w in pr.words))
     if a.run or a.energy:

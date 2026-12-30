@@ -1,7 +1,7 @@
-/* NXD-1 demo: runs from ROM on the full chip. Prints over the console engine; uses CRC-32, DMA, GPIO and the watchdog. */
+/* NXD-1 demo application (called by the firmware nxd1_fw.c). Prints over the console engine; uses CRC-32, DMA, GPIO and the watchdog. */
 int buf[8];
 int dst[8];
-int main(void) {
+int app_main(void) {
     int *crc = (int *)0xF0000000;
     int *wdt = (int *)0xF0000100;
     int *dma = (int *)0xF0000200;
