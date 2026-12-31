@@ -9,10 +9,10 @@ module tb_nxd1_soc;
     integer slept_cycles = 0; always @(posedge clk) if (sl) slept_cycles = slept_cycles + 1;
     // serial receiver
     reg [7:0] ch; integer n = 0, errs = 0, lines = 0, pos = 0; reg [8*9-1:0] line;
-    reg [31:0] want [0:12]; reg [31:0] got;
+    reg [31:0] want [0:13]; reg [31:0] got;
     initial begin
-        want[0] = 32'h4e584431; want[1] = 1; want[2] = 0; want[3] = 32'h2a; want[4] = 32'h8e; want[5] = 32'h6; want[6] = 32'hcbf43926; want[7] = 32'h94; want[8] = 32'h3c;
-        want[9] = 32'h4e584431; want[10] = 1; want[11] = 0; want[12] = 32'h57445421;   // banner, self-test, demo, watchdog reset, banner again, self-test, WDT message
+        want[0] = 32'h4e584431; want[1] = 1; want[2] = 0; want[3] = 32'h2a; want[4] = 32'h8e; want[5] = 32'h6; want[6] = 32'hcbf43926; want[7] = 32'h94; want[8] = 1; want[9] = 32'h3c;
+        want[10] = 32'h4e584431; want[11] = 1; want[12] = 0; want[13] = 32'h57445421;   // banner, self-test, demo, watchdog reset, banner again, self-test, WDT message
         #100 rst = 0;
     end
     function [3:0] hexv(input [7:0] c); hexv = (c >= 8'h61) ? c - 8'h57 : c - 8'h30; endfunction
@@ -24,7 +24,7 @@ module tb_nxd1_soc;
             ch = 0;
             for (b = 0; b < 8; b = b + 1) begin ch[b] = tx; repeat (DIV) @(posedge clk); end
             if (ch == 8'h0A) begin
-                if (lines < 13) begin
+                if (lines < 14) begin
                     if (got !== want[lines]) begin errs = errs + 1; $display("FAIL line %0d: got %h want %h", lines, got, want[lines]); end
                 end
                 lines = lines + 1; pos = 0; got = 0;
@@ -33,12 +33,12 @@ module tb_nxd1_soc;
     end
     initial begin
         #4000000;
-        if (lines < 13 || errs || !halted || trap || ovf) begin
+        if (lines < 14 || errs || !halted || trap || ovf) begin
             $display("FAIL nxd1_soc: lines=%0d errs=%0d halted=%b trap=%b overflow=%b gpio=%h", lines, errs, halted, trap, ovf, gout); $finish;
         end
     end
-    always @(posedge clk) if (halted && lines >= 13 && !rst) begin
-        if (errs == 0 && gout == 8'hA5 && !trap && !ovf && dut.wd_seen && slept_cycles > 100) $display("PASS nxd1_soc: firmware self-test, banner, demo (crc32, dma, gpio), watchdog reset and reboot, wfi sleep, halt");
+    always @(posedge clk) if (halted && lines >= 14 && !rst) begin
+        if (errs == 0 && gout == 8'hA5 && !trap && !ovf && dut.wd_seen && slept_cycles > 100) $display("PASS nxd1_soc: firmware self-test, banner, demo (crc32, dma, mac4, gpio), watchdog reset and reboot, wfi sleep, halt");
         else $display("FAIL nxd1_soc: errs=%0d gpio=%h wd=%b ovf=%b trap=%b", errs, gout, dut.wd_seen, ovf, trap);
         $finish;
     end

@@ -1,0 +1,13 @@
+{
+  "DESIGN_NAME": "nul_mac4",
+  "VERILOG_FILES": [
+    "dir::../../rtl/asic/nul_mac4.v"
+  ],
+  "CLOCK_PORT": "clk",
+  "CLOCK_PERIOD": 10,
+  "PNR_SDC_FILE": "dir::chip.sdc",
+  "SIGNOFF_SDC_FILE": "dir::chip.sdc",
+  "FP_SIZING": "relative",
+  "FP_CORE_UTIL": 45,
+  "RUN_LINTER": true
+}

@@ -16,5 +16,6 @@
   "SIGNOFF_SDC_FILE": "dir::chip.sdc",
   "FP_SIZING": "relative",
   "FP_CORE_UTIL": 35,
-  "RUN_LINTER": true
+  "RUN_LINTER": true,
+  "RUN_HEURISTIC_DIODE_INSERTION": true
 }

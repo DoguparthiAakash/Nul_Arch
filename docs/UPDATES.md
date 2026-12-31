@@ -364,3 +364,8 @@ The RTL had four combinational 32-bit dividers (the first NUL-N1 OpenLane runs d
 
 ## 2026-12-30 — S2 first step: instruction register in NUL-N1
 - NUL-N1 now reads the next instruction during the current cycle (at the address pc will have, `pc_n`) and registers it (`ir`), so the instruction input no longer starts the 53-level decode/execute path and, in NXD-1, the ROM lookup is no longer in it. No bubbles, same cycle counts; cosim vs ISS identical (all programs, 25 random, mutants caught), NXD-1 testbench passes. Rule added: a store into the very next instruction word is not seen. Effect on timing is unknown until OpenLane finishes on this commit.
+
+## 2026-12-31 — MAC4 tensor tile engine; timing and antenna settings
+- `rtl/asic/nul_mac4.v` (4x4 int8 matrix tile, int32 results) integrated in NXD-1 at 0xF0000400 with RAM-port arbitration (DMA first); demo prints 1 after comparing the engine's 16 results with software; testbench now checks 14 words: PASS. OpenLane entry `asic-mac4`.
+- Layout results for the instruction register (b729f05): NUL-N1 typical +14.9 ns, slow -3.3 ns, only 32 violating endpoints (was 372 on the previous commit); NXD-1 +19.1 / -4.6 ns, 57 violating endpoints; antenna nets 87 / 143. Longest path still 46 levels (instruction bits -> register read -> execute -> write-back).
+- Flow: n1core/nxd1 now run at 50 ns (published) and 44 ns, with heuristic diode insertion on to cut antenna violations.

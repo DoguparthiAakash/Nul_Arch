@@ -31,14 +31,15 @@ jobs:
           - {tag: p1x8, cfg: p1x8_config.json, period: 5}
           - {tag: p1x8, cfg: p1x8_config.json, period: 3}
           # NUL-N1 core only (nulcore: no memories, instruction and data ports are outputs/inputs); first back-end runs for N1
-          - {tag: n1core, cfg: n1_config.json, period: 40, publish: true}
-          - {tag: n1core, cfg: n1_config.json, period: 30}
-          - {tag: nxd1, cfg: nxd1_config.json, period: 40, publish: true}
-          - {tag: nxd1, cfg: nxd1_config.json, period: 30}
+          - {tag: n1core, cfg: n1_config.json, period: 50, publish: true}
+          - {tag: n1core, cfg: n1_config.json, period: 44}
+          - {tag: nxd1, cfg: nxd1_config.json, period: 50, publish: true}
+          - {tag: nxd1, cfg: nxd1_config.json, period: 44}
           # task-specific engines (tiny, one job each)
           - {tag: asic-crc32, cfg: nul_crc32_config.json, period: 10, publish: true}
           - {tag: asic-wdt, cfg: nul_wdt_config.json, period: 10, publish: true}
           - {tag: asic-dma, cfg: nul_dma_config.json, period: 10, publish: true}
+          - {tag: asic-mac4, cfg: nul_mac4_config.json, period: 10, publish: true}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

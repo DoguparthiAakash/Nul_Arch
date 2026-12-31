@@ -26,6 +26,7 @@ NXD-1 is the first complete system built around our own core, **NUL-N1 (NUL-ISA)
 | `0xF000_0100` | Watchdog (`CTRL +0`, `LOAD +4`, `KICK +8`, `STATUS +C`) |
 | `0xF000_0200` | DMA (`SRC +0`, `DST +4`, `LEN +8`, `CTRL/STATUS +C`) |
 | `0xF000_0300` | GPIO/system: `+0` out (rw), `+4` in, `+8` status (bit0 watchdog reset seen, bit1 console overflow), `+C` retired count |
+| `0xF000_0400` | MAC4 tensor tile engine (`A +0`, `B +4`, `C +8`, `CTRL/STATUS +C`); shares the RAM second port, DMA has priority |
 | `0xF000_1000` | Console window: any word store prints it as 8 hex digits and a newline on the serial line |
 
 NULCC's `print()` is a post-incrementing store through `r28`; the NXD-1 start-up file (`rtl/soc/crt0_nxd1.nul`) points `r28` at the console window, so unmodified C programs print on the UART.
@@ -35,7 +36,7 @@ NULCC's `print()` is a post-incrementing store through `r28`; the NXD-1 start-up
 
 ## What was verified
 
-`rtl/tb/tb_nxd1_soc.v` runs `rtl/soc/nxd1_demo.c` (compiled by NULCC, linked at the ROM address) and decodes the serial line. It checks thirteen printed words (banner, self-test, the demo's results, the watchdog reset and second boot): multiply, divide and remainder (iterative divider), CRC-32 of `123456789` = `0xCBF43926`, an 8-word DMA copy summed in software, the GPIO input pins, and the message printed after the watchdog (armed, never kicked) resets the chip; also GPIO output, no trap, no FIFO overflow, and the final halt. Output: `PASS nxd1_soc`. A deliberately wrong CRC input makes the test fail, so the check is live. Runs in CI.
+`rtl/tb/tb_nxd1_soc.v` runs `rtl/soc/nxd1_demo.c` (compiled by NULCC, linked at the ROM address) and decodes the serial line. It checks fourteen printed words (banner, self-test, the demo's results, the watchdog reset and second boot): multiply, divide and remainder (iterative divider), CRC-32 of `123456789` = `0xCBF43926`, an 8-word DMA copy summed in software, a 4x4 int8 matrix product on the MAC4 engine checked against a software loop, the GPIO input pins, and the message printed after the watchdog (armed, never kicked) resets the chip; also GPIO output, no trap, no FIFO overflow, and the final halt. Output: `PASS nxd1_soc`. A deliberately wrong CRC input makes the test fail, so the check is live. Runs in CI.
 
 ## Limits (honest)
 
