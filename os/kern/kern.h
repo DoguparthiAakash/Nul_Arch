@@ -23,6 +23,7 @@
 #define F_ZERO 6
 #define F_BUF 7
 #define F_DIR 8
+#define F_DEV 9
 #define RET_NONE 0x7FFFFFF0
 #define NARG 10
 #define ARGLEN 48

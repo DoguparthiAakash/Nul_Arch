@@ -83,7 +83,7 @@ int *vm_fork(int *root) {
             int *np = vm_pte(n, va, 1);
             int *pg = page_alloc();
             if (!np || !pg) { vm_free(n); return 0; }
-            memcpy(pg, (void *)(t[j] & ~0xFFF), PG);
+            page_copy(pg, (void *)(t[j] & ~0xFFF));
             *np = (int)pg | (t[j] & 0xFFF);
         }
     }

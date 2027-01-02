@@ -369,3 +369,8 @@ The RTL had four combinational 32-bit dividers (the first NUL-N1 OpenLane runs d
 - `rtl/asic/nul_mac4.v` (4x4 int8 matrix tile, int32 results) integrated in NXD-1 at 0xF0000400 with RAM-port arbitration (DMA first); demo prints 1 after comparing the engine's 16 results with software; testbench now checks 14 words: PASS. OpenLane entry `asic-mac4`.
 - Layout results for the instruction register (b729f05): NUL-N1 typical +14.9 ns, slow -3.3 ns, only 32 violating endpoints (was 372 on the previous commit); NXD-1 +19.1 / -4.6 ns, 57 violating endpoints; antenna nets 87 / 143. Longest path still 46 levels (instruction bits -> register read -> execute -> write-back).
 - Flow: n1core/nxd1 now run at 50 ns (published) and 44 ns, with heuristic diode insertion on to cut antenna violations.
+
+## 2027-01-02 — NXD-1 drivers for NUL-Linux and NUL-BSD
+- Reference simulator: kernel-mode MMIO hook and `isa/nxd1_dev.py` (CRC-32, GPIO, MAC4, DMA, watchdog registers, console window) with the same register layout as the RTL.
+- Kernels: `os/hal/drv.c` (platform detected by a flag word from the loader), devices `/dev/gpio`, `/dev/crc`, `/dev/mac`, DMA-based page copy in `fork` (30 page copies per test boot), software fallback. Userland `devtest`. `tools/test_nxd1_drivers.py` (both kernels, with and without the chip): ALL OK; `test_unixos.py` unchanged: ALL OK. CI runs the new test.
+- Honest status: this is our own kernel. The real Linux kernel still needs the compiler back end (M4), RTL paging and `arch/nul`.

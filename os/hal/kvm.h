@@ -47,3 +47,12 @@ int copyinstr(int *root, char *dst, int uva, int max);
 void kputc(int c);
 void kputs(char *s);
 void kputn(int v);
+
+/* platform drivers (drv.c) */
+extern int nxd1;
+void drv_init(void);
+int drv_lookup(char *path);
+void drv_open(int id);
+int drv_read(int id, int off, char *tmp, int m);
+int drv_write(int id, int off, char *tmp, int m);
+void page_copy(void *dst, void *src);

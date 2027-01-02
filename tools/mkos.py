@@ -9,7 +9,7 @@ import os, sys, struct, argparse
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, ROOT + "/isa"); sys.path.insert(0, ROOT + "/tools")
 import nulasm, nuld, nucc, nulisa as N
 UTEXT, UDATA, CONS, RAM = 0x00400000, 0x00500000, 0x80038000, 0x100000
-PROGS = "sh echo cat ls wc grep hello segv forktest forkmax pingpong heap rm uname spin evil".split()
+PROGS = "devtest sh echo cat ls wc grep hello segv forktest forkmax pingpong heap rm uname spin evil".split()
 DEVS = ["/dev/null", "/dev/zero", "/dev/console", "/dev/tty"]
 
 
@@ -58,15 +58,18 @@ def build_kernel(osn, extra_files=None):
     inc = [f"{ROOT}/os/{osn}", f"{ROOT}/os/kern"]
     with tempfile.TemporaryDirectory() as td:
         open(f"{td}/initrd.c", "w").write("int initrd[%d] = {%s};\n" % (len(words), ",".join(str(w) for w in words)))
-        objs = [asm_obj(f"{ROOT}/os/hal/hal.nul")] + [nucc.compile_c(f, [], inc) for f in (f"{ROOT}/os/hal/kvm.c", f"{ROOT}/os/kern/kern.c", f"{ROOT}/os/{osn}/os.c", f"{td}/initrd.c")]
+        objs = [asm_obj(f"{ROOT}/os/hal/hal.nul")] + [nucc.compile_c(f, [], inc) for f in (f"{ROOT}/os/hal/kvm.c", f"{ROOT}/os/hal/drv.c", f"{ROOT}/os/kern/kern.c", f"{ROOT}/os/{osn}/os.c", f"{td}/initrd.c")]
     prog = nuld.link(objs, "_start")
     assert len(prog.words) * 4 <= N.DATA_BASE - N.BASE, "kernel text too big"
     return prog
 
 
-def boot(osn, limit=80_000_000, extra_files=None, prog=None):
+def boot(osn, limit=80_000_000, extra_files=None, prog=None, nxd1=False):
     prog = prog or build_kernel(osn, extra_files)
     c = N.Core(prog.words, prog.data, ram_size=RAM)
+    if nxd1:                                              # the NXD-1 peripherals are present: flag word for the kernel + device model
+        import nxd1_dev
+        c.mem[0x80037FF0 - N.BASE:0x80037FF0 - N.BASE + 4] = (0x4E584431).to_bytes(4, 'little'); c.mmio = nxd1_dev.Nxd1Devices(c)
     while not c.halted and c.n < limit: c.step()
     chars, i = [], 0
     while True:

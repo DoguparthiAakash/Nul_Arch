@@ -27,6 +27,12 @@ Small step before Linux: a tiny kernel of our own, written in C with NULCC, with
 
 M1 and M2 are days of work. M3 is weeks. M4 is the largest item: a production compiler back end is months for a person. M5 follows from M4. No shortcut changes this except translating another ISA's binaries, which is a bring-up aid and not the NUL toolchain; it is not planned unless you ask for it.
 
+## Drivers and the platform (done for our own kernels)
+NUL-Linux and NUL-BSD have platform drivers for the NXD-1 peripherals (`os/hal/drv.c`): `/dev/gpio`, `/dev/crc` (CRC-32 engine), `/dev/mac` (4x4 int8 matrix engine), and the DMA engine used to copy pages on `fork`. They run on the reference simulator with a functional device model (`isa/nxd1_dev.py`, kernel-mode-only MMIO at 0xF0000000) and fall back to software when the chip's peripherals are absent; `tools/test_nxd1_drivers.py` checks both cases on both kernels. A real Linux port would reuse the same register maps as `arch/nul` drivers plus a device tree. Not done: interrupt-driven drivers (no interrupt controller; only the timer), UART receive, running the drivers on the RTL (needs paging and 1 MiB RAM in the chip).
+
+## What "Linux runs on NUL" still requires (unchanged, in order)
+Compiler back end (M4: unions, bit-fields, 64-bit integers, structs by value, varargs), RTL paging and atomics, then `arch/nul`. Until M4 exists, the honest status is: our own Linux-style kernel runs; the Linux kernel does not.
+
 ## Evidence
 
-Plan only; no claim of any Linux run on NUL.
+Plan for the real Linux kernel; no claim of any Linux-kernel run on NUL. Our own NUL-Linux kernel boots and passes tests (NUL_UNIX_OS.md), with NXD-1 drivers as above.

@@ -237,7 +237,7 @@ class PageFault(Exception):
 class Core:
     """Reference ISS. Misaligned or out-of-range accesses raise (reserved in v0.1)."""
     def __init__(self, words, data=b"", ram_size=RAM_SIZE):
-        self.ram_size = ram_size; self.mem = bytearray(ram_size)
+        self.ram_size = ram_size; self.mem = bytearray(ram_size); self.mmio = None
         for i, w in enumerate(words): self.mem[4 * i:4 * i + 4] = w.to_bytes(4, "little")
         o = DATA_BASE - BASE; assert o + len(data) <= ram_size, "data too large"
         self.mem[o:o + len(data)] = data
@@ -263,12 +263,16 @@ class Core:
         return ((p2 & ~0xFFF) & M32) | (va & 0xFFF)
 
     def ld(self, a, size, signed, kind="r"):
+        if self.mmio is not None and a >= 0xF0000000 and a % size == 0 and (self.csr["status"] & ST_K) and self.mmio.hit(a):
+            v = self.mmio.read(a, size); return (sx(v, 8 * size) & M32) if signed else v
         if a % size == 0: a = self.xlate(a, kind)
         o = a - BASE; assert 0 <= o <= self.ram_size - size and a % size == 0, f"bad access {a:#x}"
         v = int.from_bytes(self.mem[o:o + size], "little")
         return (sx(v, 8 * size) & M32) if signed else v
 
     def st(self, a, v, size):
+        if self.mmio is not None and a >= 0xF0000000 and a % size == 0 and (self.csr["status"] & ST_K) and self.mmio.hit(a):
+            self.mmio.write(a, v & ((1 << 8 * size) - 1), size); return
         if a % size == 0: a = self.xlate(a, "w")
         o = a - BASE; assert 0 <= o <= self.ram_size - size and a % size == 0, f"bad access {a:#x}"
         assert not (o < 4 * ((self.prog_end - BASE) // 4)), "store into code"

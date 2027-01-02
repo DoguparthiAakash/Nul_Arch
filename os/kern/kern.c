@@ -99,7 +99,13 @@ static struct file *dev_special(char *path) {
     if (!strcmp(path, "/dev/null")) k = F_NULL;
     else if (!strcmp(path, "/dev/zero")) k = F_ZERO;
     else if (!strcmp(path, "/dev/console") || !strcmp(path, "/dev/tty")) k = F_CONS;
-    if (!k) return 0;
+    if (!k) {
+        int id = drv_lookup(path);
+        if (!id) return 0;
+        f = file_alloc(F_DEV); if (!f) return 0;
+        f->len = id; f->off = 0; f->append = 0; drv_open(id);
+        return f;
+    }
     f = file_alloc(k);
     return f;
 }
@@ -162,6 +168,7 @@ int k_read(struct proc *p, int fd, int uva, int n) {
         if (f->kind == F_INODE) { m = f->ino->size - f->off < m ? f->ino->size - f->off : m; if (m > 0) memcpy(tmp, f->ino->data + f->off, m); }
         else if (f->kind == F_BUF) { m = f->len - f->off < m ? f->len - f->off : m; if (m > 0) memcpy(tmp, f->buf + f->off, m); }
         else if (f->kind == F_ZERO) memset(tmp, 0, m);
+        else if (f->kind == F_DEV) m = drv_read(f->len, f->off, tmp, m);
         else if (f->kind == F_PIPER) {
             struct pipe *q = f->pipe;
             if (q->n == 0) {
@@ -175,7 +182,7 @@ int k_read(struct proc *p, int fd, int uva, int n) {
         else return -E_BADF;
         if (m <= 0) break;
         if (copyout(p->root, uva + got, tmp, m)) return got ? got : -E_FAULT;
-        if (f->kind == F_INODE || f->kind == F_BUF) f->off += m;
+        if (f->kind == F_INODE || f->kind == F_BUF || f->kind == F_DEV) f->off += m;
         got += m;
         if (f->kind == F_PIPER) break;
     }
@@ -191,6 +198,7 @@ int k_write(struct proc *p, int fd, int uva, int n) {
         if (copyin(p->root, tmp, uva + done, m)) return done ? done : -E_FAULT;
         if (f->kind == F_CONS) { for (i = 0; i < m; i++) kputc(tmp[i]); }
         else if (f->kind == F_NULL || f->kind == F_ZERO) { }
+        else if (f->kind == F_DEV) { drv_write(f->len, f->append, tmp, m); f->append += m; }   /* devices keep separate read (off) and write (append) offsets */
         else if (f->kind == F_INODE && f->wr && !f->ino->ro) {
             if (f->append) f->off = f->ino->size;
             if (f->off + m > PG) { if (f->off >= PG) return done ? done : -E_NOSPC; m = PG - f->off; }
@@ -425,6 +433,7 @@ void trap_c(void) {
 void kmain(void) {
     struct proc *p;
     rootfs_init();
+    drv_init();
     os_boot();
     p = proc_alloc();
     p->root = vm_new();
