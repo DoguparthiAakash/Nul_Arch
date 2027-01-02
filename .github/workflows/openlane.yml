@@ -118,4 +118,4 @@ jobs:
                     "magic__drc_error__count", "klayout__drc_error__count", "design__lvs_error__count", "antenna__violating__nets"]:
               print(f"- {k}: {g(k)}")
           PY
-          gh release create "$T" pub/* ${{ (matrix.tag == 'n1core' || matrix.tag == 'nxd1' || startsWith(matrix.tag, 'asic')) && '--prerelease' || '' }} --title "$T" --notes-file notes.md --target ${{ github.sha }}
+          for try in 1 2 3; do gh release create "$T" pub/* ${{ (matrix.tag == 'n1core' || matrix.tag == 'nxd1' || startsWith(matrix.tag, 'asic')) && '--prerelease' || '' }} --title "$T" --notes-file notes.md --target ${{ github.sha }} 2> gh.err && break; echo "::warning::release attempt $try: $(tr '\n' ' ' < gh.err | cut -c1-400)"; sleep 20; done; test -s gh.err && ! gh release view "$T" >/dev/null 2>&1 && { echo "::error::publish failed: $(tr '\n' ' ' < gh.err | cut -c1-600)"; exit 1; }; true

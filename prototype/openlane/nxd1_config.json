@@ -8,7 +8,8 @@
     "dir::../../rtl/asic/nul_wdt.v",
     "dir::../../rtl/asic/nul_dma.v",
     "dir::../../rtl/asic/nul_console.v",
-    "dir::../../rtl/asic/nul_uart_tx.v"
+    "dir::../../rtl/asic/nul_uart_tx.v",
+    "dir::../../rtl/asic/nul_mac4.v"
   ],
   "CLOCK_PORT": "clk",
   "CLOCK_PERIOD": 40,
